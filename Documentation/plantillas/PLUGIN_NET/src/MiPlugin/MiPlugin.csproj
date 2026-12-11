@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Una sola base de codigo para AutoCAD/Civil 3D 2025, 2026 y 2027: dotnet build -p:AcadVersion=2027 -->
+  <PropertyGroup>
+    <AssemblyName>MiPlugin</AssemblyName>
+    <RootNamespace>MiPlugin</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\build\bin\$(AcadVersion)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Version>1.0.0</Version>
+    <Product>MiPlugin</Product>
+    <NoWarn>$(NoWarn);CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <Choose>
+    <When Condition="'$(AcadVersion)' == '2025'">
+      <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><AcadNetVersion>25.0.1</AcadNetVersion></PropertyGroup>
+    </When>
+    <When Condition="'$(AcadVersion)' == '2026'">
+      <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><AcadNetVersion>25.1.0</AcadNetVersion></PropertyGroup>
+    </When>
+    <When Condition="'$(AcadVersion)' == '2027'">
+      <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><AcadNetVersion>26.0.0</AcadNetVersion></PropertyGroup>
+    </When>
+  </Choose>
+  <ItemGroup>
+    <PackageReference Include="AutoCAD.NET" Version="$(AcadNetVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="..\..\tests\**" />
+  </ItemGroup>
+</Project>

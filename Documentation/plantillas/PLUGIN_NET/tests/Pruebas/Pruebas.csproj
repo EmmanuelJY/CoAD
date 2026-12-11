@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pruebas fuera de AutoCAD: enlazar aqui los .cs de logica que no usan la API de AutoCAD -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputPath>..\..\build\bin\pruebas\</OutputPath>
+  </PropertyGroup>
+  <!-- <ItemGroup><Compile Include="..\..\src\MiPlugin\Datos.cs" Link="Datos.cs" /></ItemGroup> -->
+</Project>

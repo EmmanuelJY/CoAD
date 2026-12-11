@@ -2,6 +2,13 @@
 
 Rutinas LISP, plugins .NET y herramientas para AutoCAD y Civil 3D, pensadas para agilizar el trabajo de ingeniería (metrados, leyendas, layouts, exportación de imágenes y control de avance).
 
+## Para desarrollar herramientas nuevas
+
+- [INDEX.md](INDEX.md) y [herramientas.json](herramientas.json): qué existe, comandos y prefijos ocupados.
+- [Documentation/DIRECTIVAS.md](Documentation/DIRECTIVAS.md): reglas para crear rutinas LISP, plugins .NET y otras herramientas.
+- [Documentation/plantillas](Documentation/plantillas): plantillas de rutina LISP, plugin .NET y README.
+- [CLAUDE.md](CLAUDE.md) y [SKILL](SKILL): contexto para trabajar con Claude.
+
 ## Contenido
 
 ### `lisp/`: rutinas AutoLISP
