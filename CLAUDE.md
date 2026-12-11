@@ -27,11 +27,11 @@ Estructura del repositorio (igual a las carpetas de trabajo del PC):
 
 | Carpeta | Contenido |
 |---|---|
-| `DEV/` | Rutinas y plugins: una subcarpeta por herramienta (LISP, C#, scripts). |
+| `DEV/` | Rutinas y plugins agrupados por área (`01_Metrados`, `02_Geologia`, `03_Layouts`, `04_Obras_de_arte`, `05_Geometria`, `06_Exportar`, `07_Productividad`, `08_IA`); una subcarpeta por herramienta. `DEV/_versiones/` guarda versiones antiguas: no leerlas ni cargarlas salvo que se pida. |
 | `Documentation/` | Documentos generales que no pertenecen a una sola herramienta: directivas, normas, convenciones, tablas de datos, plantillas. |
 | `SKILL/` | Skills para Claude (`SKILL/<nombre>/SKILL.md`). |
 
-Migrada el 2026-12-11: todas las herramientas están en `DEV/<Herramienta>` y los documentos generales en `Documentation/` (tablas en `Documentation/datos/`). Las rutas exactas de cada herramienta están en `herramientas.json`.
+Migrada el 2026-12-11: todas las herramientas están en `DEV/<área>/<Herramienta>` (reorganizado por área el mismo día) y los documentos generales en `Documentation/` (tablas en `Documentation/datos/`). Las rutas exactas de cada herramienta están en `herramientas.json`.
 
 ## Plantillas
 

@@ -12,7 +12,7 @@ Las reglas de sombreado, colores y verificación están en [DIRECTIVAS_SOMBREADO
 | `ml.lsp` | Sombreado, caras y tablas de metrado. |
 | `specs/spec_*.lsp` | Especificación de cada estribo o puente (posiciones, vistas, elementos). |
 | `info.lsp`, `verify3.lsp`, `vischeck2.lsp` | Inspección y verificación (comparación original/copia por handle). |
-| `run_b.ps1`, `plan.ps1`, `prep.ps1`, `mcp.ps1`, `qafmt.ps1` | Scripts que ejecutan el proceso a través del servidor [AutoCAD-MCP](../AutoCAD-MCP). |
+| `run_b.ps1`, `plan.ps1`, `prep.ps1`, `mcp.ps1`, `qafmt.ps1` | Scripts que ejecutan el proceso a través del servidor [AutoCAD-MCP](../../08_IA/AutoCAD-MCP). |
 
 ## Notas
 

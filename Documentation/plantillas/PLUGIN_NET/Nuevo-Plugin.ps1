@@ -1,5 +1,5 @@
 # Crea un plugin nuevo a partir de esta plantilla, con su nombre y prefijo de comandos.
-#   powershell -ExecutionPolicy Bypass -File Nuevo-Plugin.ps1 -Nombre MedirAreas -Prefijo MAR -Destino C:\USUARIO\00_PROJECTS\AUTOCAD\DEV
+#   powershell -ExecutionPolicy Bypass -File Nuevo-Plugin.ps1 -Nombre MedirAreas -Prefijo MAR -Destino C:\USUARIO\00_PROJECTS\AUTOCAD\DEV\07_Productividad
 param(
     [Parameter(Mandatory)] [string] $Nombre,
     [Parameter(Mandatory)] [string] $Prefijo,

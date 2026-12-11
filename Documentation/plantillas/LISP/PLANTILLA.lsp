@@ -10,7 +10,7 @@
 ;;; @probado     sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Plantilla base para rutinas CoAD. Para usarla:
-;;;   1. Copiar a DEV/<Nombre>/<Nombre>.lsp.
+;;;   1. Copiar a DEV/<area>/<Nombre>/<Nombre>.lsp.
 ;;;   2. Reemplazar PLT por el prefijo nuevo (unico en herramientas.json)
 ;;;      y PLANTILLA por el nombre de la herramienta.
 ;;;   3. Escribir la logica en PLT:proceso.

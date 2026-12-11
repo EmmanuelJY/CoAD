@@ -34,10 +34,10 @@ Además coincidiría con `C:\USUARIO\00_PROJECTS\AUTOCAD\DEV`, así que copiar d
 
 Agregar el bloque `@herramienta / @version / @comandos / @probado` a los `.lsp` y `Plugin.cs` actuales, sin cambiar el código. Así un `grep "@comandos"` da el mapa completo. Detectado al revisar: AutoCAD-MCP dice 1.1.1 en `Plugin.cs` y 1.0.0 en el `.csproj`; EditarHatch y ExportarSVG no tienen versión.
 
-### P3. Resolver choques de comandos
+### P3. Resolver choques de comandos: **hecho en parte** (2026-12-11)
 
 - `ExportarImagen.lsp` y `ExportarImagenPlugin` registran los mismos comandos (`EXPIMG`, `EXPIMGCFG`…). Propuesta: declarar el plugin como versión vigente y el LISP como *legado*, o renombrar uno.
-- `PACK_AUTOLISP` tiene varias versiones del mismo comando (`CPL4.3`…`CPL5.2`, `RellenoAlcantarilla`, `GirarTextos`…) y una copia de `ExportarSVG.lsp`. Propuesta: dejar solo la última versión en la carpeta y mover las anteriores a `PACK_AUTOLISP/_versiones/`.
+- `PACK_AUTOLISP` tiene varias versiones del mismo comando (`CPL4.3`…`CPL5.2`, `RellenoAlcantarilla`, `GirarTextos`…) y una copia de `ExportarSVG.lsp`. Hecho: PACK_AUTOLISP se repartió por áreas, cada rutina con su carpeta y su README; la versión más reciente quedó vigente y las anteriores están en `DEV/_versiones/`.
 
 ### P4. Biblioteca común de funciones LISP
 

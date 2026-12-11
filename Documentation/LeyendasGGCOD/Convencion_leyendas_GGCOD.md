@@ -1,6 +1,6 @@
 # Convención de leyendas geológicas por tramo (LEYENDA + GGCOD)
 
-Reglas comunes para los dibujos de perfiles con láminas por tramo. Las usa `LEYGG` ([DEV/LeyendaGGCOD](../../DEV/LeyendaGGCOD/README.md)) y deben respetarlas otras rutinas que lean o escriban leyendas.
+Reglas comunes para los dibujos de perfiles con láminas por tramo. Las usa `LEYGG` ([DEV/02_Geologia/LeyendaGGCOD](../../DEV/02_Geologia/LeyendaGGCOD/README.md)) y deben respetarlas otras rutinas que lean o escriban leyendas.
 
 ## Layouts
 

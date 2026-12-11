@@ -9,9 +9,9 @@ Archivos del sistema (todos en la misma carpeta):
 | Archivo | Qué es |
 |---|---|
 | `NORMA_NOMENCLATURA_CAPAS.md` | Este documento |
-| [`NomCapas_catalogo.csv`](../../DEV/NomCapas/NomCapas_catalogo.csv) | Catálogo oficial: grupos, temas, subtemas, capas, propiedades y partida de cada uno |
-| [`NomCapas_equivalencias.csv`](../../DEV/NomCapas/NomCapas_equivalencias.csv) | Capas actuales → capas nuevas |
-| [`NomCapas.lsp`](../../DEV/NomCapas/NomCapas.lsp) | Comandos `NCAPA`, `NCMETRAR`, `NCVAL`, `NCMIGRAR`, `NCCODIGO`, `NCLISTA` |
+| [`NomCapas_catalogo.csv`](../../DEV/01_Metrados/NomCapas/NomCapas_catalogo.csv) | Catálogo oficial: grupos, temas, subtemas, capas, propiedades y partida de cada uno |
+| [`NomCapas_equivalencias.csv`](../../DEV/01_Metrados/NomCapas/NomCapas_equivalencias.csv) | Capas actuales → capas nuevas |
+| [`NomCapas.lsp`](../../DEV/01_Metrados/NomCapas/NomCapas.lsp) | Comandos `NCAPA`, `NCMETRAR`, `NCVAL`, `NCMIGRAR`, `NCCODIGO`, `NCLISTA` |
 
 ## 1. Estructura del nombre
 

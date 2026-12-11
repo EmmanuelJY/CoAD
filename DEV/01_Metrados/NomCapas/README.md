@@ -1,6 +1,6 @@
 # NomCapas
 
-Rutina LISP que aplica la [norma de nomenclatura de capas](../../Documentation/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md) para metrados viales: crea capas según la norma, valida las existentes, migra nombres antiguos y arma un metrado por capa.
+Rutina LISP que aplica la [norma de nomenclatura de capas](../../../Documentation/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md) para metrados viales: crea capas según la norma, valida las existentes, migra nombres antiguos y arma un metrado por capa.
 
 ## Comandos
 

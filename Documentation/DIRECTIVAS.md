@@ -15,7 +15,7 @@ Versión de este documento: 1.0 (2026-12-11).
 
 | Carpeta | Qué va |
 |---|---|
-| `DEV/<Herramienta>/` | Cada rutina, plugin o herramienta en su propia carpeta. |
+| `DEV/<área>/<Herramienta>/` | Cada rutina, plugin o herramienta en su propia carpeta, dentro de su área: `01_Metrados`, `02_Geologia`, `03_Layouts`, `04_Obras_de_arte`, `05_Geometria`, `06_Exportar`, `07_Productividad`, `08_IA`. Las versiones antiguas van a `DEV/_versiones/<Herramienta>/`. |
 | `Documentation/` | Documentos generales que no son de una sola herramienta: estas directivas, normas (capas, leyendas), tablas de datos compartidas (`Documentation/datos/`) y plantillas (`Documentation/plantillas/`). |
 | `SKILL/<nombre>/` | Skills para Claude, cada una con su `SKILL.md`. |
 
@@ -24,7 +24,7 @@ Las directivas propias de un proceso concreto (por ejemplo, `DIRECTIVAS_SOMBREAD
 ### 1.2 Contenido de la carpeta de una rutina LISP
 
 ```
-DEV/NombreHerramienta/
+DEV/<área>/NombreHerramienta/
   NombreHerramienta.lsp      archivo principal (mismo nombre que la carpeta)
   README.md                  obligatorio
   plantilla_*.csv / *.xlsx   tablas de ejemplo que la rutina lee, si las hay
@@ -35,7 +35,7 @@ DEV/NombreHerramienta/
 ### 1.3 Contenido de la carpeta de un plugin .NET
 
 ```
-DEV/NombrePlugin/
+DEV/<área>/NombrePlugin/
   README.md
   Compilar.ps1               compila todas las versiones, arma el .bundle y pasa las pruebas
   Instalar.bat / .ps1        copia el bundle a %APPDATA%\Autodesk\ApplicationPlugins (sin admin)

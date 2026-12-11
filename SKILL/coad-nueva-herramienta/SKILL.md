@@ -19,7 +19,7 @@ Todo en español. Las reglas completas están en `Documentation/DIRECTIVAS.md` d
 ## 2. Partir de la plantilla
 
 - LISP: copiar `Documentation/plantillas/LISP/PLANTILLA.lsp` y cambiar `PLT` por el prefijo nuevo.
-- Plugin: `Documentation/plantillas/PLUGIN_NET/Nuevo-Plugin.ps1 -Nombre X -Prefijo Y -Destino <DEV>`.
+- Plugin: `Documentation/plantillas/PLUGIN_NET/Nuevo-Plugin.ps1 -Nombre X -Prefijo Y -Destino <DEV>\<área>` (áreas en `herramientas.json`, clave `areas`).
 - README: `Documentation/plantillas/README_HERRAMIENTA.md`.
 
 ## 3. Lo que el usuario espera siempre (sin pedirlo)
