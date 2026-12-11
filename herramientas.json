@@ -5,7 +5,7 @@
     {
       "id": "EditarHatch",
       "tipo": "lisp",
-      "ruta": "lisp/EditarHatch",
+      "ruta": "DEV/EditarHatch",
       "version": null,
       "estado": "sin-probar",
       "prefijo": "EDH",
@@ -21,7 +21,7 @@
     {
       "id": "LeyendaGGCOD",
       "tipo": "lisp",
-      "ruta": "lisp/LeyendaGGCOD",
+      "ruta": "DEV/LeyendaGGCOD",
       "version": "1.3 2026-12-09",
       "estado": "estable",
       "prefijo": "LG",
@@ -32,12 +32,12 @@
       "datos_dwg": "ldata \"LEYGG\" (configuracion)",
       "acad": ["2026", "2027"],
       "probado": "Civil 3D 2026 por MCP, 2026-12-08",
-      "docs": ["docs/LeyendasGGCOD/Convencion_leyendas_GGCOD.md", "datos/leyendas_geologia_codigos.csv"]
+      "docs": ["Documentation/LeyendasGGCOD/Convencion_leyendas_GGCOD.md", "Documentation/datos/leyendas_geologia_codigos.csv"]
     },
     {
       "id": "SyncPlantilla",
       "tipo": "lisp",
-      "ruta": "lisp/SyncPlantilla",
+      "ruta": "DEV/SyncPlantilla",
       "version": "v6 2026-12-08",
       "estado": "sin-probar",
       "prefijo": "SP",
@@ -53,7 +53,7 @@
     {
       "id": "MTR_DESPIECE",
       "tipo": "script",
-      "ruta": "lisp/MTR_DESPIECE",
+      "ruta": "DEV/MTR_DESPIECE",
       "version": null,
       "estado": "beta",
       "prefijo": "MTR",
@@ -64,12 +64,12 @@
       "datos_dwg": "anotaciones en la capa 00-MTR de copias *_MTR.dwg",
       "acad": ["2026", "2027"],
       "probado": "usado en Puente 2 Samaniato y Puente 4 Maquete (2026-12)",
-      "docs": ["lisp/MTR_DESPIECE/DIRECTIVAS_SOMBREADO_ESTRIBOS.md"]
+      "docs": ["DEV/MTR_DESPIECE/DIRECTIVAS_SOMBREADO_ESTRIBOS.md"]
     },
     {
       "id": "PACK_AUTOLISP",
       "tipo": "coleccion",
-      "ruta": "lisp/PACK_AUTOLISP",
+      "ruta": "DEV/PACK_AUTOLISP",
       "version": null,
       "estado": "legado",
       "prefijo": null,
@@ -85,7 +85,7 @@
     {
       "id": "NomCapas",
       "tipo": "lisp",
-      "ruta": "docs/NomenclaturaCapas",
+      "ruta": "DEV/NomCapas",
       "version": "v2",
       "estado": "sin-probar",
       "prefijo": "NC",
@@ -96,12 +96,12 @@
       "datos_dwg": null,
       "acad": ["2026", "2027"],
       "probado": "sin registro",
-      "docs": ["docs/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"]
+      "docs": ["Documentation/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"]
     },
     {
       "id": "ExportarSVG",
       "tipo": "lisp",
-      "ruta": "herramientas/ExportarSVG",
+      "ruta": "DEV/ExportarSVG",
       "version": null,
       "estado": "beta",
       "prefijo": "ESV / EIM",
@@ -117,7 +117,7 @@
     {
       "id": "EstadosCAD",
       "tipo": "plugin-net",
-      "ruta": "plugins/EstadosCAD",
+      "ruta": "DEV/EstadosCAD",
       "version": "1.0.0",
       "estado": "estable",
       "prefijo": "EST",
@@ -133,7 +133,7 @@
     {
       "id": "ExportarImagenPlugin",
       "tipo": "plugin-net",
-      "ruta": "plugins/ExportarImagenPlugin",
+      "ruta": "DEV/ExportarImagenPlugin",
       "version": "1.0.0",
       "estado": "beta",
       "prefijo": "EXPIMG",
@@ -149,7 +149,7 @@
     {
       "id": "FiltroSel",
       "tipo": "plugin-net",
-      "ruta": "plugins/FiltroSel",
+      "ruta": "DEV/FiltroSel",
       "version": "1.0.0",
       "estado": "beta",
       "prefijo": "FSEL",
@@ -165,7 +165,7 @@
     {
       "id": "RuedaCAD",
       "tipo": "plugin-net",
-      "ruta": "plugins/RuedaCAD",
+      "ruta": "DEV/RuedaCAD",
       "version": "2.2.0",
       "estado": "estable",
       "prefijo": "WHEEL",
@@ -181,7 +181,7 @@
     {
       "id": "AutoCAD-MCP",
       "tipo": "plugin-net",
-      "ruta": "plugins/AutoCAD-MCP",
+      "ruta": "DEV/AutoCAD-MCP",
       "version": "1.1.1",
       "estado": "estable",
       "prefijo": "MCP",

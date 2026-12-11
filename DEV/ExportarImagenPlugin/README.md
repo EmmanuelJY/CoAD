@@ -1,6 +1,6 @@
 # ExportarImagen (plugin .NET)
 
-Versión en plugin .NET de la exportación de imágenes de [ExportarSVG](../../herramientas/ExportarSVG): exporta la selección o un marco del dibujo a imagen, con configuración guardada y envío a Excel.
+Versión en plugin .NET de la exportación de imágenes de [ExportarSVG](../ExportarSVG): exporta la selección o un marco del dibujo a imagen, con configuración guardada y envío a Excel.
 
 ## Comandos
 

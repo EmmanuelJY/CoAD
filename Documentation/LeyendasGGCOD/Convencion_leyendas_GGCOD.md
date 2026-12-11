@@ -32,7 +32,7 @@ Reglas comunes para los dibujos de perfiles con láminas por tramo. Las usa `LEY
 - Una fila por tramo; LEYENDA = números N separados por coma `,` (se aceptan rangos `3-6`); columna con formato Texto.
 - El orden de la lista es el orden en la leyenda.
 - Se recomienda guardarla en la carpeta del DWG con un nombre que contenga `LEYENDA` (ej. `LEYENDA_tramos.xlsx`).
-- Relación con [`leyendas_geologia_codigos.csv`](../../leyendas_geologia_codigos.csv): ese archivo describe cada unidad (código, depósito, patrón de sombreado). Una futura mejora es enlazar N ↔ código para generar los GGCOD automáticamente.
+- Relación con [`leyendas_geologia_codigos.csv`](../datos/leyendas_geologia_codigos.csv): ese archivo describe cada unidad (código, depósito, patrón de sombreado). Una futura mejora es enlazar N ↔ código para generar los GGCOD automáticamente.
 
 ## Catálogo creado en `…Perfiles-S1-1_LAM.dwg` (2026-12-09)
 

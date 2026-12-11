@@ -9,39 +9,44 @@ Rutinas LISP, plugins .NET y herramientas para AutoCAD y Civil 3D, pensadas para
 - [Documentation/plantillas](Documentation/plantillas): plantillas de rutina LISP, plugin .NET y README.
 - [CLAUDE.md](CLAUDE.md) y [SKILL](SKILL): contexto para trabajar con Claude.
 
-## Contenido
+## Estructura
 
-### `lisp/`: rutinas AutoLISP
+```
+CoAD/
+├─ DEV/             una carpeta por herramienta (LISP, plugin .NET o scripts), cada una con su README
+├─ Documentation/   normas, convenciones, directivas, plantillas y tablas de datos (datos/)
+├─ SKILL/           skills para Claude
+├─ INDEX.md         índice de herramientas en tabla
+├─ herramientas.json  manifiesto: comandos, rutas, estado y versión de cada herramienta
+└─ CLAUDE.md        guía de entrada para trabajar con Claude
+```
 
-| Rutina | Comando(s) | Qué hace |
-|---|---|---|
-| [EditarHatch](lisp/EditarHatch) | ver README | Edita sombreados (HATCH) con un solo comando y tres modos. |
-| [LeyendaGGCOD](lisp/LeyendaGGCOD) | `LEYGG` | Genera la leyenda y los códigos GGCOD por tramo en los layouts. |
-| [SyncPlantilla](lisp/SyncPlantilla) | ver README | Vincula cada DWG de metrado con su DWG plantilla. |
-| [MTR_DESPIECE](lisp/MTR_DESPIECE) | por script | Despiece de volumen y encofrado de estribos sobre la plantilla MTR-PUENTES. |
-| [PACK_AUTOLISP](lisp/PACK_AUTOLISP) | varios | Colección de rutinas: alcantarillas, layouts, polilíneas, exportación, capas. |
+`DEV/` y `Documentation/` reflejan las carpetas de trabajo `C:\USUARIO\00_PROJECTS\AUTOCAD\DEV` y `...\DOCUMENTATION`.
 
-### `plugins/`: plugins .NET (C#)
+## Herramientas
 
-| Plugin | Qué hace |
-|---|---|
-| [EstadosCAD](plugins/EstadosCAD) | Paleta para clasificar objetos en grupos y estados To Do / Process / Complete, guardados en el DWG. |
-| [ExportarImagenPlugin](plugins/ExportarImagenPlugin) | Exporta la selección o un marco a imagen (`EXPIMG`). |
-| [FiltroSel](plugins/FiltroSel) | Versión mejorada de FILTER y QSELECT con casillas, pestañas y búsqueda. |
-| [RuedaCAD](plugins/RuedaCAD) | Rueda radial con Tab para lanzar comandos y rutinas LISP. |
-| [AutoCAD-MCP](plugins/AutoCAD-MCP) | Servidor MCP dentro de AutoCAD para que Claude lea y modifique el dibujo abierto. |
+| Herramienta | Tipo | Comando(s) | Qué hace |
+|---|---|---|---|
+| [EditarHatch](DEV/EditarHatch) | LISP | `EDH` | Corta, une y separa sombreados conservando sus propiedades. |
+| [LeyendaGGCOD](DEV/LeyendaGGCOD) | LISP | `LEYGG` | Genera la leyenda y los códigos GGCOD por tramo en los layouts. |
+| [SyncPlantilla](DEV/SyncPlantilla) | LISP | `SPL` | Vincula cada DWG de metrado con su DWG plantilla. |
+| [NomCapas](DEV/NomCapas) | LISP | `NCAPA` | Capas según la norma de nomenclatura para metrados viales. |
+| [MTR_DESPIECE](DEV/MTR_DESPIECE) | LISP + PowerShell | por script | Despiece de volumen y encofrado de estribos sobre la plantilla MTR-PUENTES. |
+| [PACK_AUTOLISP](DEV/PACK_AUTOLISP) | Colección LISP | varios | Rutinas sueltas: alcantarillas, layouts, polilíneas, exportación, capas. |
+| [ExportarSVG](DEV/ExportarSVG) | LISP + PowerShell + VBA | `SVGSEL`, `EXPIMG` | Exporta vistas a SVG/PNG y las inserta en Excel. |
+| [EstadosCAD](DEV/EstadosCAD) | Plugin .NET | `ESTADOS` | Paleta de grupos y estados To Do / Process / Complete guardados en el DWG. |
+| [ExportarImagenPlugin](DEV/ExportarImagenPlugin) | Plugin .NET | `EXPIMG` | Versión .NET de ExportarImagen. |
+| [FiltroSel](DEV/FiltroSel) | Plugin .NET | `FSEL` | Versión mejorada de FILTER y QSELECT con casillas, pestañas y búsqueda. |
+| [RuedaCAD](DEV/RuedaCAD) | Plugin .NET | `WHEEL` | Rueda radial con Tab para lanzar comandos y rutinas LISP. |
+| [AutoCAD-MCP](DEV/AutoCAD-MCP) | Plugin .NET | `MCPSTATUS` | Servidor MCP dentro de AutoCAD para que Claude lea y modifique el dibujo abierto. |
 
-### `herramientas/`
+Detalle de versiones, estado y prefijos en [INDEX.md](INDEX.md).
 
-| Herramienta | Qué hace |
-|---|---|
-| [ExportarSVG](herramientas/ExportarSVG) | LISP, PowerShell y macros VBA para exportar vistas a SVG/PNG e insertarlas en Excel. |
+## Documentos
 
-### `docs/` y `datos/`
-
-- [docs/LeyendasGGCOD](docs/LeyendasGGCOD): convención de leyendas GGCOD.
-- [docs/NomenclaturaCapas](docs/NomenclaturaCapas): norma de nomenclatura de capas, catálogo y la rutina `NomCapas.lsp`.
-- [datos](datos): tablas CSV de clasificación de unidades y códigos de geología.
+- [Documentation/LeyendasGGCOD](Documentation/LeyendasGGCOD): convención de leyendas GGCOD.
+- [Documentation/NomenclaturaCapas](Documentation/NomenclaturaCapas): norma de nomenclatura de capas.
+- [Documentation/datos](Documentation/datos): CSV de clasificación de unidades y códigos de geología.
 
 ## Uso rápido
 

@@ -17,7 +17,7 @@ Estado: **propuesta** (2026-12-11). Lo marcado como *hecho* ya está en el repos
 
 ## Propuestas pendientes
 
-### P1. Migrar a la estructura DEV / Documentation / SKILL (recomendada)
+### P1. Migrar a la estructura DEV / Documentation / SKILL: **hecho** (2026-12-11)
 
 El repositorio usa hoy `lisp/`, `plugins/`, `herramientas/`, `docs/` y `datos/`. Las instrucciones del proyecto piden `DEV/`, `Documentation/` y `SKILL/`. Propuesta con `git mv` (conserva el historial):
 
@@ -26,7 +26,7 @@ El repositorio usa hoy `lisp/`, `plugins/`, `herramientas/`, `docs/` y `datos/`.
 | `lisp/*`, `plugins/*`, `herramientas/*` | `DEV/<Herramienta>` (una carpeta por herramienta, sin separar por lenguaje: el tipo ya está en el manifiesto) |
 | `docs/*` | `Documentation/<Tema>` |
 | `datos/*` | `Documentation/datos` |
-| `docs/NomenclaturaCapas/NomCapas.lsp` | `DEV/NomCapas` (es una rutina; la norma se queda en Documentation) |
+| `docs/NomenclaturaCapas/NomCapas.lsp` y sus dos CSV | `DEV/NomCapas` (es una rutina y lee los CSV junto al `.lsp`; la norma se queda en Documentation) |
 
 Además coincidiría con `C:\USUARIO\00_PROJECTS\AUTOCAD\DEV`, así que copiar del área de trabajo al repositorio sería directo. Hay que actualizar los enlaces de README, `INDEX.md` y `herramientas.json` (lo haría en el mismo cambio). Conviene hacerlo **antes** del primer push a GitHub, para no publicar dos estructuras.
 

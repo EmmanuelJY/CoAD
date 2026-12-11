@@ -25,7 +25,7 @@ Thumbs.db
 *.tmp
 
 # Archivos de prueba de ExportarSVG
-herramientas/ExportarSVG/prueba_*
-herramientas/ExportarSVG/t_*
-herramientas/ExportarSVG/v12_*
-herramientas/ExportarSVG/probar_*.ps1
+DEV/ExportarSVG/prueba_*
+DEV/ExportarSVG/t_*
+DEV/ExportarSVG/v12_*
+DEV/ExportarSVG/probar_*.ps1

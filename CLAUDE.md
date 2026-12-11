@@ -23,7 +23,7 @@ No leas carpetas enteras de código para orientarte: el manifiesto y los README 
 
 ## Estructura de carpetas
 
-Estructura objetivo, según las instrucciones del proyecto:
+Estructura del repositorio (igual a las carpetas de trabajo del PC):
 
 | Carpeta | Contenido |
 |---|---|
@@ -31,7 +31,7 @@ Estructura objetivo, según las instrucciones del proyecto:
 | `Documentation/` | Documentos generales que no pertenecen a una sola herramienta: directivas, normas, convenciones, tablas de datos, plantillas. |
 | `SKILL/` | Skills para Claude (`SKILL/<nombre>/SKILL.md`). |
 
-Estructura actual (pendiente de migrar a la objetivo): `lisp/` y `plugins/` y `herramientas/` corresponden a `DEV/`; `docs/` y `datos/` corresponden a `Documentation/`. Las rutas reales de cada herramienta están en `herramientas.json`.
+Migrada el 2026-12-11: todas las herramientas están en `DEV/<Herramienta>` y los documentos generales en `Documentation/` (tablas en `Documentation/datos/`). Las rutas exactas de cada herramienta están en `herramientas.json`.
 
 ## Plantillas
 
