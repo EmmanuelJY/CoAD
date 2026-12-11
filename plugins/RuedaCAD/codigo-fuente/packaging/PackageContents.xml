@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0"
+                    AppVersion="2.2.0"
+                    Name="RuedaCAD"
+                    Description="Rueda radial de comandos de acceso rapido"
+                    Author="RuedaCAD"
+                    ProductCode="{43273E81-5A24-4DE1-878D-E1811FCECC69}"
+                    UpgradeCode="{D2B71B4B-357A-4951-BEFA-D910D5D58E9B}"
+                    ProductType="Application"
+                    AutodeskProduct="AutoCAD">
+  <CompanyDetails Name="RuedaCAD" />
+
+  <!-- AutoCAD 2024 (.NET Framework 4.8) -->
+  <Components Description="AutoCAD 2024">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.3" SeriesMax="R24.3" />
+    <ComponentEntry AppName="RuedaCAD" Version="2.2.0" ModuleName="./Contents/2024/RuedaCAD.dll"
+                    AppDescription="Rueda radial de comandos">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2025 (.NET 8) -->
+  <Components Description="AutoCAD 2025">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R25.0" />
+    <ComponentEntry AppName="RuedaCAD" Version="2.2.0" ModuleName="./Contents/2025/RuedaCAD.dll"
+                    AppDescription="Rueda radial de comandos">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2026 (.NET 8) -->
+  <Components Description="AutoCAD 2026">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="RuedaCAD" Version="2.2.0" ModuleName="./Contents/2026/RuedaCAD.dll"
+                    AppDescription="Rueda radial de comandos">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2027 (.NET 10) -->
+  <Components Description="AutoCAD 2027">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R26.0" SeriesMax="R26.0" />
+    <ComponentEntry AppName="RuedaCAD" Version="2.2.0" ModuleName="./Contents/2027/RuedaCAD.dll"
+                    AppDescription="Rueda radial de comandos">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>

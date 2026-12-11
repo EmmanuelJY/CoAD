@@ -1,0 +1,250 @@
+Codigo;Nivel;Resto;Descripcion;Color;TipoLinea;Grosor;Imprime;Transp;Estado;Partida;Unidad;Medicion
+00;GRUPO;;Base de perfiles y lineas de metrado por tramos;7;Continuous;0.25;S;0;VIGENTE;;;
+00-TN;TEMA;SUB;Terreno natural;8;;0.30;;;VIGENTE;;;
+00-PGR;TEMA;SUB;Perfil de rasante (PGR) y sus textos;5;;0.35;;;VIGENTE;;;
+00-MTR;TEMA;SUB;Lineas de corte y guia para metrado por tramos;1;;0.18;;;VIGENTE;;;
+00-MTR-M;SUB;;Metrado - marcas de tramo (supuesto);1;;;;;VIGENTE;;;
+00-MTR-PERF;SUB;;Metrado - lineas de perfil de destino de CPL y TRSP;3;;;;;VIGENTE;;;
+00-CORTE;TEMA;SUB;Sombreados entre bordes generados por HatchTramos;9;;D;;50;VIGENTE;;;
+00-BSUP;TEMA;SUB;Borde superior de la zona a sombrear;4;;0.18;;;VIGENTE;;;
+00-BINF;TEMA;SUB;Borde inferior de la zona a sombrear;4;Dashed;0.18;;;VIGENTE;;;
+*-*-EXC;SUB;;Excavacion no clasificada para estructuras;30;;D;;50;VIGENTE;501.E;m3;AREA
+*-*-RELL;SUB;;Relleno para estructuras;52;;D;;50;VIGENTE;502.A;m3;AREA
+*-*-RPRO;SUB;;Relleno con material propio;42;;D;;50;VIGENTE;502.C;m3;AREA
+*-*-CANT;SUB;;Material de cantera para rellenos;54;;D;;50;VIGENTE;205.B;m3;AREA
+*-*-TERR;SUB;;Conformacion de terraplenes;62;;D;;50;VIGENTE;205.A;m3;AREA
+*-*-MEJ;SUB;;Mejoramiento de suelos para estructuras;34;;D;;50;VIGENTE;207.B;m3;AREA
+*-*-ENC;SUB;;Encauzamiento para alcantarillas;150;;D;;50;VIGENTE;208.C;m3;AREA
+*-*-CONC;SUB;;Concreto clase <X> (A,C,D,E,F,G,H);8;;D;;30;VIGENTE;503.<X>;m3;AREA
+*-*-ACER;SUB;;Acero de refuerzo fy=4200 (se dibuja, se metra en planilla);1;;;;;VIGENTE;504.A;kg;NA
+*-*-DOW;SUB;;Dowells barra lisa 3/4in;1;;;;;VIGENTE;504.B;u;CANT
+*-*-ENCF;SUB;;Encofrado y desencofrado (A normal, B caravista, C bajo agua);6;;;;;VIGENTE;515.<X>;m2;LONG
+*-*-TMC;SUB;;Tuberia metalica corrugada;4;;;;;VIGENTE;507.<X>;m;LONG
+*-*-HDPE;SUB;;Tuberia HDPE (A,B,D,E);4;;;;;VIGENTE;508.<X>;m;LONG
+*-*-PVC;SUB;;Tubo PVC-SAP (A,C,D,E,F);4;;;;;VIGENTE;540.<X>;m;LONG
+*-*-ACC;SUB;;Accesorios HDPE: codos, yee, reduccion;4;;;;;VIGENTE;541.<X>;u;CANT
+*-*-FILT;SUB;;Material filtrante;132;;D;;40;VIGENTE;509.B;m3;AREA
+*-*-FDRN;SUB;;Filtro drenante;130;;D;;40;VIGENTE;514.A;m3;AREA
+*-*-IMPE;SUB;;Material impermeable;160;;D;;40;VIGENTE;514.B;m3;AREA
+*-*-GEOT;SUB;;Geotextil no tejido clase <X> (A=1, B=2);210;;;;;VIGENTE;511.<X>;m2;LONG
+*-*-GCOM;SUB;;Geocompuesto de drenaje tipo <X>;200;;;;;VIGENTE;518.<X>;m2;LONG
+*-*-GMAL;SUB;;Geomalla tipo <X>;230;;;;;VIGENTE;610.<X>;m2;LONG
+*-*-GCEL;SUB;;Geocelda H=300mm;220;;;;;VIGENTE;609.A;m2;LONG
+*-*-EMBO;SUB;;Emboquillado de piedra (A,B,C);140;;D;;30;VIGENTE;613.<X>;m3;AREA
+*-*-CAMA;SUB;;Cama de arena;51;;D;;40;VIGENTE;520.A;m3;AREA
+*-*-GRAV;SUB;;Grava 3/8 a 1in;41;;D;;40;VIGENTE;530.A;m3;AREA
+*-*-JUNT;SUB;;Junta para muros;3;;;;;VIGENTE;527.A;m2;LONG
+*-*-JNTP;SUB;;Juntas de losa: B long., C contraccion, D dilatacion, E aislamiento;3;;;;;VIGENTE;528.<X>;m;LONG
+*-*-BANC;SUB;;Barra de anclaje (A=5/8in, B=1in);1;;;;;VIGENTE;1020.<X>;u;CANT
+*-*-OCU;SUB;;Lineas ocultas (no se metra);8;Hidden;;;;VIGENTE;;;NA
+01;GRUPO;;Trabajos preliminares (100);7;Continuous;0.25;S;0;VIGENTE;;;
+01-TRZ;TEMA;SUB;Trazo y replanteo (eje);1;Center;0.35;;;VIGENTE;102.A;km;LONG
+01-ACC;TEMA;SUB;Accesos a canteras, DME, plantas y fuentes de agua;2;Dashed;;;;VIGENTE;107.A;km;LONG
+02;GRUPO;;Movimiento de tierras (200);30;Continuous;D;S;0;VIGENTE;;;
+02-DESB;TEMA;SUB;Desbroce y limpieza en zonas no boscosas;82;;;;50;VIGENTE;201.B;ha;AREA
+02-EXC;TEMA;SUB;Excavacion en explanaciones;30;;;;50;VIGENTE;202.<X>;m3;AREA
+02-EXC-RF;SUB;;Excavacion en roca fija;14;;;;;VIGENTE;202.A;m3;AREA
+02-EXC-RS;SUB;;Excavacion en roca suelta;32;;;;;VIGENTE;202.B;m3;AREA
+02-EXC-MS;SUB;;Excavacion en material suelto;40;;;;;VIGENTE;202.C;m3;AREA
+02-PERF;TEMA;SUB;Perfilado y compactado en zona de corte;34;;0.25;;;VIGENTE;210.A;m2;LONG
+02-TERR;TEMA;SUB;Conformacion de terraplenes;62;;;;50;VIGENTE;205.A;m3;AREA
+02-CANT;TEMA;SUB;Material de cantera para rellenos;54;;;;50;VIGENTE;205.B;m3;AREA
+02-MEJ;TEMA;SUB;Mejoramiento de suelos;34;;;;50;VIGENTE;207.A;m3;AREA
+02-DME;TEMA;SUB;Conformacion y acomodo de DME;22;;;;50;VIGENTE;209.A;m3;AREA
+02-MTRN;TEMA;SUB;Conformacion con material de transicion;42;;;;50;VIGENTE;211.A;m3;AREA
+02-CAU;TEMA;SUB;Limpieza y reconformacion de cauce;150;;;;50;VIGENTE;208.A;m3;AREA
+03;GRUPO;;Afirmados (300) - reservado, sin partidas en el resumen;7;Continuous;0.25;S;0;RESERVADO;;;
+04;GRUPO;;Pavimentos (400);5;Continuous;D;S;0;VIGENTE;;;
+04-SBG;TEMA;SUB;Subbase granular;42;;;;30;VIGENTE;402.A;m3;AREA
+04-BG;TEMA;SUB;Base granular;40;;;;30;VIGENTE;403.A;m3;AREA
+04-IMP;TEMA;SUB;Imprimacion asfaltica;250;;0.25;;;VIGENTE;416.A;m2;LONG
+04-RLIG;TEMA;SUB;Riego de liga;251;;0.25;;;VIGENTE;417.A;m2;LONG
+04-MAC;TEMA;SUB;Concreto asfaltico en caliente (MAC);250;;;;20;VIGENTE;423.A;m3;AREA
+05;GRUPO;;Drenaje y muros (500);5;Continuous;0.25;S;0;VIGENTE;;;
+05-ATMC;TEMA;SUB;Alcantarillas TMC (500.1);5;;;;;VIGENTE;;;
+05-ATMC-CONC;SUB;;Concreto clase E (cabezales TMC);8;;;;;VIGENTE;503.E;m3;AREA
+05-ATMC-TMC;SUB;;Tuberia metalica corrugada D=1.20 m;4;;;;;VIGENTE;507.A;m;LONG
+05-AMC;TEMA;SUB;Alcantarillas marco de concreto (500.2);5;;;;;VIGENTE;;;
+05-BAD;TEMA;SUB;Badenes (500.3);5;;;;;VIGENTE;;;
+05-SDR;TEMA;SUB;Subdrenes (500.3);4;;;;;VIGENTE;;;
+05-CUN;TEMA;SUB;Cunetas (500.4) - SUB = tipo de partida 510;4;;0.35;;;VIGENTE;510.<X>;m;LONG
+05-CUN-A;SUB;;Cuneta triangular revestida tipo I;;;;;;VIGENTE;510.A;m;LONG
+05-CUN-B;SUB;;Cuneta triangular en banqueta;;;;;;VIGENTE;510.B;m;LONG
+05-CUN-C;SUB;;Cuneta trapezoidal tipo I;;;;;;VIGENTE;510.C;m;LONG
+05-CUN-D;SUB;;Cuneta trapezoidal tipo II;;;;;;VIGENTE;510.D;m;LONG
+05-CUN-E;SUB;;Cuneta trapezoidal tipo III;;;;;;VIGENTE;510.E;m;LONG
+05-CUN-F;SUB;;Cuneta triangular tipo IV con geocelda;;;;;;VIGENTE;510.F;m;LONG
+05-CUN-G;SUB;;Cuneta trapezoidal en rapida tipo I;;;;;;VIGENTE;510.G;m;LONG
+05-CUN-H;SUB;;Cuneta trapezoidal en rapida tipo II;;;;;;VIGENTE;510.H;m;LONG
+05-CUN-J;SUB;;Cuneta rectangular revestida tipo II;;;;;;VIGENTE;510.J;m;LONG
+05-CUN-CAJA;SUB;;Caja de paso (A=1A ... G=2C);;;;;;VIGENTE;542.<X>;u;CANT
+05-CUN-TRAN;SUB;;Estructura de transicion tipo <X> (A=01 ... D=04);;;;;;VIGENTE;543.<X>;u;CANT
+05-CUN-DESC;SUB;;Caja de descarga en cuneta;;;;;;VIGENTE;544.A;u;CANT
+05-CUN-REG;SUB;;Cajas de registro;;;;;;VIGENTE;545.A;u;CANT
+05-CUN-BORD;SUB;;Bordillo de drenaje (cuneta de coronacion);;;;;;VIGENTE;517.A;m3;AREA
+05-MCA;TEMA;SUB;Muros de concreto armado (500.5A);2;;;;;VIGENTE;;;
+05-MCC;TEMA;SUB;Muros de concreto ciclopeo (500.6B);2;;;;;VIGENTE;;;
+05-MSR;TEMA;SUB;Muros de suelo reforzado (500.5B);2;;;;;VIGENTE;;;
+05-MGR;TEMA;SUB;Muros de gravedad (500.6D);2;;;;;VIGENTE;;;
+05-LVOL;TEMA;SUB;Losa en voladizo (500.6E);2;;;;;VIGENTE;;;
+06;GRUPO;;Obras complementarias (600);3;Continuous;0.25;S;0;VIGENTE;;;
+06-PEDR;TEMA;SUB;Pedraplen (603.A1);3;;;;;VIGENTE;;;
+06-PEDR-PIED;SUB;;Pedraplen piedra 3-12in;33;;;;30;VIGENTE;206.B;m3;AREA
+06-PEDR-MTRN;SUB;;Material de transicion piedra 1-3in;43;;;;30;VIGENTE;206.C;m3;AREA
+06-ENRO;TEMA;SUB;Enrocado (603.A2);3;;;;;VIGENTE;;;
+06-ENRO-ROCA;SUB;;Enrocado roca D50;253;;;;30;VIGENTE;603.B;m3;AREA
+06-DEM;TEMA;SUB;Demoliciones (604);1;Dashed;;;;VIGENTE;;;
+06-DEM-CONC;SUB;;Demolicion de estructuras de concreto y mamposteria;;;;;;VIGENTE;604.B;m3;AREA
+06-DEM-ALC;SUB;;Eliminacion de alcantarillas TMC existentes;;;;;;VIGENTE;521.A;m;LONG
+06-DEM-GUAR;SUB;;Retiro de guardavias metalicos;;;;;;VIGENTE;814.C;m;LONG
+07;GRUPO;;Transporte (700) - se calcula, no se dibuja;7;Continuous;0.25;S;0;RESERVADO;;;
+08;GRUPO;;Senalizacion y seguridad vial (800);2;Continuous;0.25;S;0;VIGENTE;;;
+08-SPRE;TEMA;SUB;Senal preventiva - SUB = tipo de partida 801;2;;;;;VIGENTE;801.<X>;u;CANT
+08-SREG;TEMA;SUB;Senal reglamentaria - SUB = tipo de partida 802;1;;;;;VIGENTE;802.<X>;u;CANT
+08-SINF;TEMA;SUB;Senal informativa (m2 del panel: contar y multiplicar por su area);3;;;;;VIGENTE;803.A;m2;CANT
+08-PLAC;TEMA;SUB;Placa informativa;3;;;;;VIGENTE;803.C;u;CANT
+08-SOP;TEMA;SUB;Soportes de senal: A poste concreto, B poste fierro, C estructura E-1;8;;;;;VIGENTE;800.<X>;u;CANT
+08-DEL;TEMA;SUB;Postes delineadores;2;;;;;VIGENTE;804.A;u;CANT
+08-TACH;TEMA;SUB;Tacha retroreflectiva;2;;;;;VIGENTE;804.A.A;u;CANT
+08-MARC;TEMA;SUB;Marcas en el pavimento;7;;;;30;VIGENTE;805.A;m2;AREA
+08-BARR;TEMA;SUB;Barrera de seguridad: B H2W3, C pretil H2W2;1;;0.35;;;VIGENTE;806.<X>;m;LONG
+08-TERM;TEMA;SUB;Terminales de barrera;1;;;;;VIGENTE;806.D;u;CANT
+08-PKM;TEMA;SUB;Poste de kilometraje;2;;;;;VIGENTE;810.A;u;CANT
+08-PINT;TEMA;SUB;Pintado de parapetos de alcantarillas;2;;;;;VIGENTE;811.A;m2;AREA
+08-RVEL;TEMA;SUB;Reductores de velocidad tipo resalto;2;;;;;VIGENTE;812.A;m;LONG
+08-ATEN;TEMA;SUB;Atenuador de impacto clase P4;1;;;;;VIGENTE;830.A;u;CANT
+09;GRUPO;;Proteccion ambiental (900);82;Continuous;0.25;S;0;VIGENTE;;;
+09-READ;TEMA;SUB;Readecuacion ambiental - SUB = tipo de partida 906;82;;;;50;VIGENTE;906.<X>;m2;AREA
+09-READ-B;SUB;;Readecuacion de canteras;;;;;;VIGENTE;906.B;m2;AREA
+09-READ-C;SUB;;Readecuacion de plantas de chancado, concreto y asfalto;;;;;;VIGENTE;906.C;m2;AREA
+09-READ-D;SUB;;Readecuacion del campamento;;;;;;VIGENTE;906.D;m2;AREA
+09-READ-E;SUB;;Readecuacion del patio de maquinas y polvorin;;;;;;VIGENTE;906.E;m2;AREA
+09-TOPS;TEMA;SUB;Reposicion de top soil de instalaciones auxiliares;34;;;;50;VIGENTE;906.K;m2;AREA
+09-REVG;TEMA;SUB;Area a revegetar en DME;92;;;;50;VIGENTE;906.L;m2;AREA
+09-MON;TEMA;SUB;Puntos de monitoreo - SUB = tipo de partida 970;3;;;;;VIGENTE;970.<X>;pto;CANT
+09-MON-A;SUB;;Monitoreo de calidad de aire;;;;;;VIGENTE;970.A;pto;CANT
+09-MON-B;SUB;;Monitoreo de ruido;;;;;;VIGENTE;970.B;pto;CANT
+09-MON-C;SUB;;Monitoreo de calidad de agua;;;;;;VIGENTE;970.C;pto;CANT
+09-MON-D;SUB;;Monitoreo de suelos;;;;;;VIGENTE;970.D;pto;CANT
+09-MON-E;SUB;;Monitoreo de sedimentos;;;;;;VIGENTE;970.E;pto;CANT
+09-MON-F;SUB;;Monitoreo biologico;;;;;;VIGENTE;970.F;pto;CANT
+09-MON-G;SUB;;Monitoreo hidrobiologico;;;;;;VIGENTE;970.G;pto;CANT
+10;GRUPO;;Puentes (1000) - DETALLE = letra o nombre del puente;2;Continuous;0.35;S;0;VIGENTE;;;
+10-TRZ;TEMA;SUB;Trazo, topografia y replanteo de puentes;1;Center;;;;VIGENTE;1002.E;m2;AREA
+10-SUBE;TEMA;SUB;Subestructura (1002): estribos, pilares, zapatas;2;;;;;VIGENTE;;;
+10-VMET;TEMA;SUB;Vigas metalicas (1003.01);4;;;;;VIGENTE;;;
+10-VMET-ACES;SUB;;Acero estructural ASTM A-709 G-50 (se metra en planilla);;;;;;VIGENTE;1003.A;t;NA
+10-VMET-PINT;SUB;;Pintura de estructura metalica;;;;;;VIGENTE;1215.A;m2;NA
+10-LOSA;TEMA;SUB;Losa de concreto y veredas (1003.2);2;;;;;VIGENTE;;;
+10-LOSA-ACAB;SUB;;Acabado de vereda;;;;;;VIGENTE;1070.A;m2;AREA
+10-LAPR;TEMA;SUB;Losas de aproximacion (1003.3);2;;;;;VIGENTE;;;
+10-NJ;TEMA;SUB;Muro New Jersey (1003.4);2;;;;;VIGENTE;;;
+10-VAR;TEMA;SUB;Varios (1005);6;;;;;VIGENTE;;;
+10-VAR-JUNT;SUB;;Junta de dilatacion;3;;;;;VIGENTE;1005.A;m;LONG
+10-VAR-APOY;SUB;;Dispositivos de apoyo (A,B,C);6;;;;;VIGENTE;1004.<X>;u;CANT
+10-VAR-CSIS;SUB;;Dispositivos de control sismico;6;;;;;VIGENTE;1007.A;u;CANT
+10-VAR-SUM;SUB;;Sumidero para puente;4;;;;;VIGENTE;1018.A;u;CANT
+10-VAR-BAR;SUB;;Baranda metalica;1;;;;;VIGENTE;1008.A;m;LONG
+10-VAR-PERN;SUB;;Perno de anclaje D=1 3/8in;1;;;;;VIGENTE;1021.A;u;CANT
+21;GRUPO;;Topografia (apoyo, no se metra);8;Continuous;0.13;S;0;VIGENTE;;;
+21-CMA;TEMA;SUB;Curvas de nivel maestras;8;;0.25;;;VIGENTE;;;
+21-CMN;TEMA;SUB;Curvas de nivel menores;9;;0.09;;;VIGENTE;;;
+21-PTO;TEMA;SUB;Puntos topograficos y COGO;7;;D;;;VIGENTE;;;
+21-BM;TEMA;SUB;Bench marks y poligonal;1;;;;;VIGENTE;;;
+21-EDIF;TEMA;SUB;Edificaciones, cercos y elementos existentes;8;;0.18;;;VIGENTE;;;
+22;GRUPO;;Trazo y diseno vial (apoyo, no se metra);1;Continuous;0.25;S;0;VIGENTE;;;
+22-EJE;TEMA;SUB;Eje de trazo / alineamiento;1;Center;0.35;;;VIGENTE;;;
+22-PK;TEMA;SUB;Progresivas y marcas de kilometraje;7;;0.18;;;VIGENTE;;;
+22-BDE;TEMA;SUB;Bordes de calzada y berma;2;;;;;VIGENTE;;;
+22-DDV;TEMA;SUB;Derecho de via;6;Phantom;;;;VIGENTE;;;
+22-SUBR;TEMA;SUB;Subrasante;3;;0.35;;;VIGENTE;;;
+22-TAL;TEMA;SUB;Taludes de corte y relleno;3;;;;;VIGENTE;;;
+22-SECC;TEMA;SUB;Plantilla de seccion tipica;7;;;;;VIGENTE;;;
+23;GRUPO;;Geologia y geotecnia (apoyo, no se metra);7;Continuous;0.18;S;0;VIGENTE;;;
+23-UND;TEMA;DET;Unidad geologica (sombreado por codigo de unidad);254;;D;;;VIGENTE;;;
+23-CONT;TEMA;SUB;Contactos geologicos (lineas);7;Dashed;0.25;;;VIGENTE;;;
+23-LEY;TEMA;SUB;Cuadro de leyenda geologica (marco y textos);7;;;;;VIGENTE;;;
+23-SOND;TEMA;SUB;Sondeos, calicatas, MASW y ensayos;1;;0.25;;;VIGENTE;;;
+23-FALL;TEMA;SUB;Fallas y estructuras geologicas;1;Dashdot;0.35;;;VIGENTE;;;
+23-NF;TEMA;SUB;Nivel freatico;5;Dashed;0.25;;;VIGENTE;;;
+24;GRUPO;;Hidrologia e hidraulica (apoyo, no se metra);5;Continuous;0.25;S;0;VIGENTE;;;
+24-CAU;TEMA;SUB;Cauce y quebradas;150;;;;;VIGENTE;;;
+24-NAM;TEMA;SUB;Nivel de aguas maximas y socavacion;5;Dashed;;;;VIGENTE;;;
+24-CUEN;TEMA;SUB;Cuencas y areas de aporte;150;Dashed;;;;VIGENTE;;;
+23-UND-JsKi-a;CAPA;;Formacion Ancon [JsKi-a];;;;;;VIGENTE;;;
+23-UND-JsKi-v;CAPA;;Formacion Ventanilla [JsKi-v];RGB:200,201,45;;;;;VIGENTE;;;
+23-UND-K-bc_j-gd;CAPA;;Batolito de la Costa - SU Jecuan - granodiorita [K-bc/j-gd];;;;;;VIGENTE;;;
+23-UND-Ki-c;CAPA;;Grupo Casma [Ki-c];RGB:215,235,210;;;;;VIGENTE;;;
+23-UND-Ki-mar;CAPA;;Formacion Marcavilca [Ki-mar];;;;;;VIGENTE;;;
+23-UND-Kis-c;CAPA;;Grupo Casma - andesita, riolita, calizas, areniscas [Kis-c];;;;;;VIGENTE;;;
+23-UND-Kis-chil;CAPA;;Formacion Chilca [Kis-chil];;;;;;VIGENTE;;;
+23-UND-Kis-qui;CAPA;;Formacion Quilmana [Kis-qui];;;;;;VIGENTE;;;
+23-UND-Ks-bc_pt-gbdi;CAPA;;Batolito de la Costa - SU Patap - gabrodiorita [Ks-bc/pt-gbdi];RGB:254,204,102;;;;;VIGENTE;;;
+23-UND-Ks-bc_sr-tn+di;CAPA;;Batolito de la Costa - SU Santa Rosa - tonalita, diorita [Ks-bc/sr-tn,di];;;;;;VIGENTE;;;
+23-UND-Ks-bc_sr-tn+gd;CAPA;;Batolito de la Costa - SU Santa Rosa - tonalita, granodiorita [Ks-bc/sr-tn,gd];RGB:255,189,189;;;;;VIGENTE;;;
+23-UND-Q-al;CAPA;;Deposito aluvial [Q-al];RGB:168,168,168;;;;;VIGENTE;;;
+23-UND-Q-al1;CAPA;;Deposito aluvial 1 [Q-al1];RGB:254,234,185;;;;;VIGENTE;;;
+23-UND-Q-al2;CAPA;;Deposito aluvial 2 [Q-al2];RGB:227,241,223;;;;;VIGENTE;;;
+23-UND-Q-alfl;CAPA;;Deposito aluvial fluvial [Q-alfl];;;;;;VIGENTE;;;
+23-UND-Q-eo;CAPA;;Deposito eolico [Q-eo];RGB:147,149,152;;;;;VIGENTE;;;
+23-UND-Q-eo1;CAPA;;Deposito eolico 1 [Q-eo1];RGB:147,149,152;;;;;VIGENTE;;;
+23-UND-Q-eoal;CAPA;;Deposito eolico aluvial [Q-eoal];;;;;;VIGENTE;;;
+23-UND-Q-fl;CAPA;;Deposito fluvial [Q-fl];;;;;;VIGENTE;;;
+23-UND-Qh-al;CAPA;;Deposito aluvial (Holoceno) [Qh-al];RGB:147,149,152;;;;;VIGENTE;;;
+23-UND-Qh-al1;CAPA;;Deposito aluvial 1 (Holoceno) [Qh-al1];RGB:254,234,185;;;;;VIGENTE;;;
+23-UND-Qh-ant;CAPA;;Deposito antropico [Qh-ant];RGB:247,171,174;;;;;VIGENTE;;;
+23-UND-Qh-cl;CAPA;;Deposito coluvial [Qh-cl];;;;;;VIGENTE;;;
+23-UND-Qh-fl;CAPA;;Deposito fluvial (Holoceno) [Qh-fl];RGB:199,200,202;;;;;VIGENTE;;;
+23-UND-Qpl-al;CAPA;;Deposito aluvial (Pleistoceno) [Qpl-al];;;;;;VIGENTE;;;
+23-UND-Qpl-c;CAPA;;Formacion Canete [Qpl-c];RGB:175,217,170;;;;;VIGENTE;;;
+3D;GRUPO;;Modelo 3D de puentes (se metra por volumen de solidos);7;Continuous;D;S;0;VIGENTE;;;
+3D-01;TEMA;SUB;Solado;8;;;;;VIGENTE;503.G;m3;VOL
+3D-02;TEMA;SUB;Zapata;30;;;;;VIGENTE;503.C;m3;VOL
+3D-03;TEMA;SUB;Pantalla;40;;;;;VIGENTE;503.C;m3;VOL
+3D-04;TEMA;SUB;Aleros;50;;;;;VIGENTE;503.C;m3;VOL
+3D-05;TEMA;SUB;Contrafuertes;130;;;;;VIGENTE;503.C;m3;VOL
+3D-06;TEMA;SUB;Cabezal;150;;;;;VIGENTE;503.C;m3;VOL
+3D-07;TEMA;SUB;Parapeto;210;;;;;VIGENTE;503.C;m3;VOL
+3D-08;TEMA;SUB;Apoyos (DETALLE = tipo A, B o C);6;;;;;VIGENTE;1004.<X>;u;CANT
+08-SPRE-A;SUB;;Senal preventiva 0.60 x 0.60 m;;;;;;VIGENTE;801.A;u;CANT
+08-SPRE-B;SUB;;Senal preventiva 0.75 x 1.00 m;;;;;;VIGENTE;801.B;u;CANT
+08-SPRE-C;SUB;;Senal preventiva P-49, P-49A;;;;;;VIGENTE;801.C;u;CANT
+08-SPRE-D;SUB;;Senal preventiva P-49B;;;;;;VIGENTE;801.D;u;CANT
+08-SPRE-E;SUB;;Senal preventiva chevron 0.40 x 0.60 m;;;;;;VIGENTE;801.E;u;CANT
+08-SPRE-F;SUB;;Senal preventiva P-48B;;;;;;VIGENTE;801.F;u;CANT
+08-SREG-A;SUB;;Senal reglamentaria 0.60 x 0.60 m;;;;;;VIGENTE;802.A;u;CANT
+08-SREG-B;SUB;;Senal reglamentaria 0.90 x 0.60 m;;;;;;VIGENTE;802.B;u;CANT
+08-SREG-C;SUB;;Senal reglamentaria triangular 0.60 m;;;;;;VIGENTE;802.C;u;CANT
+08-SREG-D;SUB;;Senal reglamentaria octogonal 0.60 m;;;;;;VIGENTE;802.D;u;CANT
+08-SOP-A;SUB;;Poste de soporte de concreto;;;;;;VIGENTE;800.A;u;CANT
+08-SOP-B;SUB;;Poste de soporte de fierro;;;;;;VIGENTE;800.B;u;CANT
+08-SOP-C;SUB;;Estructura de soporte tipo E-1;;;;;;VIGENTE;800.C;u;CANT
+08-BARR-B;SUB;;Barrera de seguridad tipo H2W3;;;;;;VIGENTE;806.B;m;LONG
+08-BARR-C;SUB;;Barrera tipo pretil metalico H2W2;;;;;;VIGENTE;806.C;m;LONG
+3D-01-SOLADO;SUB;;Solado;;;;;;VIGENTE;;;
+3D-02-ZAPATA;SUB;;Zapata;;;;;;VIGENTE;;;
+3D-03-PANTALLA;SUB;;Pantalla;;;;;;VIGENTE;;;
+3D-04-ALEROS;SUB;;Aleros;;;;;;VIGENTE;;;
+3D-05-CONTRAFUERTES;SUB;;Contrafuertes;;;;;;VIGENTE;;;
+3D-06-CABEZAL;SUB;;Cabezal;;;;;;VIGENTE;;;
+3D-07-PARAPETO;SUB;;Parapeto;;;;;;VIGENTE;;;
+3D-08-APOYOS;SUB;;Apoyos;;;;;;VIGENTE;;;
+90;GRUPO;;Anotacion;7;Continuous;0.18;S;0;VIGENTE;;;
+90-TXT;TEMA;SUB;Textos generales;7;;0.18;;;VIGENTE;;;
+90-COT;TEMA;SUB;Cotas;3;;0.13;;;VIGENTE;;;
+90-ETQ;TEMA;SUB;Etiquetas y directrices;7;;0.13;;;VIGENTE;;;
+90-SIM;TEMA;SUB;Simbolos y bloques de anotacion;7;;0.18;;;VIGENTE;;;
+90-GRAD;TEMA;SUB;Graduacion de viewports (GVP);7;;0.13;;;VIGENTE;;;
+90-CMET;TEMA;SUB;Cuadros y tablas de metrado;7;;0.18;;;VIGENTE;;;
+95;GRUPO;;Revision y observaciones;1;Continuous;0.25;S;0;VIGENTE;;;
+95-OBS;TEMA;SUB;Observaciones de revision;1;;;;;VIGENTE;;;
+95-OBS-ABIERTA;SUB;;Observacion abierta;1;;;;;VIGENTE;;;
+95-OBS-PROCESO;SUB;;Observacion en proceso;2;;;;;VIGENTE;;;
+95-OBS-CERRADA;SUB;;Observacion cerrada;3;;;;;VIGENTE;;;
+98;GRUPO;;Presentacion y rotulo;7;Continuous;0.25;S;0;VIGENTE;;;
+98-ROT;TEMA;SUB;Rotulo y marco de lamina;7;;0.35;;;VIGENTE;;;
+98-VP;TEMA;SUB;Ventanas graficas (viewports);6;;D;N;;VIGENTE;;;
+99;GRUPO;;Auxiliar (no se imprime);6;Continuous;D;N;0;VIGENTE;;;
+99-AUX;TEMA;SUB;Construccion y apoyo temporal;;;;;;VIGENTE;;;
+99-MRC;TEMA;SUB;Marcos de recorte y de lote (SVG, imagen, regiones);;;;;;VIGENTE;;;
+99-PTO;TEMA;SUB;Puntos auxiliares de rutinas (layouts, Excel);;;;;;VIGENTE;;;

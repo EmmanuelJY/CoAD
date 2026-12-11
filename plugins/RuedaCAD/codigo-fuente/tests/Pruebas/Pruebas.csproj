@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/RuedaCAD/Config.cs;../../src/RuedaCAD/MiniJson.cs;../../src/RuedaCAD/ImportarLisp.cs;../../src/RuedaCAD/Adivinar.cs;../../src/RuedaCAD/Iconos.cs;../../src/RuedaCAD/Geometria.cs;../../src/RuedaCAD/Disparador.cs;../../src/RuedaCAD/Native.cs;../../src/RuedaCAD/Rutinas.cs" />
+  </ItemGroup>
+</Project>

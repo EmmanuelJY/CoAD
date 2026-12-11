@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0"
+                    AppVersion="1.0.0"
+                    Name="EstadosCAD"
+                    Description="Clasificador de elementos por estados (To Do / Process / Complete) con paleta acoplable"
+                    Author="EstadosCAD"
+                    ProductCode="{8E3C5B71-2A4D-4C9E-B1F0-6D7A3E2C9F15}"
+                    UpgradeCode="{C4A92F06-7B1E-4D38-9E25-1F6B8D0A3C47}"
+                    ProductType="Application"
+                    AutodeskProduct="AutoCAD">
+  <CompanyDetails Name="EstadosCAD" />
+
+  <!-- AutoCAD 2025 (.NET 8) -->
+  <Components Description="AutoCAD 2025">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R25.0" />
+    <ComponentEntry AppName="EstadosCAD" Version="1.0.0" ModuleName="./Contents/2025/EstadosCAD.dll" AppDescription="Clasificador por estados">
+      <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD / Civil 3D 2026 (.NET 8) -->
+  <Components Description="AutoCAD 2026">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="EstadosCAD" Version="1.0.0" ModuleName="./Contents/2026/EstadosCAD.dll" AppDescription="Clasificador por estados">
+      <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD / Civil 3D 2027 (.NET 10) -->
+  <Components Description="AutoCAD 2027">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R26.0" SeriesMax="R26.0" />
+    <ComponentEntry AppName="EstadosCAD" Version="1.0.0" ModuleName="./Contents/2027/EstadosCAD.dll" AppDescription="Clasificador por estados">
+      <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>

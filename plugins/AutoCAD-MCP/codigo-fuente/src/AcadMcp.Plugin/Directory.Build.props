@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Versión de AutoCAD destino: 2024, 2025, 2026 o 2027.  dotnet build -p:AcadVersion=2026 -->
+    <AcadVersion Condition="'$(AcadVersion)' == ''">2025</AcadVersion>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\build\obj\$(AcadVersion)\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

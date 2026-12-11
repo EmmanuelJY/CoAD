@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0"
+                    AppVersion="1.1.1"
+                    Name="AcadMcp"
+                    Description="Servidor MCP para controlar AutoCAD desde Claude"
+                    Author="AcadMcp"
+                    ProductCode="{82FC33FC-6A0A-4500-9050-30131F5D72D2}"
+                    UpgradeCode="{3A25F21E-22EE-47AC-A882-13439D4F8304}"
+                    ProductType="Application"
+                    AutodeskProduct="AutoCAD">
+  <CompanyDetails Name="AcadMcp" />
+
+  <!-- AutoCAD 2024 (.NET Framework 4.8) -->
+  <Components Description="AutoCAD 2024">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.3" SeriesMax="R24.3" />
+    <ComponentEntry AppName="AcadMcp" Version="1.1.1" ModuleName="./Contents/2024/AcadMcp.dll"
+                    AppDescription="Servidor MCP para Claude">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2025 (.NET 8) -->
+  <Components Description="AutoCAD 2025">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R25.0" />
+    <ComponentEntry AppName="AcadMcp" Version="1.1.1" ModuleName="./Contents/2025/AcadMcp.dll"
+                    AppDescription="Servidor MCP para Claude">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2026 (.NET 8) -->
+  <Components Description="AutoCAD 2026">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="AcadMcp" Version="1.1.1" ModuleName="./Contents/2026/AcadMcp.dll"
+                    AppDescription="Servidor MCP para Claude">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2027 (.NET 10) -->
+  <Components Description="AutoCAD 2027">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R26.0" SeriesMax="R26.0" />
+    <ComponentEntry AppName="AcadMcp" Version="1.1.1" ModuleName="./Contents/2027/AcadMcp.dll"
+                    AppDescription="Servidor MCP para Claude">
+      <LoadReasons>
+        <LoadOnAutoCADStartup>True</LoadOnAutoCADStartup>
+        <LoadOnAppearance>True</LoadOnAppearance>
+      </LoadReasons>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>

@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>AcadMcp</AssemblyName>
+    <RootNamespace>AcadMcp</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\build\bin\$(AcadVersion)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Version>1.0.0</Version>
+    <Product>AutoCAD MCP</Product>
+    <NoWarn>$(NoWarn);CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <!-- Cada versión de AutoCAD usa un runtime .NET y un SDK distinto -->
+  <Choose>
+    <When Condition="'$(AcadVersion)' == '2024'">
+      <PropertyGroup>
+        <TargetFramework>net48</TargetFramework>
+        <AcadNetVersion>24.3.0</AcadNetVersion>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(AcadVersion)' == '2025'">
+      <PropertyGroup>
+        <TargetFramework>net8.0-windows</TargetFramework>
+        <AcadNetVersion>25.0.1</AcadNetVersion>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(AcadVersion)' == '2026'">
+      <PropertyGroup>
+        <TargetFramework>net8.0-windows</TargetFramework>
+        <AcadNetVersion>25.1.0</AcadNetVersion>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(AcadVersion)' == '2027'">
+      <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <AcadNetVersion>26.0.0</AcadNetVersion>
+      </PropertyGroup>
+    </When>
+  </Choose>
+
+  <ItemGroup>
+    <!-- Solo referencia para compilar: las DLL reales las pone AutoCAD al cargar el plugin -->
+    <PackageReference Include="AutoCAD.NET" Version="$(AcadNetVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

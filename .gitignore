@@ -1,0 +1,31 @@
+# Compilación .NET
+bin/
+obj/
+build/
+.vs/
+*.user
+*.suo
+
+# Paquetes compilados (se publican como Releases, no en el código)
+*.bundle/
+*.zip
+
+# AutoCAD
+*.bak
+*.dwl
+*.dwl2
+*.err
+*.sv$
+plot.log
+
+# Windows / Google Drive
+desktop.ini
+Thumbs.db
+~$*
+*.tmp
+
+# Archivos de prueba de ExportarSVG
+herramientas/ExportarSVG/prueba_*
+herramientas/ExportarSVG/t_*
+herramientas/ExportarSVG/v12_*
+herramientas/ExportarSVG/probar_*.ps1

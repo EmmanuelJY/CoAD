@@ -1,0 +1,36 @@
+Capa_actual;Capa_nueva;Accion;Donde_se_usa;Nota
+00-TN;00-TN;MANTENER;TRSP;Ya cumple la norma
+00-PGR;00-PGR;MANTENER;ExportarTextosCSV, TextosPGRAzul;Ya cumple la norma
+00-MTR;00-MTR;MANTENER;HatchTramos, UnirHatchTramos, GuiaLados, LineaGuia, ExportarTextosCSV;Ya cumple la norma
+00-MTR-M;00-MTR-M;MANTENER;TRSP;Ya cumple la norma
+00-MTR-PERF;00-MTR-PERF;MANTENER;CPL, TRSP;Ya cumple la norma
+00-CORTE;00-CORTE;MANTENER;HatchTramos (PACK_AUTOLISP);Ya cumple la norma
+3D-01 Solado;3D-01-SOLADO;RENOMBRAR;Modelo 3D puente 4;Solo cambia el espacio por guion (supuesto: el nombre real lleva espacio)
+3D-02 Zapata;3D-02-ZAPATA;RENOMBRAR;Modelo 3D puente 4;Idem
+3D-03 Pantalla;3D-03-PANTALLA;RENOMBRAR;Modelo 3D puente 4;Idem
+3D-04 Aleros;3D-04-ALEROS;RENOMBRAR;Modelo 3D puente 4;Idem
+3D-05 Contrafuertes;3D-05-CONTRAFUERTES;RENOMBRAR;Modelo 3D puente 4;Idem
+3D-06 Cabezal;3D-06-CABEZAL;RENOMBRAR;Modelo 3D puente 4;Idem
+3D-07 Parapeto;3D-07-PARAPETO;RENOMBRAR;Modelo 3D puente 4;Idem
+3D-08 Apoyos;3D-08-APOYOS;RENOMBRAR;Modelo 3D puente 4;Idem
+BORDE_SUPERIOR;00-BSUP;RENOMBRAR;BORDEINF2, HatchTramos (PACK_AUTOLISP);Cambiar *bi-capa* y *HTN:CAPA-SUP* en esas rutinas
+BORDE_INFERIOR;00-BINF;RENOMBRAR;HatchTramos, UnirHatchTramos;Cambiar *HTN:CAPA-INF* y *UHT:CAPA-INF*
+HATCH-AREAS;00-CORTE;RENOMBRAR;HatchTramos (ejemplo en comentario);Si existe. Para metrar directo, configure *HTN:CAPA-HATCH* con la capa de la partida (ej. 05-ATMC-EXC)
+MUROS;05-MCA;REVISAR;HatchTramos;Si son lineas de corte del metrado usar 00-MTR-MURO; si es el muro de concreto armado usar 05-MCA
+GRAD-VIEWPORT;90-GRAD;RENOMBRAR;GraduarViewport (GVP);Cambiar el valor por defecto de la clave capa (o en la configuracion del comando)
+OBS-ABIERTA;95-OBS-ABIERTA;RENOMBRAR;Observacion;Cambiar la lista de estados en Observacion.lsp
+OBS-PROCESO;95-OBS-PROCESO;RENOMBRAR;Observacion;Idem
+OBS-CERRADA;95-OBS-CERRADA;RENOMBRAR;Observacion;Idem
+SVG-MARCO;99-MRC-SVG;RENOMBRAR;ExportarSVG;Cambiar *ESV:CAPA_MARCO*
+EXPIMG-MARCO;99-MRC-IMG;RENOMBRAR;ExportarImagen;Cambiar *EIM:CAPA_MARCO*
+LOTE_MARCOS;99-MRC-LOTE;RENOMBRAR;LoteRegiones;Cambiar *LOTE:CAPA*
+PT-LAYOUTS;99-PTO-LAYOUT;RENOMBRAR;PuntosLayouts, PuntosTramos;Cambiar *PL:CAPA* y *PT:CAPA*
+PE-PUNTOS;99-PTO-EXCEL;RENOMBRAR;PuntosExcel;Cambiar CAPA en la configuracion de PEX
+0_contactos;23-CONT;REVISAR;Leyendas geologicas Viaductos;Contiene lineas de contacto y tambien hatches (Q-al, Qh-fl): los hatches van a 23-UND-<codigo>
+0_leyenda;23-LEY;REVISAR;Leyendas geologicas Viaductos;Marco y textos a 03-LEY; los hatches de cada unidad a 23-UND-<codigo>
+AIR.A3-TN;00-TN;EXTERNA;ExtenderTN, HatchTramos, UnirHatchTramos;Capa de plantilla externa (cliente/Civil 3D). No renombrar; las rutinas la buscan por nombre
+A01_CABE;05-ATMC-CONC;EXTERNA;RellenoAlcantarilla 1-3;Cabezal de alcantarilla. Equivale a 05-ATMC-CONC o 05-AMC-CONC-<clase> segun el tipo. No renombrar
+A03_EMBO;05-ATMC-EMBO-B;EXTERNA;ExtenderTN, Completar_Extension_Emboquillado;Capa de plantilla externa. No renombrar
+A3_EMBO;05-ATMC-EMBO-B;EXTERNA;ExtenderTN;Variante de A03_EMBO
+_Subrasante;22-SUBR;EXTERNA;RellenoAlcantarilla 1-3;Capa de estilo Civil 3D. No renombrar
+-Tuberia-P1;05-ATMC-TMC;EXTERNA;RellenoAlcantarilla;Capa de estilo Civil 3D. No renombrar

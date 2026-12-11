@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputPath>..\..\build\bin\pruebas\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\EstadosCAD\ListaGrupos.cs" Link="ListaGrupos.cs" />
+    <Compile Include="..\..\src\EstadosCAD\PaletaXaml.cs" Link="PaletaXaml.cs" />
+  </ItemGroup>
+</Project>
