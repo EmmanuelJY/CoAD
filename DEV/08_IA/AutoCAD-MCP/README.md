@@ -1,54 +1,133 @@
-# AutoCAD MCP: plugin .NET para controlar AutoCAD desde Claude
+# AutoCAD MCP: servidor .NET para conectar AutoCAD con agentes de IA
 
-Este servidor MCP vive **dentro de AutoCAD** como plugin .NET. Claude lee y modifica el dibujo abierto directamente con la API de AutoCAD, sin pasar por COM ni por scripts, y puede ejecutar tus rutinas LISP.
+Este servidor **Model Context Protocol (MCP)** vive **dentro de AutoCAD** como plugin .NET. Permite que cualquier agente o cliente compatible con MCP (**Antigravity**, **Claude Code**, **Claude Desktop**, **Cursor**, **VS Code**, **Gemini CLI**, **Codex**, etc.) lea y modifique el dibujo abierto directamente con la API de AutoCAD —sin pasar por COM ni scripts externos— y ejecute tus rutinas LISP.
 
+```text
+Agentes con Streamable HTTP (Antigravity, Claude Code, Cursor, VS Code, etc.)
+  ───────────────────── HTTP localhost:7777/mcp ─────────────────────► AcadMcp.dll (dentro de AutoCAD)
+
+Agentes que usan stdio (Claude Desktop, clientes stdio)
+  ──stdio──► AcadMcpBridge.exe ──HTTP localhost:7777/mcp─────────────► AcadMcp.dll (dentro de AutoCAD)
 ```
-Claude Desktop ──stdio──► AcadMcpBridge.exe ──HTTP localhost:7777──► AcadMcp.dll (dentro de AutoCAD)
-Claude Code    ─────────────── HTTP localhost:7777 ──────────────────► AcadMcp.dll
-```
+
+- **Protocolo:** MCP **Streamable HTTP** sin estado (JSON-RPC sobre HTTP en `/mcp`), compatible con las versiones de especificación `2025-11-25`, `2025-06-18`, `2025-03-26` y `2024-11-05`.
+- **Puente stdio opcional:** incluye `AcadMcpBridge.exe` (ejecutable autónomo sin dependencias externas) para clientes que solo admiten transporte `stdio`.
+- **Endpoint de estado:** `GET http://localhost:<puerto>/health` devuelve la versión del plugin y del producto de Autodesk que está respondiendo.
+
+---
 
 ## Requisitos
 
 - Windows de 64 bits.
-- **AutoCAD 2024, 2025, 2026 o 2027**, o un vertical basado en AutoCAD (Civil 3D, Map 3D, etc.). AutoCAD LT **no** sirve, porque no carga plugins .NET.
-- Claude Desktop o Claude Code. El puente es un .exe autónomo, así que no hay que instalar .NET ni Python.
+- **AutoCAD 2024, 2025, 2026 o 2027**, o un vertical basado en AutoCAD (**Civil 3D**, Map 3D, etc.). AutoCAD LT **no** sirve porque no carga plugins .NET.
+- Cualquier cliente o agente de IA compatible con MCP (Streamable HTTP o stdio). No necesitas instalar .NET ni Python para usar el paquete compilado.
 
-## Instalación
+---
 
-1. Descomprime `AutoCAD-MCP.zip` en cualquier carpeta.
+## Instalación del plugin en AutoCAD
+
+1. Descomprime el paquete `AutoCAD-MCP.zip` (o compílalo desde `codigo-fuente/`).
 2. **Cierra AutoCAD.**
-3. Haz doble clic en **`Instalar.bat`** y acepta el permiso de administrador. El instalador:
-   - copia `AcadMcp.bundle` a `C:\Program Files\Autodesk\ApplicationPlugins\`. Es la carpeta de confianza de AutoCAD, así que no salta el aviso de SECURELOAD, y AutoCAD carga el plugin solo en cada inicio;
-   - añade el servidor `autocad` a la configuración de Claude Desktop, después de guardar una copia `.bak` del archivo.
-4. Abre AutoCAD. En la línea de comandos debe aparecer:
-   `AutoCAD MCP listo en http://localhost:7777/mcp (17 herramientas).` (el puerto depende de la versión: ver abajo)
-5. Reinicia Claude Desktop. Ciérralo también desde la bandeja del sistema. En el menú de herramientas debería aparecer **autocad**.
+3. Ejecuta el instalador con permisos de administrador:
+   - **Instalación automática (recomendada):** doble clic en **`Instalar.bat`**. Instala `AcadMcp.bundle` en `C:\Program Files\Autodesk\ApplicationPlugins\` y configura automáticamente los clientes detectados en el PC (**Antigravity** vía Streamable HTTP en `~/.gemini/config/mcp_config.json` y **Claude Desktop** vía puente `stdio`, siempre guardando un respaldo `.bak`).
+   - **Parámetros opcionales de `Instalar.ps1`:**
+     ```powershell
+     # Instalar solo el plugin (sin tocar configuraciones de agentes)
+     powershell -ExecutionPolicy Bypass -File .\Instalar.ps1 -SoloPlugin
 
-**Puertos:** cada versión usa el suyo, así que puedes tener abiertos a la vez, por ejemplo, Civil 3D 2026 y AutoCAD 2027.
+     # Omitir un cliente concreto o forzar la creación de su archivo de configuración
+     powershell -ExecutionPolicy Bypass -File .\Instalar.ps1 -SinClaudeDesktop
+     powershell -ExecutionPolicy Bypass -File .\Instalar.ps1 -SinAntigravity
+     powershell -ExecutionPolicy Bypass -File .\Instalar.ps1 -ForzarAntigravity
+     ```
+4. Abre AutoCAD o Civil 3D. En la línea de comandos debe aparecer:
+   `AutoCAD MCP listo en http://localhost:7777/mcp (17 herramientas).`
 
-| Versión | Puerto | Nombre en Claude |
-|---|---|---|
-| 2027 | 7777 | autocad-2027 |
-| 2026 | 7776 | autocad-2026 |
-| 2025 | 7775 | autocad-2025 |
-| 2024 | 7774 | autocad-2024 |
+> **Instalación manual (sin instalador):** en AutoCAD escribe `NETLOAD` y selecciona `AcadMcp.bundle\Contents\<versión>\AcadMcp.dll`.
 
-**Claude Code:** ejecuta una sola vez por versión, por ejemplo
+### Puertos por versión
 
-```
-claude mcp add --transport http autocad-2027 http://localhost:7777/mcp
-claude mcp add --transport http autocad-2026 http://localhost:7776/mcp
-```
+Cada versión usa su propio puerto, así que puedes tener abiertas a la vez, por ejemplo, Civil 3D 2026 y AutoCAD 2027:
 
-**Instalación manual (sin el script):** en AutoCAD escribe `NETLOAD` y elige `AcadMcp.bundle\Contents\<tu versión>\AcadMcp.dll`. Luego añade esto a `%APPDATA%\Claude\claude_desktop_config.json`:
+| Versión | Puerto | Endpoint HTTP | Nombre sugerido |
+|---|---|---|---|
+| 2027 | `7777` | `http://localhost:7777/mcp` | `autocad-2027` |
+| 2026 | `7776` | `http://localhost:7776/mcp` | `autocad-2026` |
+| 2025 | `7775` | `http://localhost:7775/mcp` | `autocad-2025` |
+| 2024 | `7774` | `http://localhost:7774/mcp` | `autocad-2024` |
+
+---
+
+## Conectar con tu agente de IA
+
+Elige el transporte según tu cliente: **Streamable HTTP** es la opción más simple y directa (no requiere el `.exe` puente); usa **stdio** únicamente si tu cliente no soporta HTTP nativo.
+
+### 1. Antigravity
+
+Agrega el servidor en la configuración global `~/.gemini/config/mcp_config.json` (o dentro de un plugin en `plugins/<nombre>/mcp_config.json`).
+
+**Opción recomendada (Streamable HTTP directo):**
 
 ```json
 {
   "mcpServers": {
-    "autocad-2027": { "command": "C:\\ruta\\a\\AcadMcp.bundle\\Contents\\AcadMcpBridge.exe", "args": ["--url", "http://localhost:7777/mcp"] }
+    "autocad-2027": {
+      "url": "http://localhost:7777/mcp"
+    },
+    "autocad-2026": {
+      "url": "http://localhost:7776/mcp"
+    }
   }
 }
 ```
+
+**Opción alternativa (Stdio con puente):**
+
+```json
+{
+  "mcpServers": {
+    "autocad-2027": {
+      "command": "C:\\Program Files\\Autodesk\\ApplicationPlugins\\AcadMcp.bundle\\Contents\\AcadMcpBridge.exe",
+      "args": ["--url", "http://localhost:7777/mcp"]
+    }
+  }
+}
+```
+
+Para comprobar que Antigravity detectó el servidor y sus 17 herramientas, abre **Additional Options (`...`) > MCP Servers** en la interfaz.
+
+### 2. Claude Code
+
+Ejecuta una sola vez por versión:
+
+```powershell
+claude mcp add --transport http autocad-2027 http://localhost:7777/mcp
+claude mcp add --transport http autocad-2026 http://localhost:7776/mcp
+```
+
+### 3. Claude Desktop
+
+`Instalar.bat` lo configura automáticamente (creando un respaldo `.bak`). Para configurarlo a mano, edita `%APPDATA%\Claude\claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "autocad-2027": {
+      "command": "C:\\Program Files\\Autodesk\\ApplicationPlugins\\AcadMcp.bundle\\Contents\\AcadMcpBridge.exe",
+      "args": ["--url", "http://localhost:7777/mcp"]
+    }
+  }
+}
+```
+
+Reinicia Claude Desktop cerrándolo también desde la bandeja del sistema.
+
+### 4. Otros clientes MCP (Cursor, VS Code, Windsurf, Gemini CLI, Codex)
+
+- **Clientes con Streamable HTTP:** registra el endpoint `http://localhost:7777/mcp` (o el puerto de tu versión) en el archivo de configuración MCP del cliente (`mcp.json`, `.vscode/mcp.json`, `~/.gemini/settings.json`, etc.).
+- **Clientes solo stdio:** apunta `command` a `C:\Program Files\Autodesk\ApplicationPlugins\AcadMcp.bundle\Contents\AcadMcpBridge.exe` con `args: ["--url", "http://localhost:7777/mcp"]`.
+
+---
 
 ## Comandos en AutoCAD
 
@@ -59,9 +138,11 @@ claude mcp add --transport http autocad-2026 http://localhost:7776/mcp
 | `MCPSTOP` | Detiene el servidor |
 | `MCPLOG` | Abre el registro (`%TEMP%\AcadMcp.log`) con cada llamada y cada error |
 
-## Herramientas que recibe Claude
+---
 
-**Lectura** (no cambian el dibujo)
+## Herramientas expuestas al agente (17)
+
+### Lectura (no cambian el dibujo)
 
 | Herramienta | Para qué |
 |---|---|
@@ -72,87 +153,105 @@ claude mcp add --transport http autocad-2026 http://localhost:7776/mcp
 | `list_blocks` | Definiciones de bloque con número de inserciones y atributos |
 | `list_layouts` | Presentaciones con plotter, papel y ventanas gráficas (escala 1:X, centro, altura de vista, giro, bloqueo y capas inutilizadas) |
 | `zoom_to` | Encuadra entidades, una ventana o la extensión, y las deja seleccionadas |
-| `capture_view` | Captura PNG de la vista para que Claude **vea** el resultado |
-| `pick_entities` / `pick_point` | Claude te pide que selecciones objetos o designes un punto en pantalla |
+| `capture_view` | Captura PNG (en base64) de la vista para que agentes multimodales inspeccionen el resultado visualmente |
+| `pick_entities` / `pick_point` | Pide al usuario que seleccione objetos o designe un punto en pantalla |
 
-**Escritura** (se deshacen con `U`)
+### Escritura (se deshacen con `U`)
 
 | Herramienta | Para qué |
 |---|---|
 | `create_entities` | Crea en lote líneas, polilíneas con bulge, círculos, arcos, textos con justificación, MText, puntos, bloques con atributos y propiedades dinámicas, y sombreados asociativos sobre contornos, incluso los recién creados (`"$0"`) |
 | `modify_entities` | Cambia propiedades (capa, color, texto, altura, vértices, atributos, patrón...), mueve, gira, escala, hace simetría, copia, borra y cambia el orden de visualización |
 | `manage_layers` | Crea, renombra o borra capas y cambia color, tipo de línea, estado o capa actual |
-| `execute_lisp` | Evalúa AutoLISP por la línea de comandos y devuelve el resultado en JSON, así que `(command ...)` también funciona. **Así Claude llama a tus funciones LISP** |
-| `load_lisp` | Carga archivos .lsp, .fas o .vlx. Si la carpeta no es de confianza, avisa en lugar de dejar AutoCAD bloqueado con el aviso de seguridad |
-| `run_command` | Lanza comandos, incluidos los tuyos (`HATCHTRAMOS`, `LAYOUTSTRAMO`...). En modo asíncrono funciona con comandos interactivos; en modo síncrono, con argumentos ya incluidos |
+| `execute_lisp` | Evalúa AutoLISP por la línea de comandos y devuelve el resultado en JSON, así que `(command ...)` también funciona. Permite llamar funciones LISP existentes |
+| `load_lisp` | Carga archivos `.lsp`, `.fas` o `.vlx`. Si la carpeta no es de confianza, avisa en lugar de dejar AutoCAD bloqueado con el aviso de seguridad |
+| `run_command` | Lanza comandos, incluidos los personalizados (`HATCHTRAMOS`, `LAYOUTSTRAMO`...). En modo asíncrono funciona con comandos interactivos; en modo síncrono, con argumentos ya incluidos |
 | `system_variables` | Lee y cambia variables de sistema |
 
-## Ejemplos de lo que puedes pedirle a Claude
+---
 
-- "¿Cuántos textos hay en la capa PGR y cuáles están fuera del eje?"
-- "Dime el área de cada polilínea cerrada de la capa TRAMO-03 y la suma total."
-- "Carga mi HatchTramos.lsp y ejecútalo; luego haz una captura para ver cómo quedó."
+## Buenas prácticas para agentes de IA que usen este MCP
+
+- **Verificar qué programa responde:** antes de operar cuando hay varias versiones abiertas, consultar `GET /health` o `drawing_info`.
+- **Nunca probar en el DWG de producción del usuario:** abrir o pedir un dibujo nuevo/copia y confirmar que los dibujos abiertos estén guardados antes de cambios masivos.
+- **Evaluar LISP con `SECURELOAD=1`:** si la carpeta no está en ubicaciones de confianza, enviar el código por `execute_lisp` en **una sola línea** y sin comentarios `;`.
+- **Verificación visual y geométrica:** tras crear o editar geometría, comprobar coordenadas con `query_entities` / `get_entities` y, si el agente soporta imágenes, usar `capture_view`.
+
+## Ejemplos de solicitudes
+
+- "¿Cuántos textos hay en la capa `PGR` y cuáles están fuera del eje?"
+- "Dime el área de cada polilínea cerrada de la capa `TRAMO-03` y la suma total."
+- "Carga mi `HatchTramos.lsp` y ejecútalo; luego haz una captura para ver cómo quedó."
 - "Revisa las presentaciones: ¿todas las ventanas están bloqueadas y a escala 1:1000?"
-- "Pon en rojo todos los textos que digan 'PROVISIONAL' y llévalos al frente."
+- "Pon en rojo todos los textos que digan `PROVISIONAL` y llévalos al frente."
 
+---
 
 ## Cargar tus LISP sin el aviso de seguridad
 
-Con `SECURELOAD=1`, AutoCAD muestra un aviso cada vez que se carga un LISP desde una carpeta que no es de confianza. Ese aviso es modal y bloquea a Claude. Para que no aparezca, agrega tu carpeta de rutinas a las ubicaciones de confianza **una sola vez**:
+Con `SECURELOAD=1`, AutoCAD muestra un cuadro modal cada vez que se carga un LISP desde una carpeta que no es de confianza, lo que bloquea al agente. Para evitarlo, agrega tu carpeta de rutinas a las ubicaciones de confianza **una sola vez**:
 
 1. `OPCIONES` > pestaña **Archivos** > **Ubicaciones de confianza** > **Añadir**.
-2. Elige la carpeta, por ejemplo `C:\USUARIO\00_PROJECTS\AUTOCAD`. Si escribes `\...` al final de la ruta, también se incluyen sus subcarpetas.
+2. Elige la carpeta donde guardas tus rutinas (por ejemplo, `<ruta_local>\CoAD\DEV\...`). Agregar `\...` al final incluye sus subcarpetas.
 
-El plugin **no** cambia esta configuración por su cuenta, porque es una opción de seguridad. Si la carpeta no es de confianza, `load_lisp` te lo avisa.
+El plugin **no** modifica esta configuración automáticamente por seguridad. Si la carpeta no es de confianza, `load_lisp` te avisará sin bloquear AutoCAD.
 
-## Usar el MCP desde los hilos del proyecto (en la nube)
+---
 
-El servidor solo escucha en tu PC (`localhost`), por seguridad. Los hilos del proyecto corren en la nube, así que llegan a tu AutoCAD a través de una sesión de control remoto en tu PC, que tú apruebas. Claude Desktop y Claude Code en tu PC se conectan directamente.
-
-## Seguridad
+## Seguridad y variables de entorno
 
 - El servidor solo escucha en `localhost`: ningún otro equipo de la red puede conectarse.
-- Rechaza peticiones que vengan de páginas web (comprueba el encabezado `Origin`).
-- Opcional: si defines la variable de entorno `ACAD_MCP_TOKEN` en Windows, el plugin y el puente exigen ese token.
-- Claude puede modificar el dibujo. Trabaja sobre copias o guarda antes de pedir cambios grandes. Todo se deshace con `U`.
+- Rechaza peticiones provenientes de páginas web (valida el encabezado `Origin`).
+- Todo cambio de escritura queda agrupado para deshacerse con `U`. Trabaja siempre sobre copias o guarda antes de pedir cambios grandes.
 
-## Configuración opcional (variables de entorno de Windows)
-
-| Variable | Efecto |
+| Variable de entorno | Efecto |
 |---|---|
-| `ACAD_MCP_PORT` | Fuerza un puerto para todas las versiones (normalmente no hace falta) |
-| `ACAD_MCP_AUTOSTART=0` | No iniciar el servidor al abrir AutoCAD (usar `MCPSTART`) |
-| `ACAD_MCP_TOKEN` | Token compartido entre plugin y puente |
+| `ACAD_MCP_PORT` | Fuerza un puerto fijo para todas las versiones (normalmente no hace falta) |
+| `ACAD_MCP_AUTOSTART=0` | No iniciar el servidor al abrir AutoCAD (iniciar a mano con `MCPSTART`) |
+| `ACAD_MCP_TOKEN` | Activa autenticación: el cliente HTTP debe enviar `Authorization: Bearer <token>` (el puente `AcadMcpBridge.exe` lo lee automáticamente de la variable) |
 
-Si abres dos sesiones de la **misma** versión, solo la primera toma el puerto. En la segunda, usa `MCPSTART` con otro puerto.
+Si abres dos sesiones de la **misma** versión, solo la primera toma el puerto por defecto. En la segunda, usa `MCPSTART` con otro puerto.
+
+---
 
 ## Solución de problemas
 
 | Síntoma | Solución |
 |---|---|
-| No aparece "AutoCAD MCP listo" | Escribe `MCPSTATUS`. Si el comando no existe, el plugin no cargó: comprueba que `APPAUTOLOAD` no sea 0, o cárgalo con `NETLOAD` |
+| No aparece "AutoCAD MCP listo" | Escribe `MCPSTATUS`. Si el comando no existe, el plugin no cargó: comprueba que `APPAUTOLOAD` no sea `0`, o cárgalo con `NETLOAD` |
 | "No se pudo usar el puerto" | Hay otra sesión de la misma versión abierta u otro programa usa ese puerto. Usa `MCPSTART` con otro puerto |
-| Claude dice "No hay conexión con AutoCAD" | Abre AutoCAD **antes** que Claude Desktop, o reinicia Claude Desktop después |
-| "AutoCAD no respondió" o "está ejecutando el comando…" | Hay un comando o un cuadro de diálogo abierto en AutoCAD: pulsa ESC |
-| Comprobar qué versión responde | Abre `http://localhost:7777/health` (o 7776…) en el navegador: muestra versión del plugin y de AutoCAD |
+| El agente dice "No hay conexión con AutoCAD" | Abre AutoCAD **antes** de conectar el cliente MCP, o recarga los servidores MCP del agente después de abrir AutoCAD |
+| "AutoCAD no respondió" o "está ejecutando el comando…" | Hay un comando o un cuadro de diálogo abierto en AutoCAD: pulsa `ESC` |
+| Comprobar qué versión responde | Abre `http://localhost:7777/health` (o `7776`…) en el navegador: muestra versión del plugin y de AutoCAD/Civil 3D |
 | Error al cargar la DLL ("operation is not supported") | Windows marcó el archivo como descargado. Clic derecho > Propiedades > Desbloquear, o reinstala con `Instalar.bat` |
+
+---
 
 ## Compilar desde el código fuente
 
-Requiere el SDK de .NET 10, que también compila los destinos .NET Framework 4.8 y .NET 8. El SDK de AutoCAD se descarga solo desde NuGet.
+Requiere el SDK de .NET 10 (que compila tanto .NET Framework 4.8 como .NET 8). El SDK de AutoCAD se descarga automáticamente desde NuGet.
 
-```
-dotnet build src/AcadMcp.Plugin -c Release -p:AcadVersion=2025      # 2024 | 2025 | 2026 | 2027
+```powershell
+cd codigo-fuente
+dotnet build src/AcadMcp.Plugin -c Release -p:AcadVersion=2026      # 2024 | 2025 | 2026 | 2027
 dotnet publish src/AcadMcp.Bridge -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true
 dotnet run --project tests/ProtocolTests -- <ruta a AcadMcpBridge.dll>   # pruebas del protocolo sin AutoCAD
 ```
 
-Estructura:
+Estructura de `codigo-fuente/`:
 
-- `src/AcadMcp.Plugin/Core`: servidor MCP (JSON-RPC sobre HTTP) y JSON. No depende de AutoCAD.
+- `src/AcadMcp.Plugin/Core`: servidor MCP (Streamable HTTP JSON-RPC) y serializador JSON. No depende de AutoCAD.
 - `src/AcadMcp.Plugin/Tools`: las 17 herramientas (lectura, escritura, LISP, comandos y vista).
-- `src/AcadMcp.Plugin/AcadThread.cs`: lleva cada llamada al hilo principal de AutoCAD en contexto de comando.
-- `src/AcadMcp.Bridge`: puente stdio a HTTP para Claude Desktop.
+- `src/AcadMcp.Plugin/AcadThread.cs`: ejecuta cada llamada en el hilo principal de AutoCAD en contexto de comando.
+- `src/AcadMcp.Bridge`: puente `stdio` a HTTP para clientes sin soporte HTTP directo.
 - `packaging`: `PackageContents.xml` del bundle e instaladores.
 
-Para añadir una herramienta, crea un método que devuelva un `ToolDef` (mira cualquiera de `Tools/*.cs`) y agrégalo a `ToolCatalog.Build()`.
+Para añadir una herramienta nueva, crea un método que devuelva un `ToolDef` (ver `Tools/*.cs`) y regístralo en `ToolCatalog.Build()`.
+
+---
+
+## Pruebas
+
+- **v1.2.0 (2026-12-12):** instalador y desinstalador actualizados con detección y configuración automática de Antigravity (Streamable HTTP) y Claude Desktop, parámetros `-SoloPlugin`, `-SinAntigravity`, `-SinClaudeDesktop`, `-ForzarAntigravity`, `-ForzarClaudeDesktop`, y versiones alineadas en `Plugin.cs`, `.csproj` y `PackageContents.xml`.
+- **v1.1.1 (2026-12-04):** probado en **AutoCAD 2027** (`:7777`) y **Civil 3D 2026** (`:7776`).
+- Pruebas automáticas de protocolo JSON-RPC disponibles en `codigo-fuente/tests/ProtocolTests` (se ejecutan sin abrir AutoCAD).

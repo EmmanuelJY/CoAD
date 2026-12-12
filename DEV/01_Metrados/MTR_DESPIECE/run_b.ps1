@@ -1,6 +1,11 @@
-﻿param([string]$folder,[string]$spec)
-$s='C:\Users\PC-OS~1\AppData\Local\Temp\claude\s\000184587938\scratchpad'
-$f=Get-ChildItem "D:\Drive\04 KITENI\1000 PUENTES V1\SUSTENTOS V0\$folder" -Filter '*_MTR.dwg' | select -First 1
+﻿param(
+  [string]$folder,
+  [string]$spec,
+  [string]$BaseDir = $env:MTR_BASE_DIR
+)
+if (-not $BaseDir) { throw "Define -BaseDir o la variable de entorno MTR_BASE_DIR con la carpeta raiz de los puentes." }
+$s = $PSScriptRoot
+$f = Get-ChildItem (Join-Path $BaseDir $folder) -Filter '*_MTR.dwg' | Select-Object -First 1
 $src=$f.FullName -replace '_MTR\.dwg$','.dwg'
 & "$s\prep.ps1" $src | Out-Null
 $c=(Get-Content "$s\mtr.lsp" -Raw)+"`n"+(Get-Content "$s\ml.lsp" -Raw)+"`n"+(Get-Content "$s\$spec" -Raw)

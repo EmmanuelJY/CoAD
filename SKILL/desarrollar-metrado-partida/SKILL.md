@@ -1,0 +1,58 @@
+---
+name: desarrollar-metrado-partida
+description: Usar al revisar, actualizar o completar el metrado de una partida en los Excel de metrados (por ejemplo "1000 Puente xx.xlsx") contra los planos DWG, partida por partida y puente por puente. Da el flujo, los parámetros que hay que definir, los colores y las reglas de completado.
+---
+
+# Desarrollar el metrado de una partida contra los planos
+
+Todo en español. El detalle está en las directivas, que son documentos vivos en `Documentation/metrados/`. Esta skill es el flujo resumido:
+
+- `Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md`: reglas de cualquier partida. Léela siempre primero.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_504A_ACERO_DE_REFUERZO_FY4200.md`: acero de refuerzo.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1018A_SUMIDERO_PARA_PUENTE.md`: sumideros.
+
+Si la partida no tiene directiva propia, se crea una copia de la general con las reglas del elemento y se nombra con el código de la partida: `DIRECTIVAS_REVISION_METRADOS_<COD>_<NOMBRE>.md`.
+
+## 1. Antes de empezar: definir parámetros (directiva general, sección 2)
+
+- **Obligatorios, sin ellos no se empieza:** partida (código, nombre y unidad), archivo y hoja del Excel, DWG de cada puente, **tipo de proceso**, carpeta de respaldos, fuente de verdad (el plano) y regla de visibilidad.
+- **Necesarios según la partida:** vista donde se cuenta o mide, dato a verificar, qué manda al medir (por defecto, la acotación), anotaciones que señalan un elemento, convención de lados y estructura del Excel.
+- **Opcionales:** umbral de cambio fuerte, registro en Notion, copias de la directiva.
+- La tabla `Claude.xlsx` de la carpeta de los Excel relaciona cada puente con su DWG y su Excel. Si falta un obligatorio, se pregunta una sola vez.
+
+## 2. Tipo de proceso (sección 1)
+
+- **Revisión:** se revisa el metrado y se compara con el DWG. Lo dudoso se marca en rojo o amarillo.
+- **Actualización:** no se compara. Todo dato que el plano da reemplaza al del Excel, sin umbral del 25%.
+
+## 3. Flujo de trabajo
+
+1. **Respaldo** idéntico `_RESPALDO_NN`, verificado por hash, en una carpeta "_" propia del proceso. Nunca se sobrescribe un respaldo. Si un respaldo queda idéntico al archivo actual, se borra.
+2. **Alcance:** solo se edita dentro del **rango de la partida** (fila del título hasta su fila TOTAL). El resumen de metrados (hoja RES) es contexto complementario y solo se toca lo que se pide, como el código. Se comprueba que lo de afuera no cambió.
+3. **Extraer del DWG** con accoreconsole sobre copias, sin abrir ni modificar los originales ni automatizar AutoCAD por COM. Solo cuenta lo **visible en un layout** (dentro de la ventana y su recorte, capa encendida y no congelada).
+4. **Códigos completos primero:** si falta un elemento del plano, se inserta la fila en el grupo más probable, completa en rojo tenue y dentro del rango.
+5. **Reconocer el elemento (sección 1.2):** bloque o arreglo; si no, círculos, polilíneas o arcos en capas afines, contados una vez por posición distinta; si no, cálculo.
+6. **Completar (sección 1.1):** dato directo del plano, luego cálculo con lo disponible (por ejemplo `INT(largo / @)`), luego referencia de metrados similares. Una plantilla copiada de otro puente no es referencia. Solo si la información no alcanza, el valor queda sin cambios y en amarillo.
+7. **Largo del puente: del plano,** no del Excel. Se busca la diferencia de progresivas de `EJE ESTRIBO IZQUIERDO` y `DERECHO`, la cota `LUZ DEL PUENTE` o una cota lineal paralela al eje. Las cotas radiales y las perpendiculares no son el largo.
+8. **Una fila o dos lados:** una fila única resume el total de uno o de ambos lados. Se comprueba en la planta.
+9. **Editar con Excel COM** (no openpyxl), con scripts de PowerShell en UTF-8 con BOM. Cada celda cambiada lleva un comentario con el valor anterior, la fuente y el supuesto.
+10. **Verificar:** recalcular, comprobar subtotales (SUM) y que no queden errores de fórmula.
+
+## 4. Colores (sección 3.4)
+
+- **Rojo tenue:** fila insertada, o contradicción fuerte (revisión).
+- **Amarillo:** revisar (revisión) o sin verificar (actualización).
+- **Azul claro RGB(221,235,247):** en actualización, el valor reemplazado con el plano. Solo en celdas de cálculo directo.
+
+## 5. Entregables
+
+1. El Excel con cambios, colores y comentarios.
+2. Un resumen por puente con los cambios, las celdas marcadas y lo que debe revisarse.
+3. Opcional: una página en la base Observation de Notion.
+4. Registrar lo aprendido en la directiva (historial y lecciones) y sincronizar las copias.
+
+## 6. Lecciones que ya costaron un error
+
+- Una cota grande en una planta curva suele ser un **radio**, y una cota perpendicular da el **ancho**. Mirar su dirección antes de usarla como largo.
+- Un Excel copiado de otro puente (valores repetidos como un 12 fijo) no cuenta como dato verificado.
+- Si el usuario aclara una regla, se cambia en las tres partes: el Excel, las directivas y esta skill. Si hay duda entre dos lecturas de una instrucción, se aplica la más probable y se dice cuál.

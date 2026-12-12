@@ -14,7 +14,7 @@ namespace AcadMcp
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "1.1.1";
+        public const string Version = "1.2.0";
         public const int DefaultPort = 7777;
         internal static McpServer Server;
 

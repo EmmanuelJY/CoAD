@@ -15,9 +15,10 @@ Versión de este documento: 1.0 (2026-12-11).
 
 | Carpeta | Qué va |
 |---|---|
-| `DEV/<área>/<Herramienta>/` | Cada rutina, plugin o herramienta en su propia carpeta, dentro de su área: `01_Metrados`, `02_Geologia`, `03_Layouts`, `04_Obras_de_arte`, `05_Geometria`, `06_Exportar`, `07_Productividad`, `08_IA`. Las versiones antiguas van a `DEV/_versiones/<Herramienta>/`. |
-| `Documentation/` | Documentos generales que no son de una sola herramienta: estas directivas, normas (capas, leyendas), tablas de datos compartidas (`Documentation/datos/`) y plantillas (`Documentation/plantillas/`). |
-| `SKILL/<nombre>/` | Skills para Claude, cada una con su `SKILL.md`. |
+| `DEV/<área>/<Herramienta>/` | Cada rutina, plugin o herramienta en su propia carpeta, dentro de su área: `01_Metrados`, `02_Geologia`, `03_Layouts`, `04_Obras_de_arte`, `05_Geometria`, `06_Exportar`, `07_Productividad`, `08_IA`. Las versiones históricas anteriores se conservan en el tag de Git `archivo-versiones-lisp` (no en el árbol de trabajo). |
+| `Documentation/` | Documentos generales agrupados por tema: directivas de desarrollo (`DIRECTIVAS.md`), guía del repositorio (`GUIA_REPOSITORIO.md`), directivas de metrados (`metrados/`), normas (`normas/`), tablas de datos compartidas (`datos/`) y plantillas (`plantillas/`). |
+| `SKILL/<nombre>/` | Skills reutilizables para agentes de IA, cada una con su `SKILL.md`. |
+| `scripts/` | Scripts de mantenimiento y verificación del repositorio (`Actualizar-Indices.ps1`, `Verificar-Repo.ps1`). |
 
 Las directivas propias de un proceso concreto (por ejemplo, `DIRECTIVAS_SOMBREADO_ESTRIBOS.md`) van **dentro de la carpeta de la herramienta**, no en `Documentation/`.
 

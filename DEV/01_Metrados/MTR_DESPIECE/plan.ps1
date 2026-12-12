@@ -1,5 +1,5 @@
 ﻿param([switch]$Run,[string[]]$ForceA=@(),[string[]]$Skip=@())
-$s='C:\Users\PC-OS~1\AppData\Local\Temp\claude\s\000184587938\scratchpad'
+$s = $PSScriptRoot
 $code=(Get-Content "$s\info.lsp" -Raw)+"`n(mtr_layinfo)"
 $j=((& "$s\mcp.ps1" execute_lisp (@{code=$code} | ConvertTo-Json -Compress))|ConvertFrom-Json).result
 $titles=@{}; foreach($t in $j[1]){ if($t[0] -match '^\d+$'){ if(-not $titles[$t[0]]){$titles[$t[0]]=''}; $titles[$t[0]]+=' | '+$t[1] } }

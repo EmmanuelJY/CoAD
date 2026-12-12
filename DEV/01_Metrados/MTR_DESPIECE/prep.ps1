@@ -1,5 +1,5 @@
 ﻿param([string]$src)
-$s='C:\Users\PC-OS~1\AppData\Local\Temp\claude\s\000184587938\scratchpad'
+$s = $PSScriptRoot
 function Copy-Shared($a,$b){ $in=[IO.File]::Open($a,'Open','Read','ReadWrite'); try { $o=[IO.File]::Create($b); try { $in.CopyTo($o) } finally { $o.Close() } } finally { $in.Close() } }
 $dst=[IO.Path]::Combine([IO.Path]::GetDirectoryName($src),[IO.Path]::GetFileNameWithoutExtension($src)+'_MTR.dwg')
 if(-not (Test-Path $dst)){ Copy-Shared $src $dst }

@@ -2,7 +2,7 @@
 (defun mtr_ms () (vla-get-ModelSpace (vla-get-ActiveDocument (vlax-get-acad-object))))
 (defun mtr_tpl (x0 y0 / dbx lst arr res n)
   (setq dbx (vla-GetInterfaceObject (vlax-get-acad-object) "ObjectDBX.AxDbDocument.26"))
-  (vla-Open dbx "D:/Drive/04 KITENI/1000 PUENTES V1/MTR-PUENTES.dwg" :vlax-true)
+  (vla-Open dbx (cond ((boundp '*MTR_PLANTILLA*) *MTR_PLANTILLA*) ((getenv "MTR_PLANTILLA_DWG")) (T "MTR-PUENTES.dwg")) :vlax-true)
   (setq lst nil)
   (vlax-for o (vla-get-ModelSpace dbx) (setq lst (cons o lst)))
   (setq arr (vlax-make-safearray vlax-vbObject (cons 0 (1- (length lst)))))
