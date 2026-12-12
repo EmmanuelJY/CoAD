@@ -54,6 +54,7 @@ Actualizado: 2026-12-11.
 | [ExportarImagenPlugin](DEV/06_Exportar/ExportarImagenPlugin) | Plugin .NET | 1.0.0 | beta | `EXPIMG` | `EXPIMG`, `EXPIMGCFG` | Versión .NET de ExportarImagen (mismos comandos: no cargar ambos). |
 | [EXPLI](DEV/06_Exportar/EXPLI) | LISP | — | sin-probar | — | `EXPLI` | Mide y etiqueta polilineas de perfil y exporta sus metrados a CSV (EXP-STC.xlsx de apoyo). |
 | [ExportarTextosCSV](DEV/06_Exportar/ExportarTextosCSV) | LISP | — | sin-probar | — | `EXPTXT` | Exporta textos de las capas 00-PGR y 00-MTR a `<dibujo>_TEXTOS.csv`, una linea por seleccion. |
+| [ExportarDatos](DEV/06_Exportar/ExportarDatos) | Plugin .NET | 1.2.0 | beta | `EXD` | `EXD`, `EXDLOTES`, `EXDCONJUNTO`, `EXDPROBAR`, `EXDAYUDA` | Exporta datos de objetos a CSV/Excel/JSON/tabla por conjunto o lotes, con plantillas, acciones y LISP; paleta y panel de ejecución rápida en la pestaña CoAD. |
 
 ### 07 Productividad: Interfaz, seleccion, capas y grabacion
 

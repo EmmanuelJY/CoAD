@@ -63,3 +63,25 @@ Script `Documentation/Verificar-Repositorio.ps1` que compruebe: toda carpeta de 
 
 - `SKILL/coad-probar-mcp`: cómo probar con el servidor AutoCAD-MCP sin riesgo (documento nuevo, una línea, guardar antes, verificar por coordenadas).
 - `SKILL/coad-publicar`: copiar de `AUTOCAD\DEV` al repositorio, excluir archivos, actualizar manifiesto, commit y push con confirmación.
+
+### P10. Pestaña «CoAD» compartida en la cinta (surgida con ExportarDatos, 2026-12-11)
+
+ExportarDatos crea la pestaña **CoAD** con Id fijo `COAD_TAB` y agrega su panel. Propuesta de regla (DIRECTIVAS 5.3): todo plugin con interfaz agrega **un panel** a esa misma pestaña (busca la pestaña por Id y, si no existe, la crea), con botones que envían comandos y se recrea al cambiar `WSCURRENT`. El código está en `DEV/06_Exportar/ExportarDatos/src/ExportarDatos/Cinta.cs` y es candidato a la biblioteca común de P5 (iconos dibujados en código, sin archivos de imagen).
+
+### P11. Conexión LISP ↔ plugin y LISP maestro (surgida con ExportarDatos)
+
+Propuesta de regla (DIRECTIVAS 5.1): un plugin que procesa objetos por lotes publica funciones LISP `<pfx>-*` (`[LispFunction]`) que hacen lo mismo que sus comandos sin preguntar nada (sin diálogos, sin vista previa), para que un LISP maestro o un script lo usen. Y si el plugin acepta funciones LISP del usuario, las llama con `Application.Invoke` (acedInvoke): la función se registra con `(vl-acad-defun 'NOMBRE)` y recibe **una lista de asociación** con claves en mayúsculas. La guía de referencia es `DEV/06_Exportar/ExportarDatos/GUIA_LISP.md`.
+
+### P12. Mejoras a la plantilla PLUGIN_NET
+
+- `Nuevo-Plugin.ps1` copia el README **de la plantilla** (que describe la plantilla) en el plugin nuevo: debería copiar `README_HERRAMIENTA.md` con el nombre ya puesto.
+- `Compilar.ps1` de la plantilla debería traer `try/catch` con mensaje en rojo y `exit 1` (como pide 7.3), avisar si la DLL del bundle está bloqueada por AutoCAD, y un bloque opcional para copiar contenido extra al bundle (`Contents\LISP`, guías `.md`).
+- `PackageContents.xml` de la plantilla trae el comentario «Generar GUID nuevos» aunque el script ya los genera.
+
+### P13. Carpeta común de configuración personal
+
+DIRECTIVAS 4.4 dice `%APPDATA%\<Herramienta>`. ExportarDatos usa `%APPDATA%\CoAD\<Herramienta>` (plantillas JSON). Propuesta: fijar `%APPDATA%\CoAD\<Herramienta>` para todas, así se respalda o se copia a otro PC una sola carpeta.
+
+### P14. Probar plugins sin bloquear la compilación (para la skill de pruebas de P9)
+
+`NETLOAD` bloquea la DLL hasta cerrar AutoCAD y .NET no vuelve a cargar una DLL con el mismo nombre en la misma sesión. Para probar: copiar la DLL a una carpeta temporal con la estructura del bundle (`…\Contents\2026\X.dll`, `…\Contents\LISP`) y hacer `NETLOAD` de esa copia; para probar un cambio hace falta reiniciar AutoCAD. Antes de `NETLOAD`, comprobar que todos los dibujos estén guardados y, si no, pedir al usuario que guarde.

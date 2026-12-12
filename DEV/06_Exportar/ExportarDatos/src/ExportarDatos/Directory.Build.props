@@ -1,0 +1,6 @@
+﻿<Project>
+  <PropertyGroup>
+    <AcadVersion Condition="'$(AcadVersion)' == ''">2026</AcadVersion>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\build\obj\$(AcadVersion)\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

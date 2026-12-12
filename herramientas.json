@@ -644,6 +644,62 @@
       "versiones_anteriores": null
     },
     {
+      "id": "ExportarDatos",
+      "tipo": "plugin-net",
+      "area": "06_Exportar",
+      "ruta": "DEV/06_Exportar/ExportarDatos",
+      "version": "1.2.0",
+      "estado": "beta",
+      "prefijo": "EXD",
+      "comandos": [
+        "EXD",
+        "EXDLOTES",
+        "EXDCONJUNTO",
+        "EXDEXPORTAR",
+        "EXDPROBAR",
+        "EXDGUARDAR",
+        "-EXD",
+        "EXDPLANTILLA",
+        "EXDULTIMO",
+        "EXDDIAG",
+        "EXDCARGARLISP",
+        "EXDCINTA",
+        "EXDAYUDA"
+      ],
+      "lisp": [
+        "exd-plantilla",
+        "exd-lista",
+        "exd-exportar",
+        "exd-iniciar",
+        "exd-agregar",
+        "exd-terminar",
+        "exd-valores"
+      ],
+      "proposito": "Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; paleta y panel de ejecución rápida en la pestaña CoAD de la cinta.",
+      "archivos": [
+        "src/ExportarDatos/Comandos.cs",
+        "src/ExportarDatos/Modelo.cs",
+        "src/ExportarDatos/Motor.cs",
+        "src/ExportarDatos/Propiedades.cs",
+        "src/ExportarDatos/Paleta.cs",
+        "src/ExportarDatos/Cinta.cs",
+        "GUIA_LISP.md",
+        "LISP/"
+      ],
+      "requiere": [],
+      "datos_dwg": null,
+      "config": "%APPDATA%\\CoAD\\ExportarDatos\\Plantillas (*.json)",
+      "acad": [
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "probado": "Civil 3D 2026, 2026-12-11: lotes, CSV/XLSX/JSON, acciones LISP, multileader, capa, paleta y panel de la cinta; 2025/2027 sin probar",
+      "docs": [
+        "DEV/06_Exportar/ExportarDatos/GUIA_LISP.md"
+      ]
+    },
+    {
       "id": "FiltroSel",
       "tipo": "plugin-net",
       "ruta": "DEV/07_Productividad/FiltroSel",
