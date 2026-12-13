@@ -11,7 +11,7 @@ Copia de las directivas de la partida 504.A (`DIRECTIVAS_REVISION_METRADOS_504A_
 Esta partida se procesa en **modo actualización**. Los dos modos (revisión y actualización), la lista de parámetros obligatorios, necesarios y opcionales, y la regla del azul están en `DIRECTIVAS_GENERALES_METRADOS.md`. En resumen, para esta partida:
 
 - No se compara antes de cambiar. Todo dato que el plano da (cantidad dibujada, Ø, L, @) reemplaza al valor del Excel, sin umbral del 25%.
-- **Solo los datos que resultan del reemplazo se pintan de azul claro**: el valor nuevo que se puso con el plano. Lo que queda sin poder actualizar se deja como estaba y se pinta de **amarillo** (sin verificar), con un comentario.
+- **Azul claro `RGB(221,235,247)`** en datos reemplazados directamente con el plano; **naranja tenue `RGB(252,228,214)`** en valores calculados/supuestos (pasos 2 y 3); **verde tenue `RGB(226,239,218)`** en filas nuevas insertadas; **amarillo `RGB(255,235,156)`** en lo sin verificar; **rojo tenue `RGB(255,199,206)`** en alertas/sobrantes o contradicciones fuertes.
 - Se completa con el criterio de la sección 1.1 de la directiva general: dato directo, cálculo con lo disponible (separación @ y largo de distribución), y referencia de los sumideros de otros puentes similares. Solo si no alcanza, el valor queda sin cambios y en amarillo.
 - Las celdas cambiadas llevan un comentario con el valor anterior y la fuente.
 
@@ -65,9 +65,11 @@ Cada proyecto puede fijar reglas propias. Se definen antes de empezar y mandan s
 
 Cada celda marcada lleva un comentario que explica el motivo.
 
-- **Rojo tenue:** prioridad alta. El plano contradice al Excel o se contradice a sí mismo, y el resultado cambia de forma apreciable. También las filas insertadas.
-- **Amarillo:** en modo revisión, prioridad menor pero igual se revisa (un cambio de más del 25%, un dato que no se pudo medir). En modo actualización, valor sin verificar, que el plano no cubre.
-- **Azul claro, RGB(221,235,247):** en modo actualización, valor reemplazado con lo que dice el plano. No es un error detectado. Solo se pinta en una celda de cálculo directo: un valor escrito, o una fórmula con números propios del metrado y poca o ninguna dependencia de otras celdas. Una celda que solo opera referencias no se pinta.
+- **Rojo tenue `RGB(255,199,206)`:** prioridad alta / alerta. El plano contradice al Excel o el código no existe en el plano (posible doble conteo).
+- **Verde tenue `RGB(226,239,218)`:** fila nueva insertada desde el plano.
+- **Naranja tenue `RGB(252,228,214)`:** en modo actualización, valor calculado o supuesto por referencia (pasos 2 y 3) o conflicto resuelto por criterio.
+- **Amarillo `RGB(255,235,156)`:** en modo revisión, prioridad menor pero igual se revisa. En modo actualización, valor sin verificar, que el plano no cubre.
+- **Azul claro, `RGB(221,235,247)`:** en modo actualización, valor reemplazado con dato directo del plano. Solo en celdas de cálculo directo.
 - **Celdas cambiadas:** sin color, salvo que el cambio pase el 25%. Llevan un comentario con el valor anterior y lo que dice el plano.
 - **Celdas confirmadas:** sin color. Llevan un comentario con la evidencia del plano.
 - Los comentarios se escriben desde un script guardado en UTF-8 con BOM. Sin el BOM, Windows PowerShell 5.1 rompe las tildes.
@@ -133,5 +135,6 @@ El sumidero es un tubo vertical que atraviesa la losa del tablero junto a la ver
 
 ## Historial
 
+- 2026-12-12: se adopta la clasificación de 5 colores en modo actualización (azul directo, verde fila insertada, naranja calculado/supuesto, amarillo sin verificar y rojo alerta/sobrante).
 - 2026-12-12: se define el tipo de proceso. Esta partida es de actualización: se reemplaza con lo que da el plano y esos valores van en azul (P04 y P07). Lo que queda sin actualizar va en amarillo (ninguno por ahora). P11, sin símbolos, se calculó con @5.0 m y el largo del tablero (3). Los puentes con una sola fila dibujada (P05 = 2, P06 = 4, P09 = 5, P10 = 3) se actualizaron con lo dibujado y van en azul. La lista de parámetros pasa a `DIRECTIVAS_GENERALES_METRADOS.md`.
 - 2026-12-12: versión inicial, copiada de las directivas de la partida 504.A, con solo las reglas generales, más las reglas propias de los sumideros. Creada con la revisión de una serie de 12 puentes.

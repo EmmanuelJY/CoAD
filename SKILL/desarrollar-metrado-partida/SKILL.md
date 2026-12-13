@@ -10,6 +10,8 @@ Todo en español. El detalle está en las directivas, que son documentos vivos e
 - `Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md`: reglas de cualquier partida. Léela siempre primero.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_504A_ACERO_DE_REFUERZO_FY4200.md`: acero de refuerzo.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1018A_SUMIDERO_PARA_PUENTE.md`: sumideros.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`: apoyos, baranda, junta, anclajes, placa y prueba de carga.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`: veredas, riego de liga, asfalto MAC, New Jersey y solados.
 
 Si la partida no tiene directiva propia, se crea una copia de la general con las reglas del elemento y se nombra con el código de la partida: `DIRECTIVAS_REVISION_METRADOS_<COD>_<NOMBRE>.md`.
 
@@ -30,7 +32,7 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 1. **Respaldo** idéntico `_RESPALDO_NN`, verificado por hash, en una carpeta "_" propia del proceso. Nunca se sobrescribe un respaldo. Si un respaldo queda idéntico al archivo actual, se borra.
 2. **Alcance:** solo se edita dentro del **rango de la partida** (fila del título hasta su fila TOTAL). El resumen de metrados (hoja RES) es contexto complementario y solo se toca lo que se pide, como el código. Se comprueba que lo de afuera no cambió.
 3. **Extraer del DWG** con accoreconsole sobre copias, sin abrir ni modificar los originales ni automatizar AutoCAD por COM. Solo cuenta lo **visible en un layout** (dentro de la ventana y su recorte, capa encendida y no congelada).
-4. **Códigos completos primero:** si falta un elemento del plano, se inserta la fila en el grupo más probable, completa en rojo tenue y dentro del rango.
+4. **Códigos completos primero:** si falta un elemento del plano, se inserta la fila en el grupo más probable, completa en **verde tenue** `RGB(226,239,218)` y dentro del rango.
 5. **Reconocer el elemento (sección 1.2):** bloque o arreglo; si no, círculos, polilíneas o arcos en capas afines, contados una vez por posición distinta; si no, cálculo.
 6. **Completar (sección 1.1):** dato directo del plano, luego cálculo con lo disponible (por ejemplo `INT(largo / @)`), luego referencia de metrados similares. Una plantilla copiada de otro puente no es referencia. Solo si la información no alcanza, el valor queda sin cambios y en amarillo.
 7. **Largo del puente: del plano,** no del Excel. Se busca la diferencia de progresivas de `EJE ESTRIBO IZQUIERDO` y `DERECHO`, la cota `LUZ DEL PUENTE` o una cota lineal paralela al eje. Las cotas radiales y las perpendiculares no son el largo.
@@ -40,9 +42,13 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 
 ## 4. Colores (sección 3.4)
 
-- **Rojo tenue:** fila insertada, o contradicción fuerte (revisión).
-- **Amarillo:** revisar (revisión) o sin verificar (actualización).
-- **Azul claro RGB(221,235,247):** en actualización, el valor reemplazado con el plano. Solo en celdas de cálculo directo.
+- **Sin color:** confirmado sin cambios.
+- **Azul claro `RGB(221,235,247)`:** en actualización, valor reemplazado con **dato directo del plano** (cota, nota o cantidad explícita). Solo en celdas de cálculo directo.
+- **Verde tenue `RGB(226,239,218)`:** fila nueva insertada desde el plano.
+- **Naranja tenue `RGB(252,228,214)`:** en actualización, valor **calculado o supuesto** (pasos 2 y 3) o conflicto resuelto por criterio. Solo en celdas de cálculo directo.
+- **Amarillo `RGB(255,235,156)`:** revisar (revisión) o **sin verificar** (actualización: el plano no lo cubre).
+- **Rojo tenue `RGB(255,199,206)`:** **alerta / posible doble conteo** (código que no está en el plano) o contradicción fuerte.
+- **Sombreado de partida (fila en `RES` `A:E` y fila de código/nombre en `M. PTE xx`):** solo en partidas ya procesadas, según el estado más crítico dentro de su rango: rojo (alertas) > amarillo (sin verificar) > naranja (supuestos/conflictos) > azul (actualizada directa) > verde (revisada y confirmada al 100%).
 
 ## 5. Entregables
 

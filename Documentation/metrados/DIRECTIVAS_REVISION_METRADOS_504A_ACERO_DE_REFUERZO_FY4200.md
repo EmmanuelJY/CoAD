@@ -12,7 +12,7 @@ Historial al final.
 El tipo de proceso (revisión o actualización), la lista de parámetros del metrado (obligatorios, necesarios y opcionales) y la regla del azul para el modo actualización están en `DIRECTIVAS_GENERALES_METRADOS.md`.
 
 - Esta directiva se aplicó en **modo revisión**: se compara el Excel con el plano, y los casos dudosos se marcan en rojo y amarillo.
-- En **modo actualización** se omite la comparación: todo dato que el plano da reemplaza al del Excel, sin umbral del 25%, y **solo los datos que resultan del reemplazo se pintan de azul claro**. Lo que el plano no cubre se completa con el criterio de la sección 1.1 de la directiva general (cálculo con lo disponible y referencia de metrados similares, por ejemplo la misma barra en otro puente). Las barras pueden estar dibujadas como polilíneas, líneas o bloques: ver la sección 1.2 de la directiva general. Solo si la información es insuficiente se deja como estaba y se pinta de amarillo (sin verificar). Se mantiene el rojo de las filas insertadas.
+- En **modo actualización** se omite la comparación: todo dato que el plano da reemplaza al del Excel, sin umbral del 25%. Se aplica la paleta de 5 colores de la directiva general: **azul claro** `RGB(221,235,247)` en datos directos del plano, **naranja tenue** `RGB(252,228,214)` en datos calculados/supuestos (pasos 2 y 3) o conflictos resueltos por criterio, **verde tenue** `RGB(226,239,218)` en filas nuevas insertadas desde el plano, **amarillo** `RGB(255,235,156)` en lo sin verificar (el plano no lo cubre), y **rojo tenue** `RGB(255,199,206)` en códigos sobrantes que no existen en el plano (posible doble conteo) o contradicciones fuertes. Las barras pueden estar dibujadas como polilíneas, líneas o bloques: ver la sección 1.2 de la directiva general.
 
 ## 1. Alcance y forma de trabajo
 
@@ -65,7 +65,7 @@ Si falta un código, se inserta una fila:
 1. Va en el grupo más probable según el código, junto a sus parientes. Por ejemplo, un `P9` va después de `P8` en el grupo de pantalla o parapeto, y un `Z5` va con las `Z`.
 2. Si no hay suficiente coincidencia o parentesco, va al final de toda la sección del grupo más general al que pueda pertenecer, por ejemplo al final del estribo.
 3. La fila se copia del formato de una fila vecina, con sus fórmulas de E, G, H, I y M. Se llena con el Ø, la @ y la longitud del plano.
-4. **Toda la fila insertada se pinta de rojo tenue** y lleva un comentario con el origen.
+4. **Toda la fila insertada se pinta de verde tenue** `RGB(226,239,218)` (en modo actualización) y lleva un comentario con el origen.
 5. Después se confirma que el subtotal del grupo (SUM) incluye la nueva fila.
 
 Los códigos de otras partidas no se insertan en subestructura. Por ejemplo, los `LA` de la losa de aproximación tienen su propia sección en el Excel.
@@ -197,6 +197,7 @@ Niveles: ALTA ≥ 0.85, MEDIA ≥ 0.50, BAJA < 0.50.
   - El azul de "no verificado" de la revisión (longitudes de distribución, cantidades fijas, "veces") pasó a amarillo, porque en este modo el azul solo significa reemplazado.
 ## Historial
 
+- 2026-12-12: se adopta la clasificación de 5 colores en modo actualización (azul directo, verde fila insertada, naranja calculado/supuesto, amarillo sin verificar y rojo alerta/sobrante).
 - 2026-12-12 (P04, modo actualización): se actualizó el acero de subestructura del P04 (Z1, Z2, Z3, Z4, P5 a P7, V02, C01, C02 y el subtotal derecho). Reglas nuevas en las lecciones.
 - 2026-12-12: se agregan el tipo de proceso (revisión o actualización) y la regla del azul para el modo actualización (azul en lo reemplazado, amarillo en lo sin verificar), que están en `DIRECTIVAS_GENERALES_METRADOS.md`.
 - 2026-12-11: versión inicial, creada con la revisión del Puente 02 (acero de subestructura).

@@ -4,6 +4,8 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 
 - `DIRECTIVAS_REVISION_METRADOS_504A_ACERO_DE_REFUERZO_FY4200.md`
 - `DIRECTIVAS_REVISION_METRADOS_1018A_SUMIDERO_PARA_PUENTE.md`
+- `DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`
+- `DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`
 
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
@@ -16,15 +18,18 @@ Antes de empezar se define cuál de los dos modos se usa. Si no se dijo, se preg
 | Idea | Se revisa la información del metrado y luego se compara con el DWG | Se corrige el metrado tomando como base lo que ya tiene, y se pasa directo al plano |
 | Paso de comparar | Sí. Se compara fila por fila y se decide qué cambiar | **Se omite.** Todo dato que el plano da reemplaza al del Excel |
 | Qué se hace con un dato que el plano no da | Se marca para revisar | Se deja como estaba y se pinta de amarillo (sin verificar) |
-| Colores | Rojo, amarillo y azul claro (ver directiva de la partida) | **Azul claro** en lo reemplazado con el plano, **amarillo** en lo que queda sin verificar, y rojo en las filas insertadas |
+| Colores | Rojo, amarillo y azul claro (ver directiva de la partida) | **Azul claro** en dato directo del plano, **naranja tenue** en calculado/supuesto, **verde tenue** en filas insertadas, **amarillo** en sin verificar, y **rojo tenue** en alertas/sobrantes |
 
 Reglas del modo actualización:
 
 1. Primero se completan y actualizan todos los datos que el plano permite. Una cantidad dibujada, una longitud acotada o un Ø/@ anotado reemplazan al valor anterior aunque cambien mucho. No se usa el umbral del 25%.
-2. **Solo los datos que resultan del reemplazo se pintan de azul claro**, RGB(221,235,247): el valor nuevo que se puso con lo que dice el plano. Lo que ya estaba y se confirmó sin cambiar no se pinta.
-3. El azul va solo en celdas de cálculo directo, con poca o ninguna dependencia de otras celdas.
-4. Cada celda cambiada lleva un comentario con el valor anterior y la fuente del plano.
-5. Lo que el plano no cubre se completa con el criterio de la sección 1.1. Solo si la información es insuficiente se deja como estaba y se pinta de **amarillo**, para distinguirlo del azul. Significa "sin verificar": el valor ya estaba en el Excel o es un supuesto, y no se pudo reemplazar. Lleva un comentario con la razón.
+2. **Azul claro** `RGB(221,235,247)` solo en datos reemplazados con **evidencia directa del plano** (cota, nota o cantidad explícita). Lo que ya estaba y se confirmó sin cambiar queda sin color.
+3. **Naranja tenue** `RGB(252,228,214)` en datos reemplazados mediante **cálculo con lo disponible, referencia de metrados similares (pasos 2 y 3) o conflicto resuelto por criterio**.
+4. **Verde tenue** `RGB(226,239,218)` en **filas nuevas insertadas** porque el plano trae un elemento que faltaba en el Excel.
+5. Los colores de actualización (azul y naranja) van solo en celdas de cálculo directo, con poca o ninguna dependencia de otras celdas.
+6. Cada celda cambiada lleva un comentario con el valor anterior y la fuente del plano.
+7. Lo que el plano no cubre se completa con el criterio de la sección 1.1. Solo si la información es insuficiente se deja como estaba y se pinta de **amarillo** `RGB(255,235,156)` (sin verificar), con un comentario con la razón.
+8. **Rojo tenue** `RGB(255,199,206)` se reserva para **alertas críticas**: códigos del Excel que no existen en el plano (posible doble conteo) o contradicciones fuertes.
 
 ### 1.1 Criterio de completado: usar lo disponible y metrados similares
 
@@ -35,7 +40,7 @@ En modo actualización, un metrado se completa siempre que se pueda. El orden pa
 3. **Referencia de metrados similares.** Si aún falta información, se toma como referencia otro metrado parecido: el mismo elemento en otro puente de la misma serie, o una fila vecina del mismo Excel. Se compara con los que tienen datos completos y se usa el criterio que ellos usan (por ejemplo, N° de filas, forma de la fórmula, regla de redondeo). Una plantilla copiada de otro puente no cuenta como referencia: es un valor sin verificar.
 4. **Solo si la información es insuficiente** para los tres pasos, el valor del Excel se deja sin cambios y se pinta de amarillo (sin verificar), con un comentario que diga qué faltó.
 
-Todo valor puesto por los pasos 1, 2 o 3 va en azul claro, con un comentario que indica el paso, los datos usados y el supuesto. Los pasos 2 y 3 se anotan como supuesto para confirmar.
+Todo valor puesto por el paso 1 (dato directo del plano) va en **azul claro** `RGB(221,235,247)`. Todo valor puesto por los pasos 2 o 3 (cálculo con lo disponible, referencia de metrados similares o conflicto resuelto por criterio) va en **naranja tenue** `RGB(252,228,214)`, con un comentario que indica el paso, los datos usados y el supuesto para confirmar.
 
 ### 1.2 Cómo se reconoce un elemento: no siempre es un bloque
 
@@ -114,7 +119,7 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 ### 3.1.1 Rango de la partida y resumen de metrados
 
 - **Solo se trabaja dentro del rango de celdas de la partida**: desde la fila del título de la partida (la que enlaza con la hoja RES) hasta su fila `TOTAL`. No se editan, ni se mueven, ni se pintan celdas de otras partidas, aunque se parezcan, y las filas insertadas quedan dentro del rango. Antes de escribir se comprueba que cada celda a modificar esté en ese rango, y al terminar se comprueba que las celdas fuera de él no cambiaron.
-- La hoja RES (el resumen) solo se modifica en lo que la tarea pide, como el código de la partida, y no en sus cantidades, que son fórmulas.
+- La hoja RES (el resumen) solo se modifica en lo que la tarea pide, como el código de la partida o el **sombreado de estado de la fila de la partida revisada** (`A:E`), y no en sus cantidades, que son fórmulas. El mismo sombreado de estado se aplica en la fila de código y nombre de la partida en la hoja `M. PTE xx`.
 - **El resumen de metrados del archivo es contexto complementario**: sirve para orientarse, no para decidir un valor. Se usa para ubicar la partida, ver qué otras partidas hay y qué código usan, ver las unidades y el total que ya recoge cada puente, y comparar el total con los puentes similares. Un dato del resumen no reemplaza lo que dice el plano.
 
 ### 3.2 Qué cuenta del plano
@@ -124,15 +129,24 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 
 ### 3.3 Códigos y filas
 
-- Primero se comprueba que la partida y sus elementos estén completos. Los que falten se insertan como filas pintadas completas de rojo tenue, en el grupo más probable o al final de la sección más general.
+- Primero se comprueba que la partida y sus elementos estén completos. Los que falten se insertan como filas pintadas completas de **verde tenue** `RGB(226,239,218)`, en el grupo más probable o al final de la sección más general.
 - Si los planos muestran un elemento con otro código de partida, se avisa. El código se cambia solo con el visto bueno del usuario.
 
 ### 3.4 Colores y comentarios
 
-- Rojo tenue: fila insertada, o contradicción fuerte (modo revisión).
-- Amarillo: revisar (modo revisión), o sin verificar (modo actualización).
-- Azul claro RGB(221,235,247): en modo revisión, valor sin verificar o supuesto. En modo actualización, valor reemplazado con lo que dice el plano. Siempre en celdas de cálculo directo.
+- **Sin color:** confirmado sin cambios.
+- **Azul claro `RGB(221,235,247)`:** en modo actualización, valor reemplazado con **dato directo del plano** (cota, nota o cantidad explícita). En modo revisión, valor sin verificar o supuesto. Siempre en celdas de cálculo directo.
+- **Verde tenue `RGB(226,239,218)`:** fila nueva insertada desde el plano (elemento que faltaba en el Excel).
+- **Naranja tenue `RGB(252,228,214)`:** en modo actualización, valor calculado con lo disponible, estimado por referencia de metrados similares (pasos 2 y 3) o conflicto resuelto por criterio (requiere confirmar criterio).
+- **Amarillo `RGB(255,235,156)`:** revisar (modo revisión), o sin verificar (modo actualización: el plano no lo cubre y quedó el valor previo).
+- **Rojo tenue `RGB(255,199,206)`:** alerta / posible doble conteo (código del Excel que no está en el plano) o contradicción fuerte.
 - Cada celda cambiada o marcada lleva un comentario con el motivo.
+- **Sombreado a nivel de partida (fila en `RES` `A:E` y fila de código/nombre en `M. PTE xx`):** solo se sombrean las partidas ya revisadas o actualizadas (las no procesadas quedan sin color), según la prioridad más alta presente dentro de su rango:
+  1. **Rojo tenue `RGB(255,199,206)`:** contiene alertas críticas / códigos sobrantes o contradicción fuerte.
+  2. **Amarillo `RGB(255,235,156)`:** sin rojo, pero contiene celdas sin verificar.
+  3. **Naranja tenue `RGB(252,228,214)`:** sin rojo ni amarillo, pero contiene datos calculados/supuestos o conflictos resueltos por criterio.
+  4. **Azul claro `RGB(221,235,247)`:** actualizada al 100% con datos directos del plano (sin pendientes).
+  5. **Verde tenue `RGB(226,239,218)`:** revisada y confirmada conforme al 100% (sin cambios ni observaciones).
 
 ### 3.5 Entregables
 
@@ -142,6 +156,8 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 
 ## Historial
 
+- 2026-12-12: se agrega el sombreado por estado a nivel de partida en la hoja `RES` (`A:E`) y en la fila de código y nombre de la partida en `M. PTE xx` (prioridad: rojo > amarillo > naranja > azul > verde confirmado; partidas no procesadas sin color).
+- 2026-12-12: se refina la clasificación de colores en modo actualización a 5 categorías: azul claro (dato directo del plano), verde tenue (fila nueva insertada), naranja tenue (calculado/supuesto o conflicto resuelto por criterio), amarillo (sin verificar) y rojo tenue (alerta/código sobrante o contradicción fuerte).
 - 2026-12-12: se agrega la sección 3.1.1: solo se trabaja dentro del rango de celdas de la partida y el resumen de metrados del archivo sirve como contexto complementario.
 - 2026-12-12: se agrega la sección 1.2, con el reconocimiento de elementos que no son bloques (objetos sueltos en capas afines, conteo por posición distinta, y qué cota da el largo).
 - 2026-12-12: se agrega el criterio de completado (sección 1.1): dato directo, cálculo con lo disponible, referencia de metrados similares, y solo si no alcanza se deja sin cambios.

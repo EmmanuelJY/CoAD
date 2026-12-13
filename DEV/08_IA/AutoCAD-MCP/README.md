@@ -26,7 +26,11 @@ Agentes que usan stdio (Claude Desktop, clientes stdio)
 
 ## Instalación del plugin en AutoCAD
 
-1. Descomprime el paquete `AutoCAD-MCP.zip` (o compílalo desde `codigo-fuente/`).
+1. Si descargaste un Release, descomprime `AutoCAD-MCP.zip`. Si estás en el repositorio (donde `*.bundle/` no se sube a Git), compila primero el paquete ejecutando:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Compilar.ps1
+   ```
+   Esto genera `AcadMcp.bundle` junto a `Instalar.bat` y ejecuta las pruebas de protocolo.
 2. **Cierra AutoCAD.**
 3. Ejecuta el instalador con permisos de administrador:
    - **Instalación automática (recomendada):** doble clic en **`Instalar.bat`**. Instala `AcadMcp.bundle` en `C:\Program Files\Autodesk\ApplicationPlugins\` y configura automáticamente los clientes detectados en el PC (**Antigravity** vía Streamable HTTP en `~/.gemini/config/mcp_config.json` y **Claude Desktop** vía puente `stdio`, siempre guardando un respaldo `.bak`).
