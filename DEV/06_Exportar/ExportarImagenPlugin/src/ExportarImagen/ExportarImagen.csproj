@@ -33,6 +33,10 @@
   <ItemGroup>
     <PackageReference Include="AutoCAD.NET" Version="$(AcadNetVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
+  <!-- 2024 (net48): ensambladores de referencia por NuGet, asi compila sin instalar el Developer Pack de .NET Framework 4.8 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="ConvertirImagen.ps1" LogicalName="ConvertirImagen.ps1" />
   </ItemGroup>
