@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>false</UseWindowsForms>
+    <AssemblyName>VinculosMetrado</AssemblyName>
+    <RootNamespace>VinculosMetrado</RootNamespace>
+    <StartupObject>VinculosMetrado.App</StartupObject>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.2.0</Version>
+    <Product>VinculosMetrado</Product>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\build\bin\app\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <NoWarn>$(NoWarn);CS1998</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Nucleo\*.cs" Link="Nucleo\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

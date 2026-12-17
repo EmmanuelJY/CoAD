@@ -6,6 +6,7 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_1018A_SUMIDERO_PARA_PUENTE.md`
 - `DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`
 - `DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`
+- `DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`
 
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
@@ -152,7 +153,8 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 
 1. El Excel con los cambios, las marcas y los comentarios.
 2. Un resumen con cambios, celdas marcadas y motivo.
-3. Opcional: la página de resultados en Notion.
+3. Actualización de `CONTROL_METRADOS.xlsx` (hojas `AVANCE` y `LOG`, dentro de la carpeta del proyecto).
+4. Opcional: la página de resultados en Notion.
 
 ## Historial
 

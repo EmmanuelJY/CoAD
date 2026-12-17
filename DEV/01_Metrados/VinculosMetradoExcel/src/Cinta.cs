@@ -1,0 +1,132 @@
+﻿// Pestaña "Metrados" en la cinta de Excel: panel de VMT, análisis, conexión con AutoCAD, medición, escritura y opciones.
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Runtime.InteropServices;
+using ExcelDna.Integration.CustomUI;
+using VinculosMetrado;
+
+namespace VinculosMetradoExcel
+{
+    [ComVisible(true)]
+    public sealed class Cinta : ExcelRibbon
+    {
+        IRibbonUI ui;
+
+        public override string GetCustomUI(string id) => @"
+<customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='AlCargar'>
+  <ribbon>
+    <tabs>
+      <tab id='vmxTab' label='Metrados'>
+        <group id='vmxVinculos' label='Vínculos con AutoCAD'>
+          <toggleButton id='panel' label='Panel VMT' size='large' getImage='Imagen' getPressed='Presionado' onAction='Alternar' screentip='Panel de vínculos' supertip='Muestra la celda, sus objetos en AutoCAD, la regla, la fórmula con asistencia, la nota y el avance de la partida.'/>
+          <button id='analizar' label='Analizar hoja' size='large' getImage='Imagen' onAction='Accion' screentip='Analizar hoja' supertip='Detecta las partidas y las columnas de medida de la hoja activa.'/>
+          <separator id='s1'/>
+          <button id='conectar' label='Conectar AutoCAD' getImage='Imagen' onAction='Accion' supertip='Busca AutoCAD o Civil 3D con el conector de VinculosMetrado y se conecta.'/>
+          <button id='proponer' label='Proponer partida' getImage='Imagen' onAction='Accion' supertip='Propone reglas por criterio para las celdas sin regla de la partida actual.'/>
+          <button id='medir' label='Medir partida' getImage='Imagen' onAction='Accion' supertip='Mide en el dibujo las celdas con regla de la partida actual.'/>
+          <button id='medirTodo' label='Medir hoja' getImage='Imagen' onAction='Accion' supertip='Mide todas las celdas con regla de la hoja.'/>
+          <button id='escribir' label='Escribir confirmadas' getImage='Imagen' onAction='Accion' supertip='Escribe en las celdas el valor medido de las reglas confirmadas de la partida (con respaldo del archivo).'/>
+          <button id='informe' label='Informe CSV' getImage='Imagen' onAction='Accion' supertip='Guarda junto al libro un CSV con cada celda, su regla, el valor medido y el estado.'/>
+        </group>
+        <group id='vmxNavegar' label='Navegar'>
+          <button id='ir' label='Ir a objetos' size='large' getImage='Imagen' onAction='Accion' supertip='Selecciona y encuadra en AutoCAD los objetos fuente de la celda activa.'/>
+          <button id='celdasCad' label='Celdas de la selección' size='large' getImage='Imagen' onAction='Accion' supertip='Toma lo seleccionado en AutoCAD y salta a la celda que lo usa.'/>
+        </group>
+        <group id='vmxOpciones' label='Opciones'>
+          <toggleButton id='oscuro' label='Modo nocturno' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Panel en modo nocturno.'/>
+          <toggleButton id='resaltar' label='Resaltar en AutoCAD' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Resalta en AutoCAD los objetos de la celda elegida (el dibujo no se modifica).'/>
+          <toggleButton id='irSel' label='Encuadrar al elegir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Encuadra en AutoCAD los objetos cada vez que eliges una celda.'/>
+          <button id='ayuda' label='Ayuda' getImage='Imagen' onAction='Accion'/>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>";
+
+        public void AlCargar(IRibbonUI r) { ui = r; Vmx.Cinta = this; }
+
+        public void Invalidar() { try { ui?.Invalidate(); } catch { } }
+
+        public bool Presionado(IRibbonControl c)
+        {
+            switch (c.Id)
+            {
+                case "panel": return Vmx.PanelVisible;
+                case "oscuro": return Tema.Oscuro;
+                case "resaltar": return Vmx.Pref.ResaltarEnCad;
+                case "irSel": return Vmx.Pref.IrAlSeleccionar;
+            }
+            return false;
+        }
+
+        public void Alternar(IRibbonControl c, bool presionado)
+        {
+            switch (c.Id)
+            {
+                case "panel": Vmx.MostrarPanel(presionado); break;
+                case "oscuro": Vmx.Pref.Tema = presionado ? "Oscuro" : "Claro"; Vmx.Pref.Guardar(); Tema.Aplicar(Vmx.Pref.Tema); break;
+                case "resaltar": Vmx.Pref.ResaltarEnCad = presionado; Vmx.Pref.Guardar(); break;
+                case "irSel": Vmx.Pref.IrAlSeleccionar = presionado; Vmx.Pref.Guardar(); break;
+            }
+            Invalidar();
+        }
+
+        public void Accion(IRibbonControl c) => Complemento.Accion(c.Id);
+
+        // ------------------------------------------------------------ iconos dibujados en código (como los de la cinta de AutoCAD)
+
+        public Bitmap Imagen(IRibbonControl c)
+        {
+            switch (c.Id)
+            {
+                case "panel": return Icono("VM", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "analizar": return Icono("▦", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "conectar": return Icono("⇄", Color.FromArgb(0x6B, 0x4F, 0xBB));
+                case "proponer": return Icono("✦", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "medir": return Icono("◢", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "medirTodo": return Icono("Σ", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "escribir": return Icono("✎", Color.FromArgb(0xC2, 0x7C, 0x0E));
+                case "informe": return Icono("≡", Color.FromArgb(0x55, 0x60, 0x6E));
+                case "ir": return Icono("◎", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "celdasCad": return Icono("↩", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "oscuro": return Icono("☾", Color.FromArgb(0x33, 0x3A, 0x44));
+                case "resaltar": return Icono("◐", Color.FromArgb(0xC2, 0x7C, 0x0E));
+                case "irSel": return Icono("⌖", Color.FromArgb(0x55, 0x60, 0x6E));
+                default: return Icono("?", Color.FromArgb(0x55, 0x60, 0x6E));
+            }
+        }
+
+        static Bitmap Icono(string texto, Color color)
+        {
+            const int t = 32;
+            var bmp = new Bitmap(t, t);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                using (var path = Redondeado(new Rectangle(1, 1, t - 3, t - 3), 7))
+                using (var b = new SolidBrush(color)) g.FillPath(b, path);
+                using (var f = new Font("Segoe UI Symbol", texto.Length > 1 ? 10.5f : 15f, FontStyle.Bold, GraphicsUnit.Pixel))
+                {
+                    var sz = g.MeasureString(texto, f);
+                    g.DrawString(texto, f, Brushes.White, (t - sz.Width) / 2, (t - sz.Height) / 2);
+                }
+            }
+            return bmp;
+        }
+
+        static GraphicsPath Redondeado(Rectangle r, int radio)
+        {
+            int d = radio * 2;
+            var p = new GraphicsPath();
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+}

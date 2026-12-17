@@ -274,7 +274,7 @@ Una entrada por herramienta. Campos:
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `id` | texto | Nombre de la herramienta (= carpeta). |
-| `tipo` | `lisp` · `plugin-net` · `script` · `coleccion` · `documento` | |
+| `tipo` | `lisp` · `plugin-net` · `complemento-excel` · `script` · `coleccion` · `documento` | `complemento-excel`: complemento `.xll` (Excel-DNA) que trabaja con AutoCAD; en `comandos` van sus macros y funciones de hoja. |
 | `ruta` | texto | Carpeta relativa a la raíz del repositorio. |
 | `version` | texto | La misma que en la cabecera / `Plugin.Version`. |
 | `estado` | `estable` · `beta` · `sin-probar` · `legado` | `estable` = probado en AutoCAD; `beta` = probado en parte; `sin-probar` = no se abrió en AutoCAD; `legado` = se conserva, no se mantiene. |

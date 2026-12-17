@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-12.
+Actualizado: 2026-12-16.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -11,7 +11,9 @@ Actualizado: 2026-12-12.
 | [SyncPlantilla](DEV/01_Metrados/SyncPlantilla) | LISP | v6 | sin-probar | `SP` | `SPL`, `SPLRECARGA`, `SPLMODO`, `SPLCAJA`… | Sincroniza capas, estilos y el contenido de un recuadro _LAYSINC desde un DWG plantilla, y avisa de cambios. |
 | [MTR_DESPIECE](DEV/01_Metrados/MTR_DESPIECE) | Script LISP + PS | — | beta | `MTR` | por script (`run_b.ps1`) | Despiece de volumen y encofrado de estribos sobre la plantilla MTR-PUENTES, ejecutado por scripts a traves del MCP. |
 | [NomCapas](DEV/01_Metrados/NomCapas) | LISP | v2 | sin-probar | `NC` | `NCAPA`, `NCCODIGO`, `NCLISTA`, `NCMETRAR`… | Crea, valida y migra capas segun la norma de nomenclatura de capas para metrados viales. |
+| [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.1.0 | beta | `VMX` | `Pestana Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia y notas propias; guarda reglas, avance y notas dentro del libro. |
 | [EstadosCAD](DEV/01_Metrados/EstadosCAD) | Plugin .NET | 1.0.0 | estable | `EST` | `ESTADOS`, `ESTTODO`, `ESTPROCESO`, `ESTCOMPLETO`… | Paleta acoplable para clasificar objetos en grupos con estados To Do / Process / Complete guardados en el DWG. |
+| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.2.0 | sin-probar | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. |
 
 ### 02 Geologia: Leyendas y codigos geologicos
 
@@ -54,7 +56,7 @@ Actualizado: 2026-12-12.
 | [ExportarImagenPlugin](DEV/06_Exportar/ExportarImagenPlugin) | Plugin .NET | 1.0.0 | beta | `EXPIMG` | `EXPIMG`, `EXPIMGMARCO`, `EXPIMGCFG`, `-EXPIMGCFG`… | Version .NET de ExportarImagen.lsp: exporta seleccion o marco a imagen y la envia a Excel. Usa los mismos comandos que el LISP: no cargar ambos. |
 | [EXPLI](DEV/06_Exportar/EXPLI) | LISP | — | sin-probar | — | `EXPLI` | Mide y etiqueta polilineas de perfil y exporta sus metrados a CSV (EXP-STC.xlsx de apoyo). |
 | [ExportarTextosCSV](DEV/06_Exportar/ExportarTextosCSV) | LISP | — | sin-probar | — | `EXPTXT` | Exporta textos de las capas 00-PGR y 00-MTR a <dibujo>_TEXTOS.csv, una linea por seleccion. |
-| [ExportarDatos](DEV/06_Exportar/ExportarDatos) | Plugin .NET | 1.2.0 | beta | `EXD` | `EXD`, `EXDLOTES`, `EXDCONJUNTO`, `EXDEXPORTAR`… | Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; paleta y panel de ejecución rápida en la pestaña CoAD de la cinta. |
+| [ExportarDatos](DEV/06_Exportar/ExportarDatos) | Plugin .NET | 1.2.0 | beta | `EXD` | `EXD`, `EXDLOTES`, `EXDCONJUNTO`, `EXDEXPORTAR`… | Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; paleta y panel de ejecuciÃ³n rÃ¡pida en la pestaÃ±a CoAD de la cinta. |
 
 ### 07 Productividad: Interfaz, seleccion, capas y grabacion
 
@@ -88,4 +90,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `EST` `LG` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `LG` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

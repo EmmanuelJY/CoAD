@@ -1,0 +1,363 @@
+// Estado de VMT para un libro abierto en Excel: partidas analizadas, reglas, avance, notas y resultados de la última medición.
+// El análisis de partidas usa el núcleo de VinculosMetrado sobre una copia del libro (SaveCopyAs), así ve lo que hay en pantalla aunque no esté guardado.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using VinculosMetrado;
+using Excel = Microsoft.Office.Interop.Excel;
+
+namespace VinculosMetradoExcel
+{
+    public sealed class LibroVmt
+    {
+        public static readonly ClienteCad Cad = new ClienteCad();   // un AutoCAD para todos los libros
+
+        public readonly Excel.Workbook Wb;
+        public LibroXl Libro;
+        public string Hoja = "";
+        public List<PartidaXl> Partidas = new List<PartidaXl>();
+        public readonly Dictionary<string, DatoXl> Datos = new Dictionary<string, DatoXl>(StringComparer.OrdinalIgnoreCase);
+        public DatosInternos Internos = new DatosInternos();
+        public readonly Dictionary<string, ResultadoEval> Resultados = new Dictionary<string, ResultadoEval>(StringComparer.OrdinalIgnoreCase);
+        public List<string> Avisos = new List<string>();
+        public string Origen;                    // de dónde salieron los datos internos: "libro", "<archivo>.vmt.json" o null
+        public string Respaldo;
+        Catalogo catalogo;
+        JsonElement? contexto;
+
+        public Proyecto Proyecto => Internos.Proyecto;
+        public Config Cfg => Proyecto.Config;
+        public string Ruta => Wb.FullName as string ?? "";
+        public bool Analizado => Libro != null;
+
+        public LibroVmt(Excel.Workbook wb)
+        {
+            Wb = wb;
+            (Internos, Origen) = Almacen.Leer(wb);
+        }
+
+        // ======================================================= análisis
+
+        /// <summary>Analiza la hoja indicada (o la activa si tiene partidas, o la primera "M. …").</summary>
+        public void Analizar(string hoja = null)
+        {
+            var tmp = Path.Combine(Path.GetTempPath(), "VMX_" + Guid.NewGuid().ToString("N") + Extension());
+            try
+            {
+                Wb.SaveCopyAs(tmp);
+                Libro = LibroXl.Leer(tmp);
+            }
+            finally { try { File.Delete(tmp); } catch { } }
+
+            string activa = null;
+            try { activa = ((Excel.Worksheet)Wb.ActiveSheet).Name; } catch { }
+            if (hoja == null && activa != null && Libro.NombresHojas.Contains(activa) && Analizador.Analizar(Libro.Hoja(activa), Libro).Count > 0) hoja = activa;
+            Hoja = hoja ?? (Libro.NombresHojas.Contains(Proyecto.Hoja) ? Proyecto.Hoja : Analizador.HojaPorDefecto(Libro.NombresHojas));
+            CargarCatalogo();
+
+            Partidas = Analizador.Analizar(Libro.Hoja(Hoja), Libro);
+            Datos.Clear();
+            foreach (var d in Partidas.SelectMany(p => p.Datos)) Datos[d.Clave] = d;
+            var (_, movidos, huerfanos) = Proyecto.Unir(Datos.Values);
+            Avisos = new List<string>();
+            foreach (var (c, antes) in movidos) Avisos.Add("La regla de " + antes + " pasó a " + c.Clave + " (se movieron filas).");
+            foreach (var c in huerfanos.ToList())
+            {
+                var d = DatoPorClave(c.Clave, false);
+                if (d != null) { Datos[d.Clave] = d; huerfanos.Remove(c); }
+            }
+            foreach (var c in huerfanos) Avisos.Add("La regla de " + c.Clave + " no encuentra su celda.");
+            Proyecto.Hoja = Hoja;
+            Proyecto.Excel = Path.GetFileName(Ruta);
+            Resultados.Clear();
+            if (movidos.Count > 0 || Origen != "libro") Guardar();
+        }
+
+        string Extension()
+        {
+            var e = Path.GetExtension(Ruta);
+            return string.IsNullOrEmpty(e) ? ".xlsx" : e;
+        }
+
+        void CargarCatalogo()
+        {
+            catalogo = null;
+            var dirs = new[] { Path.GetDirectoryName(typeof(LibroVmt).Assembly.Location), Path.GetDirectoryName(Ruta) };
+            foreach (var d in dirs.Where(x => !string.IsNullOrEmpty(x)))
+            {
+                var r = Path.Combine(d, "NomCapas_catalogo.csv");
+                if (File.Exists(r)) { try { catalogo = Catalogo.LeerArchivo(r); break; } catch { } }
+            }
+        }
+
+        /// <summary>Guarda reglas, avance y notas dentro del libro.</summary>
+        public void Guardar()
+        {
+            if (Cad.Conectado && Cad.Dibujo.Length > 0) Proyecto.Dwg = Path.GetFileName(Cad.Dibujo);
+            Almacen.Escribir(Wb, Internos);
+            Origen = "libro";
+        }
+
+        // ======================================================= celdas
+
+        static readonly Regex ReCelda = new Regex(@"^(?:(.+)!)?\$?([A-Za-z]{1,3})\$?(\d+)(?:\.(\d+))?$");
+
+        public DatoXl DatoPorClave(string clave, bool crear = true)
+        {
+            if (string.IsNullOrWhiteSpace(clave) || Libro == null) return null;
+            clave = clave.Trim();
+            if (Datos.TryGetValue(clave, out var d)) return d;
+            if (Datos.TryGetValue(Hoja + "!" + clave, out d)) return d;
+            var m = ReCelda.Match(clave);
+            if (!m.Success) return null;
+            var hoja = m.Groups[1].Success ? m.Groups[1].Value.Trim('\'') : Hoja;
+            if (!string.Equals(hoja, Hoja, StringComparison.OrdinalIgnoreCase)) return null;
+            RefXl.Parse(m.Groups[2].Value + m.Groups[3].Value, out int f, out int c);
+            int sub = m.Groups[4].Success ? int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture) : 0;
+            d = Analizador.DatoLibre(Libro.Hoja(Hoja), f, c, Partidas, sub);
+            if (crear) Datos[d.Clave] = d;
+            return d;
+        }
+
+        /// <summary>Datos de una celda de la hoja (varios si la fórmula tiene varios números).</summary>
+        public List<DatoXl> DatosEn(int fila, int col) =>
+            Datos.Values.Where(d => d.Fila == fila && d.Col == col).OrderBy(d => d.Sub).ToList();
+
+        public PartidaXl PartidaDe(int fila) => Partidas.FirstOrDefault(p => fila >= p.FilaIni && fila <= p.FilaFin);
+
+        public IEnumerable<DatoXl> DatosDe(PartidaXl p) =>
+            Datos.Values.Where(d => d.Partida == p).OrderBy(d => d.Fila).ThenBy(d => d.Col).ThenBy(d => d.Sub);
+
+        public CeldaProyecto Celda(DatoXl d) => d == null ? null : Proyecto.Celda(d.Clave);
+
+        public EstadoDato Estado(DatoXl d)
+        {
+            var c = Celda(d);
+            Resultados.TryGetValue(d.Clave, out var r);
+            if (c != null && r == null) return c.Regla.Estado == EstadoRegla.Propuesta ? EstadoDato.Propuesta : EstadoDato.SinObjetos;
+            return Comparar.Estado(d.Valor, r?.Valor, c?.Regla, Cfg);
+        }
+
+        /// <summary>Vuelve a leer del Excel abierto los valores de los datos (el usuario pudo cambiarlos después del análisis).</summary>
+        public void RefrescarValores(IEnumerable<DatoXl> datos)
+        {
+            Excel.Worksheet ws;
+            try { ws = (Excel.Worksheet)Wb.Worksheets[Hoja]; } catch { return; }
+            foreach (var d in datos)
+            {
+                try
+                {
+                    var celda = (Excel.Range)ws.Cells[d.Fila, d.Col];
+                    if (d.Sub > 0)
+                    {
+                        var lits = Analizador.Literales(celda.Formula as string ?? "");
+                        if (lits != null && d.Sub <= lits.Count) d.Valor = lits[d.Sub - 1];
+                    }
+                    else if (celda.Value2 is double v) d.Valor = v;
+                }
+                catch { }
+            }
+        }
+
+        // ======================================================= avance y notas
+
+        public static string ClaveAvance(PartidaXl p, string hoja) => hoja + "|" + p.Codigo + "|" + p.FilaIni;
+
+        public AvancePartida Avance(PartidaXl p)
+        {
+            Internos.Avance.TryGetValue(ClaveAvance(p, Hoja), out var a);
+            return a;
+        }
+
+        public void PonerAvance(PartidaXl p, string estado, string nota = null)
+        {
+            var a = Avance(p) ?? new AvancePartida();
+            a.Estado = estado; a.Fecha = DateTime.Now;
+            if (nota != null) a.Nota = nota;
+            Internos.Avance[ClaveAvance(p, Hoja)] = a;
+            Guardar();
+        }
+
+        /// <summary>Avance calculado: datos con regla, confirmadas y que coinciden con el dibujo.</summary>
+        public (int datos, int conRegla, int confirmadas, int ok) Progreso(PartidaXl p)
+        {
+            var ds = DatosDe(p).ToList();
+            int conR = 0, conf = 0, ok = 0;
+            foreach (var d in ds)
+            {
+                var c = Celda(d);
+                if (c == null) continue;
+                conR++;
+                if (c.Regla.Estado == EstadoRegla.Confirmada) conf++;
+                if (Estado(d) == EstadoDato.Ok) ok++;
+            }
+            return (ds.Count, conR, conf, ok);
+        }
+
+        public NotaVmt Nota(string clave) => Internos.Notas.TryGetValue(clave, out var n) ? n : null;
+
+        public void PonerNota(string clave, string texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto)) Internos.Notas.Remove(clave);
+            else Internos.Notas[clave] = new NotaVmt { Texto = texto.Trim(), Autor = Environment.UserName, Fecha = DateTime.Now };
+            Guardar();
+        }
+
+        // ======================================================= reglas y medición
+
+        public void PonerRegla(DatoXl d, Regla r)
+        {
+            r.Fecha = DateTime.Now;
+            Proyecto.Poner(d, r);
+            Resultados.Remove(d.Clave);
+            Guardar();
+        }
+
+        public bool QuitarRegla(DatoXl d)
+        {
+            bool ok = Proyecto.Quitar(d.Clave);
+            Resultados.Remove(d.Clave);
+            if (ok) Guardar();
+            return ok;
+        }
+
+        public int Confirmar(IEnumerable<DatoXl> datos)
+        {
+            int n = 0;
+            foreach (var d in datos)
+            {
+                var c = Celda(d);
+                if (c == null || c.Regla.Estado == EstadoRegla.Confirmada) continue;
+                c.Regla.Estado = EstadoRegla.Confirmada;
+                n++;
+            }
+            if (n > 0) Guardar();
+            return n;
+        }
+
+        public async Task<int> Evaluar(IEnumerable<DatoXl> datos, bool detalle = false)
+        {
+            if (!Cad.Conectado) throw new InvalidOperationException("No hay conexión con AutoCAD / Civil 3D. Pulsa Conectar en la cinta.");
+            var lista = datos.Select(d => (d, c: Celda(d))).Where(x => x.c != null).ToList();
+            if (lista.Count == 0) return 0;
+            var res = await Cad.Evaluar(lista.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), Cfg, detalle);
+            foreach (var r in res)
+            {
+                Resultados[r.Clave] = r;
+                var c = Proyecto.Celda(r.Clave);
+                if (c != null) c.UltimoValor = r.Valor;
+            }
+            return res.Count;
+        }
+
+        public async Task<int> Proponer(IEnumerable<DatoXl> datos, bool reemplazar = false)
+        {
+            if (!Cad.Conectado) throw new InvalidOperationException("No hay conexión con AutoCAD / Civil 3D.");
+            if (contexto == null) contexto = await Cad.Contexto();
+            var ctx = contexto.Value;
+            var capas = ctx.GetProperty("basico").GetProperty("capas").EnumerateArray().Select(x => x.GetProperty("nombre").GetString()).ToList();
+            var bloques = ctx.GetProperty("basico").GetProperty("bloques").EnumerateArray().Select(x => x.GetString()).ToList();
+            var textos = ctx.GetProperty("textos").EnumerateArray().Select(x => x.GetString()).ToList();
+            int n = 0;
+            foreach (var d in datos.ToList())
+            {
+                var c = Celda(d);
+                if (c != null && (!reemplazar || c.Regla.Estado == EstadoRegla.Confirmada)) continue;
+                Proyecto.Poner(d, Motor.Proponer(d, catalogo, capas, bloques, textos));
+                Resultados.Remove(d.Clave);
+                n++;
+            }
+            if (n > 0) Guardar();
+            return n;
+        }
+
+        public void OlvidarContexto() => contexto = null;
+
+        public List<DatoXl> CeldasDeObjeto(string handle) =>
+            Resultados.Values.Where(r => r.Handles.Contains(handle, StringComparer.OrdinalIgnoreCase))
+                             .Select(r => DatoPorClave(r.Clave, false)).Where(d => d != null).Distinct().ToList();
+
+        // ======================================================= escribir
+
+        /// <summary>Escribe el valor medido en la celda (o el número dentro de la fórmula), con respaldo del archivo antes de la primera escritura.</summary>
+        public int EscribirMedidos(IEnumerable<DatoXl> datos, bool soloConfirmadas, bool pintar)
+        {
+            var plan = new List<(DatoXl d, double v, ResultadoEval r)>();
+            foreach (var d in datos)
+            {
+                var c = Celda(d);
+                if (c == null || (soloConfirmadas && c.Regla.Estado != EstadoRegla.Confirmada)) continue;
+                if (!Resultados.TryGetValue(d.Clave, out var r) || r.Valor == null) continue;
+                if (Math.Abs(r.Valor.Value - d.Valor) < 1e-9) continue;
+                plan.Add((d, r.Valor.Value, r));
+            }
+            if (plan.Count == 0) return 0;
+            if (Respaldo == null && File.Exists(Ruta)) Respaldo = Respaldar(Ruta);
+            var ws = (Excel.Worksheet)Wb.Worksheets[Hoja];
+            foreach (var (d, v, r) in plan)
+            {
+                var celda = (Excel.Range)ws.Cells[d.Fila, d.Col];
+                string formula = (bool)celda.HasFormula ? celda.Formula as string : null;
+                if (d.Sub > 0 && formula != null) celda.Formula = ReemplazarLiteral(formula, d.Sub, v);
+                else celda.Value2 = v;
+                var anterior = d.Valor;
+                d.Valor = v;
+                if (pintar) celda.Interior.Color = 221 + 235 * 256 + 247 * 65536;
+                var c = Celda(d);
+                if (c != null) c.Escrito = DateTime.Now;
+                var nota = "Escrito " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + ": " + anterior.ToString("0.###", CultureInfo.CurrentCulture) + " → " +
+                           v.ToString("0.###", CultureInfo.CurrentCulture) + " · " + Path.GetFileName(Cad.Dibujo) + " · " + r.Objetos + " objeto(s)";
+                var prev = Nota(d.Clave)?.Texto;
+                Internos.Notas[d.Clave] = new NotaVmt { Texto = string.IsNullOrEmpty(prev) ? nota : prev + "\n" + nota, Autor = "VMT", Fecha = DateTime.Now };
+            }
+            Guardar();
+            return plan.Count;
+        }
+
+        /// <summary>Copia idéntica del archivo en "_RESPALDO_antes_vinculos_AAAAMMDD", verificada por hash (directiva de metrados).</summary>
+        static string Respaldar(string excel)
+        {
+            var dir = Path.Combine(Path.GetDirectoryName(excel) ?? "", "_RESPALDO_antes_vinculos_" + DateTime.Now.ToString("yyyyMMdd"));
+            Directory.CreateDirectory(dir);
+            var baseN = Path.GetFileNameWithoutExtension(excel);
+            var ext = Path.GetExtension(excel);
+            string destino = Path.Combine(dir, baseN + ext);
+            for (int i = 2; File.Exists(destino); i++) destino = Path.Combine(dir, baseN + "_" + i + ext);
+            using (var src = new FileStream(excel, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var dst = new FileStream(destino, FileMode.CreateNew)) src.CopyTo(dst);
+            byte[] H(string r) { using (var fs = new FileStream(r, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var sha = System.Security.Cryptography.SHA256.Create()) return sha.ComputeHash(fs); }
+            if (!H(excel).AsSpan().SequenceEqual(H(destino))) { File.Delete(destino); throw new IOException("El respaldo no quedó idéntico; no se escribió nada."); }
+            return destino;
+        }
+
+        /// <summary>Cambia el n-ésimo número escrito de una fórmula (=AVERAGE(7.36,6.94) → =AVERAGE(7.36,7.02)).</summary>
+        public static string ReemplazarLiteral(string formula, int n, double valor)
+        {
+            int k = 0;
+            var v = valor.ToString("0.####", CultureInfo.InvariantCulture);
+            var lits = Analizador.Literales(formula);
+            if (lits == null || n < 1 || n > lits.Count) return formula;
+            return Regex.Replace(formula, @"(?<![A-Za-z_$\d.])\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", m =>
+            {
+                if (!double.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) return m.Value;
+                if (k < lits.Count && Math.Abs(Math.Abs(lits[k]) - x) < 1e-12) { k++; return k == n ? v : m.Value; }
+                return m.Value;
+            });
+        }
+
+        public string InformeCsv()
+        {
+            var filas = Partidas.SelectMany(DatosDe).Select(d =>
+            {
+                Resultados.TryGetValue(d.Clave, out var r);
+                return new FilaInforme { Dato = d, Celda = Celda(d), Medido = r?.Valor, Estado = Estado(d), Objetos = r?.Objetos ?? 0, Capas = r == null ? "" : string.Join(" ", r.Capas) };
+            });
+            return Informe.Csv(filas, Ruta, Cad.Dibujo);
+        }
+    }
+}

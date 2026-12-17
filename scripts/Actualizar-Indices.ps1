@@ -31,6 +31,7 @@ function Format-Tipo {
         'plugin-net' { return 'Plugin .NET' }
         'script'     { return 'Script LISP + PS' }
         'lisp+ps'    { return 'LISP + PS + VBA' }
+        'complemento-excel' { return 'Complemento de Excel' }
         default      { return $Tipo }
     }
 }

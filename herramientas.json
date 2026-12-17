@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-12",
+  "_actualizado": "2026-12-16",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -101,6 +101,51 @@
       "area": "01_Metrados"
     },
     {
+      "id": "VinculosMetradoExcel",
+      "tipo": "complemento-excel",
+      "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
+      "version": "0.1.0",
+      "estado": "beta",
+      "prefijo": "VMX",
+      "comandos": [
+        "Pestana Metrados (Excel)",
+        "VMX.PANEL",
+        "VMX.ANALIZAR",
+        "VMX.IR",
+        "VMT.MEDIDO()",
+        "VMT.ESTADO()",
+        "VMT.NOTA()",
+        "VMT.AVANCE()"
+      ],
+      "proposito": "Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia y notas propias; guarda reglas, avance y notas dentro del libro.",
+      "archivos": [
+        "src/Complemento.cs",
+        "src/Cinta.cs",
+        "src/PanelVmt.cs",
+        "src/LibroVmt.cs",
+        "src/Almacen.cs",
+        "src/Formulas.cs",
+        "src/Funciones.cs",
+        "src/Escucha.cs",
+        "src/Vmx.cs"
+      ],
+      "requiere": [
+        "VinculosMetrado (nucleo compartido y conector de AutoCAD / Civil 3D)",
+        "Excel de 64 bits y runtime de escritorio .NET 8"
+      ],
+      "datos_dwg": "ninguno (reglas, avance y notas van en una parte XML del libro, urn:coad:vinculosmetrado:1)",
+      "acad": [
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados; falta probar clics del panel con el usuario y la escritura",
+      "docs": [
+        "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md"
+      ],
+      "area": "01_Metrados"
+    },
+    {
       "id": "EstadosCAD",
       "tipo": "plugin-net",
       "ruta": "DEV/01_Metrados/EstadosCAD",
@@ -145,6 +190,55 @@
       ],
       "probado": "Civil 3D 2026, 2026-12-09",
       "docs": [],
+      "area": "01_Metrados"
+    },
+    {
+      "id": "VinculosMetrado",
+      "tipo": "plugin-net",
+      "ruta": "DEV/01_Metrados/VinculosMetrado",
+      "version": "0.2.0",
+      "estado": "sin-probar",
+      "prefijo": "VMT",
+      "comandos": [
+        "VMT",
+        "VMTCELDAS",
+        "VMTAGREGAR",
+        "VMTLIMPIAR",
+        "VMTCONECTOR",
+        "VMTVOLCAR",
+        "VMTAYUDA"
+      ],
+      "proposito": "Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo.",
+      "archivos": [
+        "src/Nucleo/Excel.cs",
+        "src/Nucleo/Metrado.cs",
+        "src/Nucleo/Reglas.cs",
+        "src/Nucleo/Proyecto.cs",
+        "src/Conector/Plugin.cs",
+        "src/Conector/Lector.cs",
+        "src/Conector/Acciones.cs",
+        "src/Conector/Cinta.cs",
+        "src/App/Ventana.cs",
+        "src/App/VistaPartida.cs",
+        "src/App/Tema.cs",
+        "src/App/Sesion.cs",
+        "src/App/Mcp.cs",
+        "src/App/ExcelCom.cs"
+      ],
+      "requiere": [
+        "NomCapas (catalogo de capas, opcional)"
+      ],
+      "datos_dwg": "ninguno (las reglas van en <excel>.vmt.json junto al Excel)",
+      "acad": [
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. VMTCELDAS / VMTAGREGAR tambien avisan al complemento de Excel (VinculosMetradoExcel)",
+      "docs": [
+        "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md",
+        "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"
+      ],
       "area": "01_Metrados"
     },
     {
@@ -670,7 +764,7 @@
         "exd-terminar",
         "exd-valores"
       ],
-      "proposito": "Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; paleta y panel de ejecución rápida en la pestaña CoAD de la cinta.",
+      "proposito": "Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; paleta y panel de ejecuciÃ³n rÃ¡pida en la pestaÃ±a CoAD de la cinta.",
       "archivos": [
         "src/ExportarDatos/Comandos.cs",
         "src/ExportarDatos/Modelo.cs",

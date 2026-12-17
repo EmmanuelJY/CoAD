@@ -1,0 +1,6 @@
+﻿<Project>
+  <!-- Los intermedios van a %TEMP%: en unidades sincronizadas (Google Drive) CreateAppHost falla al editar el .exe -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())VinculosMetrado\obj\app\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

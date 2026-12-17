@@ -1,0 +1,6 @@
+﻿<Project>
+  <!-- Los intermedios van a %TEMP%: en unidades sincronizadas (Google Drive) algunos pasos de compilación fallan al reescribir archivos -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())VinculosMetradoExcel\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

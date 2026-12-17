@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>VinculosMetradoExcel</AssemblyName>
+    <RootNamespace>VinculosMetradoExcel</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Product>VinculosMetradoExcel</Product>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputPath>$(MSBuildThisFileDirectory)..\build\bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <ExcelAddInName>VinculosMetradoExcel</ExcelAddInName>
+    <ExcelAddInFileName>VinculosMetradoExcel</ExcelAddInFileName>
+    <ExcelDnaCreate32BitAddIn>false</ExcelDnaCreate32BitAddIn>
+    <ExcelDna64BitAddInSuffix></ExcelDna64BitAddInSuffix>
+    <ExcelDna32BitAddInSuffix>32</ExcelDna32BitAddInSuffix>
+    <RunExcelDnaPack>true</RunExcelDnaPack>
+    <ExcelAddInComServer>true</ExcelAddInComServer>
+    <ExcelAddInExplicitExports>true</ExcelAddInExplicitExports>
+    <NoWarn>$(NoWarn);CS1998;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ExcelDna.AddIn" Version="1.9.0" />
+    <PackageReference Include="ExcelDna.Interop" Version="15.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Núcleo y cliente del conector compartidos con VinculosMetrado (sin copiar código) -->
+    <Compile Include="..\..\VinculosMetrado\src\Nucleo\*.cs" Link="Compartido\%(Filename)%(Extension)" />
+    <Compile Include="..\..\VinculosMetrado\src\App\ClienteCad.cs" Link="Compartido\ClienteCad.cs" />
+    <Compile Include="..\..\VinculosMetrado\src\App\Tema.cs" Link="Compartido\Tema.cs" />
+  </ItemGroup>
+</Project>

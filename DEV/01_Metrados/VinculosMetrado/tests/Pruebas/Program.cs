@@ -1,0 +1,313 @@
+﻿// Pruebas fuera de AutoCAD: lectura del Excel, análisis de partidas, números en fórmulas, catálogo, motor de propuesta, JSON y paleta.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using VinculosMetrado;
+
+static class Program
+{
+    static int fallos, total;
+    static void Ok(bool c, string n) { total++; if (!c) { fallos++; Console.WriteLine("FALLO: " + n); } }
+    static bool Cerca(double a, double b) => Math.Abs(a - b) < 1e-9;
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        // Con --excel <ruta> solo muestra lo que el plugin lee de un libro real (no se versiona ningún Excel de proyecto).
+        int ie = Array.IndexOf(args, "--excel");
+        if (ie >= 0 && ie + 1 < args.Length) return Volcar(args[ie + 1], ie + 2 < args.Length ? args[ie + 2] : null);
+
+        PruebasLiterales();
+        PruebasExcelYAnalisis();
+        PruebasCatalogoYMotor();
+        PruebasJsonYReubicar();
+        PruebasObjetosYFormato();
+        Console.WriteLine($"{total - fallos}/{total} pruebas correctas");
+        return fallos == 0 ? 0 : 1;
+    }
+
+    static void PruebasObjetosYFormato()
+    {
+        // objetos por clase DXF y filtro por propiedad
+        Candidato C(string h, string clase, string tipo, double x, params (string k, string v)[] p)
+        {
+            var c = new Candidato { Handle = h, Clase = clase, Tipo = tipo, Capa = "COTAS", X = x, Propiedades = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) };
+            foreach (var (k, v) in p) c.Propiedades[k] = v;
+            return c;
+        }
+        var todos = new List<Candidato>
+        {
+            C("1", "DIMENSION", "Cota", 0, ("Medicion", "10"), ("TipoCota", "Rotated")),
+            C("2", "DIMENSION", "Cota", 5, ("Medicion", "5"), ("TipoCota", "Rotated")),
+            C("3", "DIMENSION", "Cota", 9, ("Medicion", "11.18"), ("TipoCota", "Aligned")),
+            C("4", "MULTILEADER", "Directriz", 20, ("Texto", "H=4.25"), ("Valor", "4.25")),
+            C("5", "INSERT", "Bloque", 30, ("TIPO", "ZAPATA"), ("LARGO", "2.5")),
+            C("6", "INSERT", "Bloque", 40, ("TIPO", "PILOTE"), ("LARGO", "12")),
+        };
+        var r = new Regla { Objetos = new List<string> { "DIMENSION" }, Filtro = "TipoCota=Rotated", Medida = Medida.Propiedad, Propiedad = "Medicion" };
+        var e = Motor.Evaluar(r, todos, new Config());
+        Ok(e.Objetos.Count == 2 && Cerca(e.Valor ?? 0, 15), "objetos DIMENSION + filtro TipoCota = 15");
+        r = new Regla { Objetos = new List<string> { "MULTILEADER" }, Medida = Medida.Propiedad, Propiedad = "Valor" };
+        Ok(Cerca(Motor.Evaluar(r, todos, new Config()).Valor ?? 0, 4.25), "MULTILEADER valor 4.25");
+        r = new Regla { Objetos = new List<string> { "INSERT" }, Filtro = "TIPO=ZAP*; LARGO>1", Medida = Medida.Propiedad, Propiedad = "largo" };
+        Ok(Cerca(Motor.Evaluar(r, todos, new Config()).Valor ?? 0, 2.5), "INSERT filtro por atributo y número");
+        r = new Regla { Objetos = new List<string> { "INSERT", "MULTILEADER" }, Filtro = "TIPO!=ZAP*", Medida = Medida.Conteo };
+        Ok(Motor.Evaluar(r, todos, new Config()).Objetos.Count == 2, "filtro != incluye objetos sin la propiedad");
+        bool error = false;
+        try { FiltroPropiedades.Compilar("LARGO>abc"); } catch (FormatException) { error = true; }
+        Ok(error, "filtro numérico no válido avisa");
+        Ok(new Regla { Objetos = new List<string> { "DIMENSION" }, Filtro = "TipoCota=Rotated" }.Resumen().Contains("DIMENSION"), "resumen con objetos");
+        var rj = Proyecto.ReglaDeJson(Proyecto.ReglaAJson(new Regla { Objetos = new List<string> { "AECC_*" }, Filtro = "Name=EJE*" }));
+        Ok(rj.Objetos.Count == 1 && rj.Filtro == "Name=EJE*", "objetos y filtro se guardan en el proyecto");
+
+        // formato de número de Excel
+        var cul = System.Globalization.CultureInfo.InvariantCulture;
+        string M(double v, string f) => Estilos.Mostrar(new CeldaXl { Numero = v, Texto = v.ToString(cul) }, new EstiloXl { Formato = f }, cul);
+        Ok(M(50.54, "0.00") == "50.54", "formato 0.00");
+        Ok(M(758.1, "#,##0.00") == "758.10", "formato #,##0.00");
+        Ok(M(1234.5, "#,##0.00") == "1,234.50", "formato miles");
+        Ok(M(0.25, "0%") == "25%", "formato %");
+        Ok(M(-3, "#,##0.00;(#,##0.00)") == "(3.00)", "formato negativo entre paréntesis");
+        Ok(M(15, "General") == "15", "formato General");
+        Ok(M(2.5, "0.00\" m\"") == "2.50 m", "formato con literal");
+        Ok(M(0, "#,##0.00;-#,##0.00;\"-\"") == "-", "formato cero como guion");
+    }
+    static void PruebasLiterales()
+    {
+        var l = Analizador.Literales("=AVERAGE(7.36,6.94)");
+        Ok(l != null && l.Count == 2 && Cerca(l[0], 7.36) && Cerca(l[1], 6.94), "AVERAGE con dos números");
+        Ok(Analizador.Literales("=ROUND(PRODUCT(F31:L31),2)") == null, "fórmula con rango es cálculo");
+        Ok(Analizador.Literales("=+AVERAGE(F53:F54)*H54") == null, "fórmula con referencias es cálculo");
+        Ok(Analizador.Literales("='RES. PTE 05'!B15") == null, "referencia a otra hoja");
+        l = Analizador.Literales("=ROUND(2.5*3.1,2)");
+        Ok(l != null && l.Count == 2 && Cerca(l[1], 3.1), "ROUND omite los decimales");
+        l = Analizador.Literales("=-2+AVERAGE(-1.5,3)");
+        Ok(l != null && l.Count == 3 && Cerca(l[0], -2) && Cerca(l[1], -1.5), "negativos unarios");
+        l = Analizador.Literales("=7.4-0.3");
+        Ok(l != null && l.Count == 2 && Cerca(l[1], 0.3), "resta no es negativo");
+        l = Analizador.Literales("=PROMEDIO(1;0,7)".Replace("0,7", "0.7"));
+        Ok(l != null && l.Count == 2, "separador punto y coma");
+        Ok(Analizador.Literales("=SUM(Datos)") == null, "nombre definido");
+        Ok(Motor.NumeroEnTexto("L=7.36 m") == 7.36, "número en texto");
+        Ok(Motor.NumeroEnTexto("{\\fArial|b0;ÁREA = 50,54 m2}") == 50.54, "número en MText con coma");
+        Ok(Motor.NumeroEnTexto("sin número") == null, "texto sin número");
+        Ok(Analizador.MedidaDeUnidad("m2") == Medida.Area && Analizador.MedidaDeUnidad("m3") == Medida.Volumen && Analizador.MedidaDeUnidad("m") == Medida.Longitud, "unidad → medida");
+        Ok(Analizador.MedidaDeUnidad("", "N° VECES") == Medida.Conteo, "N° VECES es conteo");
+        Ok(Analizador.HojaPorDefecto(new[] { "Separador", "RES. PTE 05", "M. PTE 05", "DATOS" }) == "M. PTE 05", "hoja por defecto");
+    }
+
+    // ---------------------------------------------------------------- libro sintético
+
+    static byte[] LibroPrueba()
+    {
+        var sst = new List<string>();
+        int S(string s) { int i = sst.IndexOf(s); if (i < 0) { sst.Add(s); i = sst.Count - 1; } return i; }
+        var filasM = new StringBuilder();
+        void Fila(int r, params string[] celdas) { filasM.Append("<row r=\"" + r + "\">" + string.Concat(celdas) + "</row>"); }
+        string T(string rf, string s) => "<c r=\"" + rf + "\" t=\"s\"><v>" + S(s) + "</v></c>";
+        string N(string rf, double v) => "<c r=\"" + rf + "\"><v>" + v.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</v></c>";
+        string F(string rf, string f, string v, bool texto = false) => "<c r=\"" + rf + "\"" + (texto ? " t=\"str\"" : "") + "><f>" + System.Security.SecurityElement.Escape(f) + "</f><v>" + v + "</v></c>";
+        string FS(string rf, string v) => "<c r=\"" + rf + "\"><f t=\"shared\" si=\"0\"/><v>" + v + "</v></c>";
+
+        Fila(10, T("A10", "1002 SUBESTRUCTURA"));
+        Fila(12, F("A12", "'RES. PTE 05'!B19", "501.E", true), F("B12", "'RES. PTE 05'!C19", "EXCAVACIÓN NO CLASIFICADA PARA ESTRUCTURAS", true), F("M12", "L24", "95.5"));
+        Fila(14, T("A14", "ELEMENTO"), T("F14", "AREA"), T("H14", "ANCHO"), T("I14", "VOLUMEN"), F("L14", "+A12", "501.E", true));
+        Fila(15, T("L15", "PARTIDA"));
+        Fila(16, T("F16", "(m2)"), T("H16", "(m)"), T("I16", "(m3)"), T("L16", "(m3)"));
+        Fila(18, T("A18", "ESTRIBO IZQUIERDO"), F("L18", "SUM(I19:I19)", "50"));
+        Fila(19, T("A19", "Eje del puente"), N("F19", 50.54), N("H19", 15), F("I19", "+AVERAGE(F18:F19)*H19", "758.1"));
+        Fila(20, T("A20", "Estribos"), F("F20", "AVERAGE(7.36,6.94)", "7.15"), N("H20", 2));
+        Fila(21, N("F21", 3.25), FS("I21", "1"));
+        Fila(24, T("A24", "TOTAL"), F("L24", "SUM(L17:L23)", "95.5"));
+        Fila(26, F("A26", "'RES. PTE 05'!B20", "205.B", true), T("B26", "MATERIAL DE CANTERA"));
+        Fila(27, F("A27", "'RES. PTE 05'!B21", "502.A", true), T("B27", "RELLENOS PARA ESTRUCTURAS"));
+        Fila(29, T("A29", "ELEMENTO"), T("F29", "N° VECES"), T("H29", "VOLUMEN"));
+        Fila(30, T("H30", "(m3)"));
+        Fila(31, T("A31", "Zapata"), N("F31", 2), N("H31", 12.5));
+        Fila(33, T("A33", "TOTAL"));
+
+        var filasR = new StringBuilder();
+        filasR.Append("<row r=\"11\"><c r=\"B11\" t=\"s\"><v>" + S("ITEM") + "</v></c><c r=\"D11\" t=\"s\"><v>" + S("UND") + "</v></c></row>");
+        filasR.Append("<row r=\"19\"><c r=\"D19\" t=\"s\"><v>" + S("m3") + "</v></c></row>");
+        filasR.Append("<row r=\"20\"><c r=\"D20\" t=\"s\"><v>" + S("m3") + "</v></c></row>");
+        filasR.Append("<row r=\"21\"><c r=\"D21\" t=\"s\"><v>" + S("m3") + "</v></c></row>");
+
+        string Hoja(string filas) => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>" + filas + "</sheetData></worksheet>";
+        var ms = new MemoryStream();
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
+        {
+            void E(string n, string c) { using (var w = new StreamWriter(z.CreateEntry(n).Open(), new UTF8Encoding(false))) w.Write(c); }
+            E("xl/workbook.xml", "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"RES. PTE 05\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"M. PTE 05\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
+            E("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\" Type=\"x\"/><Relationship Id=\"rId2\" Target=\"worksheets/sheet2.xml\" Type=\"x\"/></Relationships>");
+            E("xl/worksheets/sheet1.xml", Hoja(filasR.ToString()));
+            E("xl/worksheets/sheet2.xml", Hoja(filasM.ToString()));
+            E("xl/sharedStrings.xml", "<?xml version=\"1.0\"?><sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                string.Concat(sst.Select(s => "<si><t>" + System.Security.SecurityElement.Escape(s) + "</t></si>")) + "</sst>");
+        }
+        return ms.ToArray();
+    }
+
+    static List<PartidaXl> partidas;
+
+    static void PruebasExcelYAnalisis()
+    {
+        var libro = LibroXl.Desde(LibroPrueba());
+        Ok(libro.NombresHojas.SequenceEqual(new[] { "RES. PTE 05", "M. PTE 05" }), "hojas del libro");
+        var h = libro.Hoja("m. pte 05");
+        Ok(h != null && h.Nombre == "M. PTE 05", "hoja sin distinguir mayúsculas");
+        Ok(h.Get(19, 6)?.Numero == 50.54, "número constante");
+        Ok(h.Get(20, 6)?.Formula == "AVERAGE(7.36,6.94)" && h.Get(20, 6).Numero == 7.15, "fórmula y valor en caché (v después de f)");
+        Ok(h.Get(21, 9)?.Compartida == true, "fórmula compartida");
+        Ok(h.Texto(12, 2) == "EXCAVACIÓN NO CLASIFICADA PARA ESTRUCTURAS", "texto de fórmula con tilde");
+
+        partidas = Analizador.Analizar(h, libro);
+        Ok(partidas.Count == 2, "dos bloques de partida (" + partidas.Count + ")");
+        var p = partidas[0];
+        Ok(p.Codigo == "501.E" && p.Unidad == "m3" && p.FilaFin == 24, "partida 501.E con unidad del resumen");
+        var claves = p.Datos.Select(d => d.Etiqueta).ToList();
+        Ok(claves.SequenceEqual(new[] { "F19", "H19", "F20.1", "F20.2", "H20", "F21" }), "datos de la partida: " + string.Join(",", claves));
+        var f19 = p.Datos[0];
+        Ok(f19.Grupo == "ESTRIBO IZQUIERDO" && f19.Elemento == "Eje del puente" && f19.Encabezado == "AREA" && f19.Unidad == "m2", "grupo, elemento, encabezado y unidad");
+        Ok(f19.MedidaSugerida == Medida.Area && f19.Clave == "M. PTE 05!F19", "medida sugerida y clave");
+        var f21 = p.Datos.First(d => d.Etiqueta == "F21");
+        Ok(f21.Elemento == "Estribos", "elemento heredado de la fila de arriba");
+        Ok(p.Datos.First(d => d.Etiqueta == "F20.2").Valor == 6.94, "segundo número de AVERAGE");
+        var p2 = partidas[1];
+        Ok(p2.Codigo == "205.B / 502.A" && p2.Codigos.Count() == 2, "partidas que comparten bloque");
+        Ok(p2.Datos.Count == 2 && p2.Datos[0].MedidaSugerida == Medida.Conteo, "N° VECES en bloque compartido");
+        Ok(partidas.SelectMany(x => x.Datos).Select(d => d.Huella).Distinct().Count() == partidas.Sum(x => x.Datos.Count), "huellas únicas");
+    }
+
+    static void PruebasCatalogoYMotor()
+    {
+        var cat = Catalogo.Leer("Codigo;Nivel;Resto;Descripcion;Color;TipoLinea;Grosor;Imprime;Transp;Estado;Partida;Unidad;Medicion\n" +
+                                "*-*-EXC;SUB;;Excavacion;30;;D;;50;VIGENTE;501.E;m3;AREA\n" +
+                                "*-*-CONC;SUB;;Concreto;1;;;;;VIGENTE;503.<X>;m3;AREA\n" +
+                                "10-SUBE;TEMA;SUB;Subestructura;1;;;;;VIGENTE;;;\n");
+        Ok(cat.Cantidad == 2, "reglas del catálogo con partida");
+        Ok(cat.Buscar("10-SUBE-EXC-ROCA")?.partida == "501.E", "patrón con comodín");
+        Ok(cat.Buscar("10-SUBE-CONC-C-ROCA")?.partida == "503.C", "503.<X> toma la letra del detalle");
+        Ok(cat.Buscar("CAPA-LIBRE") == null, "capa fuera del catálogo");
+
+        // patrones de búsqueda
+        var pat = Patron.Compilar("3D-02-*, !*-AUX");
+        Ok(pat("3d-02-ZAPATA") && !pat("3D-02-AUX") && !pat("10-SUBE"), "patrones con comodín y negación");
+        Ok(Patron.Compilar("=Zapata")("ZAPATA") && !Patron.Compilar("=Zapata")("Zapata 2"), "patrón exacto sin mayúsculas");
+        Ok(Patron.Compilar("  ") == null, "patrón vacío no filtra");
+
+        // evaluar una regla
+        var cands = new List<Candidato>
+        {
+            new Candidato { Handle = "S1", Tipo = Tipos_.Solido3d, Capa = "3D-02-ZAPATA", Volumen = 20.5, X = 0, Y = 0 },
+            new Candidato { Handle = "S2", Tipo = Tipos_.Solido3d, Capa = "3D-02-ZAPATA", Volumen = 24.7, X = 50, Y = 0 },
+            new Candidato { Handle = "S3", Tipo = Tipos_.Solido3d, Capa = "3D-02-ZAPATA", Volumen = 99, X = 500, Y = 0, Visible = false },
+            new Candidato { Handle = "P1", Tipo = Tipos_.Polilinea, Capa = "10-SUBE-EXC", Area = 50.54, Cerrada = true, X = 2, Y = 2 },
+            new Candidato { Handle = "T1", Tipo = Tipos_.Texto, Capa = "TITULOS", Texto = "ESTRIBO IZQUIERDO", X = 1, Y = 5 },
+            new Candidato { Handle = "B1", Tipo = Tipos_.Bloque, Capa = "0", Bloque = "SUMIDERO", X = 10, Y = 0 },
+            new Candidato { Handle = "B2", Tipo = Tipos_.Bloque, Capa = "0", Bloque = "SUMIDERO", X = 10.001, Y = 0 },
+            new Candidato { Handle = "B3", Tipo = Tipos_.Bloque, Capa = "0", Bloque = "SUMIDERO", X = 13, Y = 0 },
+            new Candidato { Handle = "A1", Tipo = Tipos_.Bloque, Capa = "0", Bloque = "APOYO", X = 0, Y = 0, Propiedades = new Dictionary<string, string> { ["LARGO"] = "L=0.45 m" } },
+        };
+        var cfg = new Config();
+        var r = new Regla { Capas = "3D-02-ZAPATA", Tipos = { Tipos_.Solido3d }, Medida = Medida.Volumen };
+        var e = Motor.Evaluar(r, cands, cfg);
+        Ok(e.Objetos.Count == 2 && Cerca(e.Valor.Value, 45.2), "suma de volúmenes visibles (" + e.Valor + ")");
+        r.SoloVisibles = false;
+        Ok(Motor.Evaluar(r, cands, cfg).Objetos.Count == 3, "incluir capas apagadas");
+        r.SoloVisibles = true; r.Agregacion = Agregacion.Promedio;
+        Ok(Cerca(Motor.Evaluar(r, cands, cfg).Valor.Value, 22.6), "promedio");
+        r.Agregacion = Agregacion.Suma; r.Factor = 2; r.Decimales = 1;
+        Ok(Cerca(Motor.Evaluar(r, cands, cfg).Valor.Value, 90.4), "factor y redondeo");
+        var zona = new Regla { Capas = "3D-*", Zona = new List<double[]> { new[] { -1.0, -1 }, new[] { 10.0, -1 }, new[] { 10.0, 10 }, new[] { -1.0, 10 } }, Medida = Medida.Volumen };
+        Ok(Motor.Evaluar(zona, cands, cfg).Objetos.Select(x => x.Handle).SequenceEqual(new[] { "S1" }), "filtro por zona");
+        var cfgCm = new Config { Factor = 0.01 };
+        Ok(Cerca(Motor.Evaluar(new Regla { Handles = { "P1" }, Medida = Medida.Area }, cands, cfgCm).Valor.Value, 0.005054), "factor de unidades al cuadrado en áreas");
+        var conteo = Motor.Evaluar(new Regla { Bloques = "SUMIDERO", Medida = Medida.Conteo }, cands, cfg);
+        Ok(conteo.Valor == 2 && conteo.Objetos.Count == 3 && conteo.Avisos.Count == 1, "conteo una vez por posición distinta");
+        var manual = Motor.Evaluar(new Regla { PorCriterio = false, Capas = "3D-*", Handles = { "p1" }, Medida = Medida.Area }, cands, cfg);
+        Ok(manual.Objetos.Count == 1 && manual.Valor == 50.54, "solo objetos elegidos a mano");
+        var cercaT = Motor.Evaluar(new Regla { Capas = "10-*", TextoCerca = "*izquierdo*", Medida = Medida.Area }, cands, cfg,
+            textosCerca: (x, y, rad) => cands.Where(c => c.Tipo == Tipos_.Texto && Math.Abs(c.X - x) <= rad && Math.Abs(c.Y - y) <= rad));
+        Ok(cercaT.Objetos.Count == 1 && cercaT.Objetos[0].Handle == "P1", "filtro por texto cercano");
+        Ok(Cerca(Motor.Evaluar(new Regla { Bloques = "APOYO", Medida = Medida.Propiedad, Propiedad = "LARGO" }, cands, cfg).Valor.Value, 0.45), "atributo de bloque");
+        Ok(Motor.Evaluar(new Regla(), cands, cfg).Avisos.Count > 0, "regla vacía avisa");
+
+        // propuesta por criterio (sin mirar el valor del Excel)
+        var datos = partidas[0].Datos;
+        var f19 = datos.First(x => x.Etiqueta == "F19");
+        var prop = Motor.Proponer(f19, cat, new[] { "0", "10-SUBE-EXC", "10-SUBE-CONC-C", "TITULOS" }, new string[0], new[] { "ESTRIBO IZQUIERDO", "ELEVACION" });
+        Ok(prop.Capas == "10-SUBE-EXC" && prop.Medida == Medida.Area && prop.Tipos.Contains(Tipos_.Hatch), "propone capa del catálogo y medida de la columna");
+        Ok(prop.TextoCerca.Contains("ESTRIBO IZQUIERDO") && prop.Estado == EstadoRegla.Propuesta && prop.Motivo.Contains("catálogo"), "propone zona por título y queda como propuesta");
+        var f20 = datos.First(x => x.Etiqueta == "F20.1");
+        var prop2 = Motor.Proponer(f20, null, new[] { "ESTRIBOS-CONTORNO", "COTAS" }, null);
+        Ok(prop2.Capas == "ESTRIBOS-CONTORNO" && prop2.Sub == 1, "sin catálogo: capa con nombre afín");
+        var conteoDato = partidas[1].Datos.First(x => x.MedidaSugerida == Medida.Conteo);
+        var prop3 = Motor.Proponer(conteoDato, null, new[] { "0" }, new[] { "ZAPATA_TIPO", "NORTE" });
+        Ok(prop3.Bloques == "ZAPATA_TIPO" && prop3.Agregacion == Agregacion.Conteo, "conteo: bloque afín");
+        Ok(Motor.Afinidad(Analizador.Normal("10-SUBE-EXC"), "EXCAVACIÓN NO CLASIFICADA") > 0, "afinidad por sinónimo");
+
+        Ok(Comparar.Estado(50.54, 50.56, new Regla { Estado = EstadoRegla.Confirmada }, cfg) == EstadoDato.Ok, "tolerancia 0.05");
+        Ok(Comparar.Estado(50.54, 50.7, new Regla { Estado = EstadoRegla.Confirmada }, cfg) == EstadoDato.Difiere, "difiere");
+        Ok(Comparar.Estado(5000, 5004, new Regla { Estado = EstadoRegla.Confirmada }, cfg) == EstadoDato.Ok, "tolerancia relativa");
+        Ok(Comparar.Estado(1, 1, new Regla(), cfg) == EstadoDato.Propuesta && Comparar.Estado(1, null, new Regla(), cfg) == EstadoDato.SinObjetos && Comparar.Estado(1, 1, null, cfg) == EstadoDato.SinRegla, "estados");
+    }
+
+    static void PruebasJsonYReubicar()
+    {
+        var datos = partidas.SelectMany(x => x.Datos).ToList();
+        var d = datos.First(x => x.Etiqueta == "H19");
+        var pr = new Proyecto { Excel = "libro.xlsx", Hoja = "M. PTE 05" };
+        var c1 = pr.Poner(d, new Regla { Capas = "COTAS", Tipos = { Tipos_.Cota }, Medida = Medida.Valor, Zona = new List<double[]> { new[] { 0.0, 0 }, new[] { 1.0, 0 }, new[] { 1.0, 1 } } });
+        var json = pr.AJson();
+        Ok(json.Contains("\"Medida\": \"Valor\"") && json.Contains("COTAS"), "proyecto a JSON con enums en texto");
+        var pr2 = Proyecto.DeJson(json);
+        Ok(pr2.Celdas.Count == 1 && pr2.Celdas[0].Regla.Tipos[0] == Tipos_.Cota && pr2.Celdas[0].Regla.Zona.Count == 3, "JSON ida y vuelta");
+        var copia = c1.Regla.Copia(); copia.Tipos.Add("X");
+        Ok(c1.Regla.Tipos.Count == 1, "copia profunda de la regla");
+
+        // reubicación por huella (como si se hubieran insertado filas en el Excel)
+        var c2 = new CeldaProyecto { Clave = "M. PTE 05!H25", Huella = d.Huella };
+        var c3 = new CeldaProyecto { Clave = "M. PTE 05!Q99", Huella = "no|existe" };
+        var pr3 = new Proyecto(); pr3.Celdas.Add(c2); pr3.Celdas.Add(c3);
+        var (union, movidos, huerfanos) = pr3.Unir(datos);
+        Ok(union.ContainsKey(c2) && union[c2] == d && movidos.Count == 1 && c2.Clave == d.Clave, "reubicación por huella");
+        Ok(huerfanos.Count == 1 && huerfanos[0] == c3, "regla huérfana");
+
+        // cualquier celda
+        var libro = LibroXl.Desde(LibroPrueba());
+        var h = libro.Hoja("M. PTE 05");
+        var libre = Analizador.DatoLibre(h, 19, 9, partidas);
+        Ok(libre.Partida?.Codigo == "501.E" && libre.Elemento == "Eje del puente" && libre.Clave == "M. PTE 05!I19" && libre.Huella.Contains("libre"), "celda libre (fuera de columnas de medida)");
+        Ok(Analizador.DatoLibre(h, 19, 6, partidas) == datos.First(x => x.Etiqueta == "F19"), "celda libre que ya es dato");
+
+        var csv = Informe.Csv(datos.Select(x => new FilaInforme { Dato = x, Estado = EstadoDato.SinRegla }), "libro.xlsx", "plano.dwg");
+        Ok(csv.Split('\n').Length >= datos.Count + 2 && csv.Contains("Valor Excel"), "informe CSV");
+    }
+    // ---------------------------------------------------------------- volcado de un libro real
+
+    static int Volcar(string ruta, string hoja)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        var libro = LibroXl.Leer(ruta);
+        hoja = hoja ?? Analizador.HojaPorDefecto(libro.NombresHojas);
+        Console.WriteLine("Hojas: " + string.Join(" | ", libro.NombresHojas) + "\nHoja analizada: " + hoja);
+        var ps = Analizador.Analizar(libro.Hoja(hoja), libro);
+        foreach (var p in ps)
+        {
+            Console.WriteLine($"\n[{p.FilaIni}-{p.FilaFin}] {p.Titulo}  · {p.Datos.Count} datos");
+            foreach (var d in p.Datos.Take(8))
+                Console.WriteLine($"   {d.Etiqueta,-7} {d.Valor,10:0.###} {d.Unidad,-4} {d.MedidaSugerida,-9} {d.Encabezado,-14} {d.Descripcion}");
+            if (p.Datos.Count > 8) Console.WriteLine("   ...");
+        }
+        Console.WriteLine($"\n{ps.Count} partidas, {ps.Sum(p => p.Datos.Count)} datos.");
+        return 0;
+    }
+}
