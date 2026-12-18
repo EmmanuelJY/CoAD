@@ -29,3 +29,9 @@ DEV/06_Exportar/ExportarSVG/prueba_*
 DEV/06_Exportar/ExportarSVG/t_*
 DEV/06_Exportar/ExportarSVG/v12_*
 DEV/06_Exportar/ExportarSVG/probar_*.ps1
+
+# Datos de VinculosMetrado junto a los Excel de proyectos (pueden contener datos de clientes)
+*.vmx.json
+*.vmx.json.bak
+*.vmt.json
+*.vmt.json.bak

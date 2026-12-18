@@ -73,6 +73,9 @@ namespace VinculosMetradoExcel
         [ExcelCommand(Name = "VMX.IR", Description = "Selecciona en AutoCAD los objetos de la celda activa")]
         public static void Ir() => Complemento.Accion("ir");
 
+        [ExcelCommand(Name = "VMX.PROCESAR", Description = "Ventana para procesar los objetos vinculados de la celda activa")]
+        public static void Procesar() => Complemento.Accion("procesar");
+
         [ExcelCommand(Name = "VMX.MEDIR")]
         public static void Medir() => Complemento.Accion("medir");
 

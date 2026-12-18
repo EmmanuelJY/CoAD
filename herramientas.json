@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-16",
+  "_actualizado": "2026-12-18",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
@@ -112,12 +112,13 @@
         "VMX.PANEL",
         "VMX.ANALIZAR",
         "VMX.IR",
+        "VMX.PROCESAR",
         "VMT.MEDIDO()",
         "VMT.ESTADO()",
         "VMT.NOTA()",
         "VMT.AVANCE()"
       ],
-      "proposito": "Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia y notas propias; guarda reglas, avance y notas dentro del libro.",
+      "proposito": "Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia y notas propias; guarda reglas, avance y notas dentro del libro. Ventana Procesar objetos: unidad comun, concatenar con + u otro signo, formato e insertar en la formula. Anclas (nombres ocultos) para que reglas, notas y avance sigan a su celda; analisis automatico; espejo .vmx.json; servidor MCP en :7791 para que Claude proponga vinculos sin escribir celdas.",
       "archivos": [
         "src/Complemento.cs",
         "src/Cinta.cs",
@@ -125,6 +126,9 @@
         "src/LibroVmt.cs",
         "src/Almacen.cs",
         "src/Formulas.cs",
+        "src/Anclas.cs",
+        "src/HerramientasVmx.cs",
+        "src/VentanaProcesar.cs",
         "src/Funciones.cs",
         "src/Escucha.cs",
         "src/Vmx.cs"
@@ -139,7 +143,7 @@
         "2026",
         "2027"
       ],
-      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados; falta probar clics del panel con el usuario y la escritura",
+      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados. 2026-12-18: ventana Procesar objetos con 10 objetos (tipos, cm, SUMA, Espacio/Alt+flecha/Enter con teclado); falta probar clics del panel con el usuario y la escritura",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md"
       ],

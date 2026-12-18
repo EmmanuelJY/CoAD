@@ -86,6 +86,22 @@ namespace VinculosMetrado
 
         public static Brush B(string clave) => Recursos?[clave] as Brush ?? Brushes.Gray;
 
+        /// <summary>Llena otro diccionario con la paleta y los estilos del tema actual. Sirve para una ventana que corre en su propio hilo
+        /// (los recursos de WPF no se comparten entre hilos). No se actualiza si luego cambia el tema.</summary>
+        public static void Llenar(ResourceDictionary r)
+        {
+            foreach (var kv in Paleta)
+            {
+                var b = new SolidColorBrush(C(Oscuro ? kv.Value.oscuro : kv.Value.claro));
+                b.Freeze();
+                r[kv.Key] = b;
+            }
+            r.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(Xaml));
+        }
+
+        /// <summary>Barra de título clara u oscura según el tema (para ventanas que no están en Application.Windows).</summary>
+        public static void BarraDe(Window w) => BarraTitulo(w);
+
         public static Color C(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
         /// <summary>Fondo, texto y barra de título de una ventana según el tema.</summary>
