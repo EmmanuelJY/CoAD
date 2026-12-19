@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.1: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.3: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -29,7 +29,7 @@ Para probar sin instalar: Excel → Archivo → Abrir → `build\bin\publish\Vin
 
 ## Uso
 
-1. Abre el metrado y pulsa **Analizar hoja**. Si junto al Excel existe un `<libro>.vmt.json` de la aplicación VMT, sus reglas se importan al libro.
+1. Abre el metrado y pulsa **Analizar hoja**. Si el libro ya tiene datos de VMT, se analiza solo al abrirlo (botón **Analizar al abrir**). Si junto al Excel existe un `<libro>.vmt.json` de la aplicación VMT, sus reglas se importan al libro.
 2. Abre AutoCAD con el dibujo y pulsa **Conectar AutoCAD**. Se conecta solo si ya estaba abierto.
 3. Elige una celda. El panel se actualiza y, si la celda tiene regla, la mide en el dibujo.
 4. En **Objetos vinculados**:
@@ -50,6 +50,32 @@ Para probar sin instalar: Excel → Archivo → Abrir → `build\bin\publish\Vin
 | Fórmula con asistencia | Editor de la fórmula en el idioma de Excel. Sugiere funciones mientras escribes (Tab o Enter) y muestra su sintaxis. Cada referencia muestra su valor, qué dato es (columna y unidad), si está vinculada y avisos: celda vacía, texto, error, otra partida, difiere del dibujo, `#REF!`. Botones rápidos: SUMA, PROMEDIO, REDONDEAR, × n y = medido. |
 | Nota de VMT | Texto libre por celda, guardado en el libro. No se ve en la hoja. |
 
+### Ventana Procesar objetos
+
+Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección Objetos vinculados o con la macro `VMX.PROCESAR`. Es una ventana aparte que se puede dejar abierta junto a Excel. Trae los objetos de la celda activa, o lo que esté seleccionado en AutoCAD.
+
+1. **Tipos de objeto.** Los objetos se agrupan por clase y cada tipo tiene su medida por defecto: las cotas dan su valor, las polilíneas y líneas su longitud, los sombreados su área, los sólidos su volumen y los bloques su conteo. Se puede cambiar la medida, la unidad en que está escrito el valor de cotas y textos, y su dimensión (lineal, área o volumen).
+2. **Unidad común.** Todo se lleva a m, cm o mm, elevado según la dimensión (m² o m³). Longitud, área y volumen ya llegan en metros. Los textos sin unidad y los conteos no se convierten. La unidad por defecto es la de la columna de la celda.
+3. **Herramientas.**
+   - Separador entre números: `+` por defecto, o cualquier carácter.
+   - Mismo número de decimales para todos, con opción de quitar ceros finales.
+   - Factor, por ejemplo 2 caras.
+   - Función envolvente: SUMA, PROMEDIO, MAX, MIN o PRODUCTO, en el idioma de Excel y con su separador de lista.
+   - Orden: original, por valor, capa o tipo.
+   - El separador decimal es el de Excel.
+4. **Resultado.** Se ve antes de insertar y se puede editar. Debajo se muestra la suma. Hay un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
+5. **Insertar.** Pone el texto en el editor de fórmula del panel. Si el editor está vacío, lo reemplaza. Si ya tiene una fórmula, lo inserta en el cursor sin repetir el `=`. La celda no cambia hasta pulsar **Aplicar en la celda**.
+
+| Tecla | Qué hace |
+|---|---|
+| Espacio | Activa o desactiva los objetos elegidos. Sobre un tipo, activa o desactiva todos los de ese tipo. |
+| Enter | Inserta en el editor de fórmula. |
+| Alt+↑ / Alt+↓ | Mueve el objeto en el orden del texto. |
+| Ctrl+Mayús+A | Activa o desactiva todos. |
+| Supr | Quita el objeto de la lista, no del vínculo. |
+| Doble clic | Selecciona el objeto en AutoCAD. |
+| Esc | Cierra la ventana. |
+
 ## Cinta de Excel (pestaña Metrados)
 
 | Botón | Qué hace |
@@ -63,7 +89,8 @@ Para probar sin instalar: Excel → Archivo → Abrir → `build\bin\publish\Vin
 | Informe CSV | Celda, regla, valor medido y estado, junto al libro. |
 | Ir a objetos | Selecciona en AutoCAD los objetos de la celda activa. |
 | Celdas de la selección | Toma lo seleccionado en AutoCAD y salta a la celda que lo usa. |
-| Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`. |
+| Procesar objetos | Ventana para llevar las medidas a una unidad común, concatenarlas y pasarlas a la fórmula. |
+| Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir, Analizar al abrir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
 
 ## Comandos
 
@@ -71,7 +98,7 @@ Para probar sin instalar: Excel → Archivo → Abrir → `build\bin\publish\Vin
 |---|---|---|
 | `VMTCELDAS` | AutoCAD (cinta CoAD) | Envía lo seleccionado. Excel salta a la celda que lo usa. |
 | `VMTAGREGAR` | AutoCAD (cinta CoAD) | Agrega lo seleccionado a la celda activa de Excel como objetos elegidos a mano. |
-| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
+| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
 | `VMX.CAPTURA` | Excel (Alt+F8) | Guarda una imagen del panel completo en `%TEMP%\VMX_panel.png`, para soporte. |
 | `=VMT.MEDIDO(celda)` | Hoja | Valor medido en el dibujo. Da `#N/D` si la celda no se midió. |
 | `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Propuesta, Sin objetos o Sin regla. |
@@ -86,7 +113,11 @@ Los comandos de AutoCAD avisan a la aplicación VMT (puerto 7790) y al complemen
 |---|---|
 | Libro sin datos de VMT y con `<libro>.vmt.json` al lado | Importa las reglas al libro. El `.vmt.json` no se modifica. |
 | Hoja activa sin partidas | Analiza la última hoja analizada o la primera `M. …`. En otras hojas solo se usan la fórmula y la nota. |
-| Filas insertadas después de crear reglas | Las reglas se reubican por su huella. Las que no encuentran celda se listan como aviso. |
+| Filas o columnas insertadas, borradas o movidas; celdas cortadas y pegadas | Reglas, notas y avance siguen a su celda por sus anclas (ver Datos en el libro), y la hoja se vuelve a analizar sola. Sin ancla, las reglas y notas se reubican por su huella y el avance por el código de la partida. |
+| Celda borrada | Su regla o nota queda guardada con la clave anterior y se avisa. |
+| Hoja renombrada | Los vínculos siguen a la hoja: por las anclas y por el nombre de código de la hoja. |
+| Libro guardado como `.xls` o `.csv`, o sin la parte XML | Al abrirlo, los datos se recuperan de `<libro>.vmx.json`, que se escribe en cada guardado. |
+| Hoja copiada | La copia no hereda vínculos: siguen en la hoja original. |
 | Número dentro de una fórmula (`=PROMEDIO(7.36;6.94)`) | Se vincula el número elegido, y al escribir se cambia solo ese número. |
 | Objeto elegido a mano y además criterio | Se suman. Los elegidos a mano siempre cuentan. |
 | Excel ocupado (editando una celda) | Las escrituras esperan a que Excel quede libre. |
@@ -100,6 +131,32 @@ Las reglas, el avance y las notas se guardan como una parte XML personalizada de
 - Viaja con el `.xlsx` o el `.xlsm`.
 - El libro se abre con normalidad sin el complemento.
 - Para verla sin el complemento: renombra una copia a `.zip` y abre `customXml/itemN.xml`.
+- Al guardar, la parte nueva se agrega antes de borrar la anterior, así el libro nunca queda sin datos a mitad del cambio.
+
+**Anclas.** Cada regla, nota y avance tiene un nombre oculto del libro (`_VMT_…`) que apunta a su celda (el avance, a la columna A de la primera fila de la partida). Excel mueve esos nombres solo al insertar o borrar filas y columnas, al cortar y pegar y al renombrar la hoja. Poco después de cada cambio y antes de guardar, el complemento lee los nombres y mueve las claves. Los nombres no se ven en el Administrador de nombres.
+
+**Espejo.** Después de cada guardado se escribe `<libro>.vmx.json` junto al libro, con las mismas reglas, avance y notas (el anterior queda como `.bak`). Se usa solo si el libro no trae la parte XML. Se apaga con `"EspejoJson": false` en `excel.json`.
+
+## Claude dentro de Excel (MCP)
+
+El complemento es también un servidor MCP en `http://localhost:7791/mcp`, sobre el libro abierto. Para conectarlo a Claude Code:
+
+```powershell
+claude mcp add --transport http vmt-excel http://localhost:7791/mcp
+```
+
+| Herramienta | Qué hace |
+|---|---|
+| `vmt_estado`, `vmt_partidas`, `vmt_celdas`, `vmt_regla_ver` | Leen el libro: hoja, partidas con avance, celdas con regla, valor medido, estado y nota. |
+| `vmt_capas`, `vmt_clases`, `vmt_objetos` | Leen el dibujo de AutoCAD (solo lectura). |
+| `vmt_regla_poner`, `vmt_proponer` | Ponen reglas como **Propuesta** con autor `claude`. No reemplazan reglas confirmadas. |
+| `vmt_probar` | Mide reglas en el dibujo. Con `regla` y una celda prueba una regla sin guardarla. |
+| `vmt_nota` | Pone o borra la nota de VMT de una celda, con autor `claude`. |
+| `vmt_regla_quitar` | Quita reglas propuestas. |
+| `vmt_confirmar` | Confirma reglas, solo si el usuario lo pide. |
+| `vmt_ir` | Selecciona la celda y, si se pide, sus objetos en AutoCAD. |
+
+Ninguna herramienta escribe en las celdas: los valores los escribe el usuario con **Escribir confirmadas**. El panel se actualiza al momento con lo que hace Claude.
 
 ## Pruebas
 
@@ -113,9 +170,27 @@ Probado el 2026-12-16 en **Excel de Microsoft 365 (64 bits)**, con una copia de 
 - Al guardar, el libro contiene la parte XML con las reglas.
 - Un `VMTAGREGAR` simulado en el puerto 7791 agrega 2 handles a F57, y un `VMTCELDAS` simulado salta a F57.
 
+La ventana Procesar objetos se probó el 2026-12-18 con una copia del metrado y 10 objetos de prueba del dibujo abierto, en solo lectura. Los objetos eran 3 polilíneas, 2 sombreados, 3 cotas y 2 directrices.
+
+- Los agrupa en 4 tipos, con longitud, área y valor como medida.
+- Con el teclado, Espacio desactiva la fila 1 y la fila 3, y Alt+↑ cambia el orden.
+- En cm, 40 m da 3999.99 y 0.3765 m² da 3765.45. Las directrices sin unidad no cambian.
+- Con SUMA y 1 decimal da `=SUMA(4000.0;3765.5;…)`, con el separador de lista de Excel.
+- Enter inserta el texto en el editor de fórmula del panel sin tocar la celda.
+
+Conservación y MCP (v0.3), probados el 2026-12-18 con una copia del metrado y AutoCAD en solo lectura:
+
+- Al abrir, el libro se analiza solo (35 partidas, 2 reglas importadas).
+- Por MCP, `vmt_nota` y `vmt_regla_poner` dejan una nota y una regla en F57 y crean sus anclas.
+- Al insertar 2 filas encima, las reglas y la nota pasan de F54 y F57 a F56 y F59, y la celda vieja queda vacía.
+- Al cortar F59 y pegarla en K59, la regla y la nota van a K59.
+- Al renombrar la hoja, los vínculos pasan a la hoja nueva.
+- Al guardar queda una sola parte XML y se escribe el `.vmx.json`. Al reabrir, todo sigue en F56 y F59 de la hoja renombrada.
+
 No probado todavía:
 
 - los clics del usuario en el panel;
+- el doble clic de la ventana Procesar hacia AutoCAD (no se probó para no mover la vista del dibujo abierto);
 - el envío real desde la cinta de AutoCAD;
 - la escritura en el Excel;
 - Civil 3D.
@@ -137,6 +212,9 @@ No probado todavía:
 | `src/LibroVmt.cs` | Estado por libro: análisis, reglas, avance, notas, medición y escritura con respaldo. |
 | `src/Almacen.cs` | Lectura y escritura de los datos de VMT dentro del libro. |
 | `src/Formulas.cs` | Asistente de fórmulas: referencias, explicación, avisos y sugerencias. |
+| `src/VentanaProcesar.cs` | Ventana Procesar objetos: tipos, unidad común, concatenar y formato. |
+| `src/Anclas.cs` | Nombres ocultos que hacen que reglas, notas y avance sigan a su celda. |
+| `src/HerramientasVmx.cs` | Herramientas MCP para Claude sobre el libro abierto. |
 | `src/Funciones.cs` | Funciones de hoja `VMT.*` y macros `VMX.*`. |
 | `src/Escucha.cs` | Recibe los pedidos de la cinta de AutoCAD (`http://localhost:7791/mcp`). |
 | `src/Vmx.cs` | Preferencias, paneles por ventana y ayudas de hilo. |
@@ -148,4 +226,6 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.3.0 | 2026-12-18 | Anclas para reglas, notas y avance (siguen a su celda y a la hoja renombrada). Análisis automático al abrir y al cambiar filas o columnas. Guardado seguro y espejo `.vmx.json`. Servidor MCP con herramientas para que Claude proponga vínculos. |
+| 0.2.0 | 2026-12-18 | Ventana Procesar objetos. Un `excel.json` junto al `.xll` tiene prioridad (uso portátil y pruebas). |
 | 0.1.0 | 2026-12-16 | Primera versión: cinta, panel lateral, datos en el libro, asistente de fórmulas, funciones de hoja y enlace bilateral con AutoCAD. |

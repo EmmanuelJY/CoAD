@@ -260,6 +260,7 @@ namespace VinculosMetradoExcel
             bo.Children.Add(Boton("Designar en AutoCAD…", async () => await Designar(), "Elige en AutoCAD los objetos fuente de esta celda (se guardan sus marcas)", "Primario"));
             bo.Children.Add(Boton("+ selección", async () => await AgregarSeleccion(), "Agrega lo que ya está seleccionado en AutoCAD"));
             bo.Children.Add(Boton("Ir a todos", async () => await IrA(null), null));
+            bo.Children.Add(Boton("Procesar…", async () => { Complemento.Accion("procesar"); await Task.CompletedTask; }, "Ventana aparte: unidad común, concatenar con + u otro signo, formato e insertar en la fórmula"));
             so.Children.Add(bo);
             expObjetos = Seccion("Objetos vinculados", so, true);
             expObjetos.Expanded += async (a, b) => await MedirCelda(false);
@@ -903,6 +904,31 @@ namespace VinculosMetradoExcel
             edFormula.CaretIndex = ini + nombre.Length;
             sugerencias.IsOpen = false;
             edFormula.Focus();
+        }
+
+        /// <summary>Recibe el texto armado en la ventana Procesar objetos: si el editor está vacío o no es fórmula lo reemplaza;
+        /// si ya hay una fórmula, lo inserta en el cursor (sin repetir el =). No se escribe en la celda hasta pulsar Aplicar.</summary>
+        public void InsertarEnFormula(string texto)
+        {
+            if (string.IsNullOrEmpty(texto)) return;
+            expFormula.IsExpanded = true;
+            var actual = edFormula.Text ?? "";
+            if (actual.Trim().Length == 0 || !actual.TrimStart().StartsWith("="))
+            {
+                edFormula.Text = texto;
+                edFormula.CaretIndex = edFormula.Text.Length;
+            }
+            else
+            {
+                var t = texto.TrimStart('=');
+                int i = edFormula.SelectionStart, n = edFormula.SelectionLength;
+                if (i <= 0 && n == 0) i = actual.Length;   // sin cursor elegido: al final
+                edFormula.Text = actual.Remove(i, n).Insert(i, t);
+                edFormula.CaretIndex = i + t.Length;
+            }
+            edFormula.Focus();
+            edFormula.BringIntoView();
+            Estado("Texto insertado en el editor de fórmula. Revisa y pulsa Aplicar en la celda.");
         }
 
         void Insertar(string texto)
