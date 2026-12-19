@@ -19,6 +19,7 @@ namespace VinculosMetradoExcel
         public string Tema { get; set; } = "Sistema";
         public bool ResaltarEnCad { get; set; } = true;
         public bool IrAlSeleccionar { get; set; } = false;
+        public bool SeleccionarAlIr { get; set; } = true;     // al ir, dejar los objetos seleccionados en AutoCAD
         public bool PintarAzul { get; set; } = true;
         public bool MedirAlSeleccionar { get; set; } = true;
         public int Puerto { get; set; } = Escucha.PuertoPorDefecto;

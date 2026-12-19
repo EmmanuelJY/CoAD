@@ -27,6 +27,7 @@ namespace VinculosMetradoExcel
                 app.WorkbookActivate += wb => { Vmx.Panel?.AlActivar(); Vmx.Cinta?.Invalidar(); };
                 app.WindowActivate += (wb, w) => { try { Vmx.HwndExcel = w.Hwnd; } catch { } Vmx.Cinta?.Invalidar(); };
                 Vmx.RecordarVentana();
+                LibroVmt.Cad.SeleccionarAlIr = Vmx.Pref.SeleccionarAlIr;
                 app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => Vmx.Olvidar(wb);
                 app.WorkbookOpen += AlAbrirLibro;
                 app.SheetChange += AlCambiarHoja;

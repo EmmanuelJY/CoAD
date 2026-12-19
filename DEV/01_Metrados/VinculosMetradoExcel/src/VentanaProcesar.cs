@@ -107,6 +107,7 @@ namespace VinculosMetradoExcel
         }
 
         ContextoProcesar ctx;
+        Button bCelda;
         readonly ObservableCollection<ObjetoProc> objetos = new ObservableCollection<ObjetoProc>();
         readonly List<GrupoProc> grupos = new List<GrupoProc>();
         bool cargando;
@@ -208,9 +209,9 @@ namespace VinculosMetradoExcel
             var bIns = Boton("Insertar en la fórmula  (Enter)", Insertar, "Lo pone en el editor de fórmula del panel; luego revisa y pulsa Aplicar en la celda", "Primario");
             DockPanel.SetDock(bIns, Dock.Right);
             bb.Children.Add(bIns);
-            var bCelda = Boton("Insertar en la celda" + (string.IsNullOrEmpty(ctx.Celda) ? "" : " " + ctx.Celda) + "  (Ctrl+Enter)", InsertarEnCelda,
+            // el texto y si está activo se ponen en Cargar: la ventana se reutiliza y ctx llega después de construirla
+            bCelda = Boton("Insertar en la celda  (Ctrl+Enter)", InsertarEnCelda,
                 "Escribe el resultado directamente en la celda (con = si es una operación). Si la celda ya tenía algo, pide confirmación.");
-            bCelda.IsEnabled = ctx.InsertarEnCelda != null;
             DockPanel.SetDock(bCelda, Dock.Right);
             bb.Children.Add(bCelda);
             var bCop = Boton("Copiar", () => { Clipboard.SetText(edResultado.Text); Estado("Copiado al portapapeles."); return Task.CompletedTask; }, null);
@@ -332,6 +333,11 @@ namespace VinculosMetradoExcel
         void Cargar(ContextoProcesar c)
         {
             ctx = c;
+            if (bCelda != null)
+            {
+                bCelda.Content = "Insertar en la celda" + (string.IsNullOrEmpty(c.Celda) ? "" : " " + c.Celda) + "  (Ctrl+Enter)";
+                bCelda.IsEnabled = c.InsertarEnCelda != null;
+            }
             cargando = true;
             cbFuncion.Items.Clear();
             cbFuncion.Items.Add(new ComboBoxItem { Content = "Ninguna", Tag = "" });

@@ -29,7 +29,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Selecciona los objetos y encuadra la vista. Si están en otro layout (o en el modelo), cambia a ese espacio.</summary>
-        public static object Ir(List<string> handles)
+        public static object Ir(List<string> handles, bool seleccionar = true)
         {
             var doc = Doc; var db = doc.Database; var ed = doc.Editor;
             var ids = handles.Select(h => Id(db, h)).Where(i => !i.IsNull).Distinct().ToList();
@@ -56,7 +56,19 @@ namespace VinculosMetrado
             else if (espacio != "Model" && db.TileMode == false)
                 try { ed.SwitchToPaperSpace(); } catch { }
             if (ext != null) Encuadrar(ed, ext.Value);
-            ed.SetImpliedSelection(enEspacio.ToArray());
+            if (seleccionar)
+            {
+                ed.SetImpliedSelection(enEspacio.ToArray());
+                // La selección hecha desde un pedido externo no siempre queda con pinzamientos al volver a AutoCAD:
+                // se repite con sssetfirst en la línea de comando, que se ejecuta cuando AutoCAD queda libre.
+                // Solo con hasta 400 objetos, para no escribir una línea enorme en la línea de comando.
+                if (enEspacio.Count <= 400)
+                {
+                    var hs = string.Join(" ", enEspacio.Select(i => "\"" + i.Handle.ToString() + "\""));
+                    try { doc.SendStringToExecute("(progn (setq vmt:ss (ssadd)) (foreach h '(" + hs + ") (if (handent h) (ssadd (handent h) vmt:ss))) (sssetfirst nil vmt:ss) (setq vmt:ss nil) (princ)) ", true, false, false); } catch { }
+                }
+            }
+            else ed.SetImpliedSelection(new ObjectId[0]);
             try { Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView(); } catch { }
             return new { ok = true, espacio, objetos = enEspacio.Count, faltan = handles.Count - ids.Count, otrosEspacios = ids.Count - enEspacio.Count, hwnd = Ventana() };
         }

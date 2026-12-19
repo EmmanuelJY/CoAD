@@ -125,13 +125,16 @@ namespace VinculosMetrado
         /// <summary>Ventana principal del AutoCAD conectado (de /api/estado o /api/ir).</summary>
         public long Hwnd { get; private set; }
 
+        /// <summary>Al ir, dejar los objetos seleccionados en AutoCAD (con pinzamientos), listos para editar.</summary>
+        public bool SeleccionarAlIr { get; set; } = true;
+
         /// <summary>Selecciona y encuadra los objetos en AutoCAD. Con traer=true, AutoCAD pasa a ser la ventana activa y el cursor va a su centro.</summary>
         public async Task<JsonElement> Ir(IEnumerable<string> handles, bool traer = true)
         {
             // se trae AutoCAD antes del pedido (mientras quien llama aún está en primer plano, que es cuando Windows lo permite)
             // y el encuadre se ve al momento; si aún no se conocía la ventana, se trae con la que devuelve la respuesta
             bool traido = traer && TraerCad();
-            var j = await Post("/api/ir", new { handles = handles.ToList() });
+            var j = await Post("/api/ir", new { handles = handles.ToList(), seleccionar = SeleccionarAlIr ? "true" : "false" });
             LeerHwnd(j);
             if (traer && !traido) TraerCad();
             return j;

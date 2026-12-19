@@ -134,7 +134,7 @@ namespace VinculosMetrado
                 bool detalle = ApiServidor.Str(b, "detalle") == "true";
                 return AcadThread.Run(() => Evaluar(items, cfg, detalle), 180000);
             });
-            a.Ruta("/api/ir", b => { var hs = ApiServidor.Lista(b, "handles"); return AcadThread.Run(() => Acciones.Ir(hs)); });
+            a.Ruta("/api/ir", b => { var hs = ApiServidor.Lista(b, "handles"); var sel = ApiServidor.Str(b, "seleccionar", "true") != "false"; return AcadThread.Run(() => Acciones.Ir(hs, sel)); });
             a.Ruta("/api/seleccion", _ => AcadThread.Run(Acciones.Seleccion, 10000, false));
             a.Ruta("/api/designar", b => { var m = ApiServidor.Str(b, "mensaje"); return AcadThread.Run(() => Acciones.Designar(m), 600000); });
             a.Ruta("/api/zona", _ => AcadThread.Run(Acciones.Zona, 600000));
