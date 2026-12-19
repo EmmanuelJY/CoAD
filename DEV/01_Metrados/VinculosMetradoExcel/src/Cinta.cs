@@ -33,11 +33,13 @@ namespace VinculosMetradoExcel
         <group id='vmxNavegar' label='Navegar'>
           <button id='ir' label='Ir a objetos' size='large' getImage='Imagen' onAction='Accion' supertip='Selecciona y encuadra en AutoCAD los objetos fuente de la celda activa.'/>
           <button id='celdasCad' label='Celdas de la selección' size='large' getImage='Imagen' onAction='Accion' supertip='Toma lo seleccionado en AutoCAD y salta a la celda que lo usa.'/>
+          <button id='procesar' label='Procesar objetos' size='large' getImage='Imagen' onAction='Accion' screentip='Procesar objetos vinculados' supertip='Ventana aparte con los objetos de la celda: los lleva a una unidad común, los concatena con + u otro signo, ajusta el formato y los inserta en el editor de fórmula. Espacio activa o desactiva, Enter inserta.'/>
         </group>
         <group id='vmxOpciones' label='Opciones'>
           <toggleButton id='oscuro' label='Modo nocturno' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Panel en modo nocturno.'/>
           <toggleButton id='resaltar' label='Resaltar en AutoCAD' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Resalta en AutoCAD los objetos de la celda elegida (el dibujo no se modifica).'/>
           <toggleButton id='irSel' label='Encuadrar al elegir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Encuadra en AutoCAD los objetos cada vez que eliges una celda.'/>
+          <toggleButton id='auto' label='Analizar al abrir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Analiza solo los libros con datos de VMT al abrirlos, y vuelve a analizar cuando se insertan, borran o mueven filas y columnas o se renombra la hoja.'/>
           <button id='ayuda' label='Ayuda' getImage='Imagen' onAction='Accion'/>
         </group>
       </tab>
@@ -57,6 +59,7 @@ namespace VinculosMetradoExcel
                 case "oscuro": return Tema.Oscuro;
                 case "resaltar": return Vmx.Pref.ResaltarEnCad;
                 case "irSel": return Vmx.Pref.IrAlSeleccionar;
+                case "auto": return Vmx.Pref.AnalizarAlAbrir;
             }
             return false;
         }
@@ -69,6 +72,7 @@ namespace VinculosMetradoExcel
                 case "oscuro": Vmx.Pref.Tema = presionado ? "Oscuro" : "Claro"; Vmx.Pref.Guardar(); Tema.Aplicar(Vmx.Pref.Tema); break;
                 case "resaltar": Vmx.Pref.ResaltarEnCad = presionado; Vmx.Pref.Guardar(); break;
                 case "irSel": Vmx.Pref.IrAlSeleccionar = presionado; Vmx.Pref.Guardar(); break;
+                case "auto": Vmx.Pref.AnalizarAlAbrir = presionado; Vmx.Pref.Guardar(); break;
             }
             Invalidar();
         }
@@ -91,9 +95,11 @@ namespace VinculosMetradoExcel
                 case "informe": return Icono("≡", Color.FromArgb(0x55, 0x60, 0x6E));
                 case "ir": return Icono("◎", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "celdasCad": return Icono("↩", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "procesar": return Icono("∑+", Color.FromArgb(0x6B, 0x4F, 0xBB));
                 case "oscuro": return Icono("☾", Color.FromArgb(0x33, 0x3A, 0x44));
                 case "resaltar": return Icono("◐", Color.FromArgb(0xC2, 0x7C, 0x0E));
                 case "irSel": return Icono("⌖", Color.FromArgb(0x55, 0x60, 0x6E));
+                case "auto": return Icono("↻", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 default: return Icono("?", Color.FromArgb(0x55, 0x60, 0x6E));
             }
         }

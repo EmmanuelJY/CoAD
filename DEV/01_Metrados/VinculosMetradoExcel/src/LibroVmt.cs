@@ -1,4 +1,4 @@
-// Estado de VMT para un libro abierto en Excel: partidas analizadas, reglas, avance, notas y resultados de la última medición.
+﻿// Estado de VMT para un libro abierto en Excel: partidas analizadas, reglas, avance, notas y resultados de la última medición.
 // El análisis de partidas usa el núcleo de VinculosMetrado sobre una copia del libro (SaveCopyAs), así ve lo que hay en pantalla aunque no esté guardado.
 using System;
 using System.Collections.Generic;
@@ -46,10 +46,15 @@ namespace VinculosMetradoExcel
         /// <summary>Analiza la hoja indicada (o la activa si tiene partidas, o la primera "M. …").</summary>
         public void Analizar(string hoja = null)
         {
+            var perdidos = new List<string>();
+            int anclados = 0;
+            try { anclados = Anclas.Reanclar(this, perdidos); } catch (Exception ex) { Registro.Log("reanclar: " + ex.Message); }
+            if (hoja != null && anclados > 0 && !string.IsNullOrEmpty(Hoja) && !HojaExiste(hoja)) hoja = Hoja;   // la hoja pedida se renombró
             var tmp = Path.Combine(Path.GetTempPath(), "VMX_" + Guid.NewGuid().ToString("N") + Extension());
             try
             {
-                Wb.SaveCopyAs(tmp);
+                Copiando = true;
+                try { Wb.SaveCopyAs(tmp); } finally { Copiando = false; }
                 Libro = LibroXl.Leer(tmp);
             }
             finally { try { File.Delete(tmp); } catch { } }
@@ -72,10 +77,83 @@ namespace VinculosMetradoExcel
                 if (d != null) { Datos[d.Clave] = d; huerfanos.Remove(c); }
             }
             foreach (var c in huerfanos) Avisos.Add("La regla de " + c.Clave + " no encuentra su celda.");
+            foreach (var k in perdidos) Avisos.Add("Se borró la celda de " + k + "; su regla o nota queda guardada con la clave anterior.");
+            int notas = ReubicarNotasPorHuella(), avances = ReubicarAvancePorCodigo();
+            if (anclados > 0) Avisos.Insert(0, anclados + " vínculo(s), nota(s) o avance(s) siguieron a su celda (filas o columnas movidas).");
             Proyecto.Hoja = Hoja;
             Proyecto.Excel = Path.GetFileName(Ruta);
+            try { HojaCodigo = ((Excel.Worksheet)Wb.Worksheets[Hoja]).CodeName ?? ""; } catch { HojaCodigo = ""; }
             Resultados.Clear();
-            if (movidos.Count > 0 || Origen != "libro") Guardar();
+            if (movidos.Count > 0 || anclados > 0 || notas > 0 || avances > 0 || perdidos.Count > 0 || Origen != "libro" || Anclas.Faltan(this)) Guardar();
+        }
+
+        /// <summary>True mientras se hace la copia temporal para el análisis (no es un guardado del usuario).</summary>
+        public bool Copiando;
+
+        /// <summary>Nombre de código de la hoja analizada (no cambia al renombrarla).</summary>
+        public string HojaCodigo = "";
+
+        public bool HojaExiste(string nombre)
+        {
+            try { foreach (Excel.Worksheet ws in Wb.Worksheets) if (string.Equals(ws.Name, nombre, StringComparison.OrdinalIgnoreCase)) return true; } catch { }
+            return false;
+        }
+
+        /// <summary>Lee las anclas y mueve claves si Excel movió celdas. Si algo cambió, vuelve a analizar la hoja.</summary>
+        public int Reanclar()
+        {
+            if (Internos.Anclas.Count == 0) return 0;
+            var perdidos = new List<string>();
+            int n = Anclas.Reanclar(this, perdidos);
+            if (n == 0 && perdidos.Count == 0) return 0;
+            if (Analizado) Analizar(Hoja);     // reanaliza con las claves nuevas y guarda
+            else Guardar();
+            return n + perdidos.Count;
+        }
+
+        /// <summary>Notas sin ancla (libro de otra versión, nombres borrados): se reubican por la huella del dato.</summary>
+        int ReubicarNotasPorHuella()
+        {
+            var conAncla = new HashSet<string>(Internos.Anclas.Values.Where(a => a.Tipo == Anclas.Nota).Select(a => a.Clave), StringComparer.OrdinalIgnoreCase);
+            var porHuella = new Dictionary<string, DatoXl>(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in Datos.Values) if (!string.IsNullOrEmpty(d.Huella) && !porHuella.ContainsKey(d.Huella)) porHuella[d.Huella] = d;
+            int n = 0;
+            foreach (var kv in Internos.Notas.ToList())
+            {
+                var nota = kv.Value;
+                if (conAncla.Contains(kv.Key) || string.IsNullOrEmpty(nota.Huella)) continue;
+                if (Datos.TryGetValue(kv.Key, out var aqui) && aqui.Huella == nota.Huella) continue;
+                if (!porHuella.TryGetValue(nota.Huella, out var d) || Internos.Notas.ContainsKey(d.Clave)) continue;
+                Internos.Notas.Remove(kv.Key);
+                Internos.Notas[d.Clave] = nota;
+                Avisos.Add("La nota de " + kv.Key + " pasó a " + d.Clave + ".");
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>Avance cuya partida ya no empieza en la misma fila: se busca la partida por su código (si es única).</summary>
+        int ReubicarAvancePorCodigo()
+        {
+            var validas = new HashSet<string>(Partidas.Select(p => ClaveAvance(p, Hoja)), StringComparer.OrdinalIgnoreCase);
+            int n = 0;
+            foreach (var kv in Internos.Avance.ToList())
+            {
+                if (validas.Contains(kv.Key)) continue;
+                var partes = kv.Key.Split('|');
+                if (partes.Length < 3) continue;
+                var hoja = string.Join("|", partes.Take(partes.Length - 2));
+                var codigo = partes[partes.Length - 2];
+                if (!string.Equals(hoja, Hoja, StringComparison.OrdinalIgnoreCase)) continue;
+                var ps = Partidas.Where(p => string.Equals(p.Codigo, codigo, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (ps.Count != 1) continue;
+                var nueva = ClaveAvance(ps[0], Hoja);
+                if (Internos.Avance.ContainsKey(nueva)) continue;
+                Internos.Avance.Remove(kv.Key);
+                Internos.Avance[nueva] = kv.Value;
+                n++;
+            }
+            return n;
         }
 
         string Extension()
@@ -99,6 +177,7 @@ namespace VinculosMetradoExcel
         public void Guardar()
         {
             if (Cad.Conectado && Cad.Dibujo.Length > 0) Proyecto.Dwg = Path.GetFileName(Cad.Dibujo);
+            try { Anclas.Sincronizar(this); } catch (Exception ex) { Registro.Log("anclas: " + ex.Message); }
             Almacen.Escribir(Wb, Internos);
             Origen = "libro";
         }
@@ -201,10 +280,15 @@ namespace VinculosMetradoExcel
 
         public NotaVmt Nota(string clave) => Internos.Notas.TryGetValue(clave, out var n) ? n : null;
 
-        public void PonerNota(string clave, string texto)
+        public void PonerNota(string clave, string texto, string autor = null)
         {
             if (string.IsNullOrWhiteSpace(texto)) Internos.Notas.Remove(clave);
-            else Internos.Notas[clave] = new NotaVmt { Texto = texto.Trim(), Autor = Environment.UserName, Fecha = DateTime.Now };
+            else
+            {
+                string huella = null;
+                if (Datos.TryGetValue(clave, out var d)) huella = d.Huella;
+                Internos.Notas[clave] = new NotaVmt { Texto = texto.Trim(), Autor = autor ?? Environment.UserName, Fecha = DateTime.Now, Huella = huella };
+            }
             Guardar();
         }
 
@@ -313,7 +397,7 @@ namespace VinculosMetradoExcel
                 var nota = "Escrito " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + ": " + anterior.ToString("0.###", CultureInfo.CurrentCulture) + " → " +
                            v.ToString("0.###", CultureInfo.CurrentCulture) + " · " + Path.GetFileName(Cad.Dibujo) + " · " + r.Objetos + " objeto(s)";
                 var prev = Nota(d.Clave)?.Texto;
-                Internos.Notas[d.Clave] = new NotaVmt { Texto = string.IsNullOrEmpty(prev) ? nota : prev + "\n" + nota, Autor = "VMT", Fecha = DateTime.Now };
+                Internos.Notas[d.Clave] = new NotaVmt { Texto = string.IsNullOrEmpty(prev) ? nota : prev + "\n" + nota, Autor = "VMT", Fecha = DateTime.Now, Huella = d.Huella };
             }
             Guardar();
             return plan.Count;

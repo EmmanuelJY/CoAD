@@ -1,5 +1,6 @@
-// Recibe los pedidos de la cinta de AutoCAD (VMTCELDAS, VMTAGREGAR) en http://localhost:7791/mcp, con el mismo formato que la aplicación VMT.
-// Responde enseguida y hace el trabajo en el hilo de Excel, así AutoCAD no se queda esperando.
+﻿// Servidor MCP del complemento en http://localhost:7791/mcp (Streamable HTTP sin estado, solo localhost).
+// - vmt_desde_cad: pedidos de la cinta de AutoCAD (VMTCELDAS, VMTAGREGAR). Responde enseguida y hace el trabajo en el hilo de Excel.
+// - el resto (HerramientasVmx): Claude trabaja sobre el libro abierto. Corren de una en una en el hilo de Excel.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,14 +10,19 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Tasks;
+using VinculosMetrado;
 
 namespace VinculosMetradoExcel
 {
     public sealed class Escucha
     {
         public const int PuertoPorDefecto = 7791;
+        static readonly string[] Protocolos = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
+        static readonly JsonSerializerOptions Opc = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        readonly Dictionary<string, HerramientaVmx> herramientas = HerramientasVmx.Crear().ToDictionary(h => h.Nombre);
+        readonly SemaphoreSlim cerrojo = new SemaphoreSlim(1, 1);
         HttpListener http;
-        Thread hilo;
         public string Url { get; private set; } = "";
 
         public void Iniciar(int puerto)
@@ -25,69 +31,142 @@ namespace VinculosMetradoExcel
             Url = "http://localhost:" + puerto + "/mcp";
             http.Prefixes.Add("http://localhost:" + puerto + "/");
             http.Start();
-            hilo = new Thread(Bucle) { IsBackground = true, Name = "VMX escucha" };
-            hilo.Start();
+            var l = http;
+            new Thread(() =>
+            {
+                while (l.IsListening)
+                {
+                    HttpListenerContext ctx;
+                    try { ctx = l.GetContext(); } catch { return; }
+                    _ = Task.Run(() => Atender(ctx));
+                }
+            }) { IsBackground = true, Name = "VMX escucha" }.Start();
         }
 
         public void Detener() { try { http?.Stop(); http?.Close(); } catch { } }
 
-        void Bucle()
+        async Task Atender(HttpListenerContext ctx)
         {
-            while (http != null && http.IsListening)
+            try
             {
-                HttpListenerContext ctx;
-                try { ctx = http.GetContext(); } catch { return; }
-                try { Atender(ctx); }
-                catch (Exception ex) { Registro.Log("escucha: " + ex.Message); try { ctx.Response.StatusCode = 500; ctx.Response.Close(); } catch { } }
-            }
-        }
-
-        void Atender(HttpListenerContext ctx)
-        {
-            var req = ctx.Request;
-            if (req.HttpMethod == "GET")
-            {
-                Responder(ctx, new JsonObject { ["producto"] = "VinculosMetradoExcel", ["version"] = Vmx.Version });
-                return;
-            }
-            string cuerpo;
-            using (var sr = new StreamReader(req.InputStream, Encoding.UTF8)) cuerpo = sr.ReadToEnd();
-            var j = JsonNode.Parse(cuerpo)?.AsObject() ?? new JsonObject();
-            var id = j["id"]?.DeepClone();
-            var metodo = (string)j["method"] ?? "";
-            JsonObject resultado;
-            if (metodo == "initialize")
-                resultado = new JsonObject { ["protocolVersion"] = "2025-06-18", ["serverInfo"] = new JsonObject { ["name"] = "vinculos-metrado-excel", ["version"] = Vmx.Version }, ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() } };
-            else if (metodo == "tools/list")
-                resultado = new JsonObject { ["tools"] = new JsonArray(new JsonObject { ["name"] = "vmt_desde_cad", ["description"] = "Pedido de la cinta de AutoCAD: accion = celdas | agregar, handles = objetos." }) };
-            else if (metodo == "tools/call")
-            {
-                var p = j["params"]?.AsObject();
-                var nombre = (string)p?["name"];
-                var args = p?["arguments"]?.AsObject() ?? new JsonObject();
-                string texto; bool error = false;
-                if (nombre != "vmt_desde_cad") { texto = "Herramienta desconocida: " + nombre; error = true; }
-                else
+                var req = ctx.Request;
+                var origen = req.Headers["Origin"];
+                if (!string.IsNullOrEmpty(origen) && !(origen.StartsWith("http://localhost") || origen.StartsWith("http://127.0.0.1")))
+                { Responder(ctx, 403, "Origen no permitido"); return; }
+                if (req.HttpMethod == "GET")
                 {
-                    var accion = (string)args["accion"] ?? "celdas";
-                    var hs = args["handles"] is JsonArray a ? a.Select(x => (string)x).Where(x => !string.IsNullOrEmpty(x)).ToList() : new List<string>();
-                    if (hs.Count == 0) { texto = "No se recibieron objetos."; error = true; }
-                    else
-                    {
-                        // en el hilo de Excel, cuando esté libre
-                        _ = Vmx.EnMacro(() => Complemento.DesdeCad(accion, hs));
-                        texto = "ok";
-                    }
+                    Responder(ctx, 200, new JsonObject { ["producto"] = "VinculosMetradoExcel", ["version"] = Vmx.Version, ["mcp"] = Url, ["tools"] = herramientas.Count + 1 }.ToJsonString(Opc));
+                    return;
                 }
-                resultado = new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = texto }), ["isError"] = error };
+                string cuerpo;
+                using (var sr = new StreamReader(req.InputStream, Encoding.UTF8)) cuerpo = await sr.ReadToEndAsync();
+                var raiz = JsonNode.Parse(cuerpo);
+                JsonNode resp;
+                if (raiz is JsonArray lote)
+                {
+                    var arr = new JsonArray();
+                    foreach (var m in lote) { var r = await Uno(m as JsonObject); if (r != null) arr.Add(r); }
+                    resp = arr.Count == 0 ? null : arr;
+                }
+                else resp = await Uno(raiz as JsonObject);
+                if (resp == null) { ctx.Response.StatusCode = 202; ctx.Response.Close(); return; }
+                Responder(ctx, 200, resp.ToJsonString(Opc));
             }
-            else resultado = new JsonObject();
-            Responder(ctx, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = resultado });
+            catch (Exception ex)
+            {
+                Registro.Log("escucha: " + ex.Message);
+                try { Responder(ctx, 500, ex.Message); } catch { }
+            }
         }
 
-        static void Responder(HttpListenerContext ctx, JsonNode j)
+        async Task<JsonObject> Uno(JsonObject m)
         {
-            var b = Encoding.UTF8.GetBytes(j.ToJsonString());
+            if (m == null) return Error(null, -32600, "Solicitud inválida");
+            var metodo = (string)m["method"];
+            if (metodo == null || !m.ContainsKey("id")) return null;     // notificación
+            var id = m["id"]?.DeepClone();
+            var p = m["params"] as JsonObject ?? new JsonObject();
+            try
+            {
+                switch (metodo)
+                {
+                    case "initialize":
+                        var pv = (string)p["protocolVersion"];
+                        return Ok(id, new JsonObject
+                        {
+                            ["protocolVersion"] = Protocolos.Contains(pv) ? pv : Protocolos[0],
+                            ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
+                            ["serverInfo"] = new JsonObject { ["name"] = "vinculos-metrado-excel", ["version"] = Vmx.Version },
+                            ["instructions"] = HerramientasVmx.Instrucciones,
+                        });
+                    case "ping": return Ok(id, new JsonObject());
+                    case "tools/list":
+                        var arr = new JsonArray();
+                        foreach (var h in herramientas.Values)
+                            arr.Add(new JsonObject
+                            {
+                                ["name"] = h.Nombre, ["title"] = h.Titulo, ["description"] = h.Descripcion,
+                                ["inputSchema"] = h.Esquema?.DeepClone() ?? new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+                                ["annotations"] = new JsonObject { ["title"] = h.Titulo, ["readOnlyHint"] = h.SoloLectura, ["destructiveHint"] = h.Destructiva, ["openWorldHint"] = false },
+                            });
+                        arr.Add(new JsonObject
+                        {
+                            ["name"] = "vmt_desde_cad", ["title"] = "Pedido desde AutoCAD",
+                            ["description"] = "Lo usa la cinta de AutoCAD: accion = celdas | agregar, handles = objetos.",
+                            ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["accion"] = new JsonObject { ["type"] = "string" }, ["handles"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } } } },
+                        });
+                        return Ok(id, new JsonObject { ["tools"] = arr });
+                    case "tools/call": return Ok(id, await Llamar(p));
+                    case "resources/list": return Ok(id, new JsonObject { ["resources"] = new JsonArray() });
+                    case "prompts/list": return Ok(id, new JsonObject { ["prompts"] = new JsonArray() });
+                    default: return Error(id, -32601, "Método no soportado: " + metodo);
+                }
+            }
+            catch (Exception ex) { return Error(id, -32603, ex.Message); }
+        }
+
+        async Task<JsonObject> Llamar(JsonObject p)
+        {
+            var nombre = (string)p["name"];
+            var argsNodo = p["arguments"] as JsonObject ?? new JsonObject();
+            string texto; bool error = false;
+            if (nombre == "vmt_desde_cad")
+            {
+                var accion = (string)argsNodo["accion"] ?? "celdas";
+                var hs = argsNodo["handles"] is JsonArray a ? a.Select(x => (string)x).Where(x => !string.IsNullOrEmpty(x)).ToList() : new List<string>();
+                if (hs.Count == 0) { texto = "No se recibieron objetos."; error = true; }
+                else { _ = Vmx.EnMacro(() => Complemento.DesdeCad(accion, hs)); texto = "ok"; }
+            }
+            else if (nombre == null || !herramientas.TryGetValue(nombre, out var h)) { texto = "Herramienta desconocida: " + nombre; error = true; }
+            else
+            {
+                var args = JsonSerializer.SerializeToElement(argsNodo);
+                await cerrojo.WaitAsync();
+                try
+                {
+                    var r = await Vmx.EnUiResultado(() => h.Ejecutar(args));
+                    texto = r as string ?? JsonSerializer.Serialize(r, ClienteCad.Json);
+                    Registro.Log("mcp " + nombre + ": ok");
+                }
+                catch (Exception ex)
+                {
+                    var e = ex is AggregateException ag && ag.InnerException != null ? ag.InnerException : ex;
+                    texto = e.Message; error = true;
+                    Registro.Log("mcp " + nombre + ": " + e.Message);
+                }
+                finally { cerrojo.Release(); }
+            }
+            return new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = texto }), ["isError"] = error };
+        }
+
+        static JsonObject Ok(JsonNode id, JsonNode res) => new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = res };
+        static JsonObject Error(JsonNode id, int code, string msg) =>
+            new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["error"] = new JsonObject { ["code"] = code, ["message"] = msg } };
+
+        static void Responder(HttpListenerContext ctx, int estado, string texto)
+        {
+            var b = new UTF8Encoding(false).GetBytes(texto ?? "");
+            ctx.Response.StatusCode = estado;
             ctx.Response.ContentType = "application/json; charset=utf-8";
             ctx.Response.ContentLength64 = b.Length;
             ctx.Response.OutputStream.Write(b, 0, b.Length);

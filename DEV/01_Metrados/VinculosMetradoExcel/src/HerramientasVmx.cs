@@ -1,0 +1,318 @@
+// Herramientas MCP del complemento (http://localhost:7791/mcp): Claude trabaja sobre el libro abierto en Excel.
+// Puede leer partidas y celdas, conocer el dibujo, proponer y probar reglas y dejar notas. Las reglas que pone quedan
+// "Propuesta" con autor "claude"; nunca escribe en las celdas (eso lo hace el usuario con Escribir confirmadas).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using VinculosMetrado;
+using Excel = Microsoft.Office.Interop.Excel;
+
+namespace VinculosMetradoExcel
+{
+    public sealed class HerramientaVmx
+    {
+        public string Nombre, Titulo, Descripcion;
+        public JsonObject Esquema;
+        public bool SoloLectura, Destructiva;
+        public Func<JsonElement, Task<object>> Ejecutar;
+    }
+
+    public static class HerramientasVmx
+    {
+        public const string Instrucciones =
+            "Complemento de Excel de VinculosMetrado: trabaja sobre el libro de metrados ABIERTO en Excel. " +
+            "Cada celda del metrado puede tener una REGLA POR CRITERIO (capas, clases DXF, bloques, zona, texto cercano, objetos fijos por handle) y una medida (Longitud, Area, Volumen, Conteo, Valor, Propiedad). " +
+            "No busques objetos cuyo valor se parezca al del Excel: decide por criterio qué objetos son la fuente. " +
+            "Flujo: vmt_estado → vmt_partidas → vmt_celdas(partida) → vmt_clases / vmt_capas para conocer el dibujo → vmt_regla_poner → vmt_probar. " +
+            "Las reglas que pongas quedan 'Propuesta' con autor claude; el usuario las revisa y confirma en el panel. Este servidor no escribe en las celdas. " +
+            "Celdas: 'F31', 'F31.2' (2.º número dentro de la fórmula) o 'Hoja!F31'. Patrones de capa: * ? , ! =.";
+
+        static JsonObject Obj(params (string n, string tipo, string desc)[] props) => ObjReq(null, props);
+        static JsonObject ObjReq(string[] req, params (string n, string tipo, string desc)[] props)
+        {
+            var p = new JsonObject();
+            foreach (var (n, tipo, desc) in props)
+            {
+                if (tipo == "string[]") p[n] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = desc };
+                else if (tipo == "object") p[n] = new JsonObject { ["type"] = "object", ["description"] = desc, ["additionalProperties"] = true };
+                else p[n] = new JsonObject { ["type"] = tipo, ["description"] = desc };
+            }
+            var o = new JsonObject { ["type"] = "object", ["properties"] = p };
+            if (req != null) o["required"] = new JsonArray(req.Select(x => (JsonNode)x).ToArray());
+            return o;
+        }
+
+        static string S(JsonElement e, string k) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) ? (v.ValueKind == JsonValueKind.String ? v.GetString() : v.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : v.GetRawText()) : null;
+        static bool B(JsonElement e, string k) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) && (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.String && v.GetString() == "true"));
+        static List<string> L(JsonElement e, string k)
+        {
+            var r = new List<string>();
+            if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v))
+            {
+                if (v.ValueKind == JsonValueKind.Array) foreach (var x in v.EnumerateArray()) r.Add(x.ValueKind == JsonValueKind.String ? x.GetString() : x.GetRawText());
+                else if (v.ValueKind == JsonValueKind.String) r.AddRange(v.GetString().Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries));
+            }
+            return r;
+        }
+
+        /// <summary>El libro activo de Excel, analizado.</summary>
+        static LibroVmt Libro()
+        {
+            var lv = Vmx.Actual ?? throw new InvalidOperationException("No hay un libro abierto en Excel.");
+            if (!lv.Analizado) lv.Analizar(null);
+            return lv;
+        }
+
+        static async Task<LibroVmt> LibroConCad()
+        {
+            var lv = Libro();
+            await LibroVmt.Cad.Buscar_YConectar();
+            if (!LibroVmt.Cad.Conectado) throw new InvalidOperationException("No hay AutoCAD / Civil 3D con el conector de VinculosMetrado abierto (comando VMTCONECTOR).");
+            return lv;
+        }
+
+        static PartidaXl Partida(LibroVmt lv, string codigo) =>
+            lv.Partidas.FirstOrDefault(p => string.Equals(p.Codigo, codigo, StringComparison.OrdinalIgnoreCase)) ?? throw new ArgumentException("No hay partida " + codigo + " en la hoja " + lv.Hoja + ".");
+
+        static List<DatoXl> Seleccion(LibroVmt lv, JsonElement a)
+        {
+            var celdas = L(a, "celdas");
+            var una = S(a, "celda"); if (una != null) celdas.Add(una);
+            if (celdas.Count > 0) return celdas.Select(x => lv.DatoPorClave(x) ?? throw new ArgumentException("Celda no válida: " + x)).ToList();
+            var part = S(a, "partida");
+            if (!string.IsNullOrEmpty(part)) return lv.DatosDe(Partida(lv, part)).ToList();
+            return lv.Partidas.SelectMany(lv.DatosDe).ToList();
+        }
+
+        static object Fila(LibroVmt lv, DatoXl d)
+        {
+            var c = lv.Celda(d);
+            lv.Resultados.TryGetValue(d.Clave, out var r);
+            var est = Comparar.Texto(lv.Estado(d));
+            return new
+            {
+                celda = d.Etiqueta, clave = d.Clave, partida = d.Partida?.Codigo, grupo = d.Grupo, elemento = d.Elemento, columna = d.Encabezado, unidad = d.Unidad,
+                excel = d.Valor, formula = d.Formula, medido = r?.Valor, objetos = r?.Objetos, estado = est.Length > 2 ? est.Substring(2) : est,
+                regla = c?.Regla.Resumen(), estadoRegla = c?.Regla.Estado.ToString(), autor = c?.Regla.Autor, nota = lv.Nota(d.Clave)?.Texto,
+            };
+        }
+
+        static void Refrescar() { try { Vmx.Panel?.Mostrar(); } catch { } }
+
+        public static List<HerramientaVmx> Crear() => new List<HerramientaVmx>
+        {
+            new HerramientaVmx
+            {
+                Nombre = "vmt_estado", Titulo = "Estado", SoloLectura = true,
+                Descripcion = "Libro y hoja de Excel, celda activa, dibujo conectado, configuración (tolerancias, factor de unidades) y resumen de reglas, notas y avisos.",
+                Ejecutar = async _ =>
+                {
+                    var lv = Libro();
+                    string activa = null;
+                    try { var c = Vmx.App.ActiveCell; activa = ((Excel.Worksheet)c.Worksheet).Name + "!" + RefXl.Letras(c.Column) + c.Row; } catch { }
+                    await LibroVmt.Cad.Buscar_YConectar();
+                    return new
+                    {
+                        libro = lv.Wb.Name, hoja = lv.Hoja, celdaActiva = activa, cad = LibroVmt.Cad.Conectado ? LibroVmt.Cad.Producto + " · " + LibroVmt.Cad.Dibujo : "sin conexión",
+                        config = lv.Cfg, partidas = lv.Partidas.Count, reglas = lv.Proyecto.Celdas.Count,
+                        confirmadas = lv.Proyecto.Celdas.Count(c => c.Regla.Estado == EstadoRegla.Confirmada), notas = lv.Internos.Notas.Count, avisos = lv.Avisos,
+                    };
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_partidas", Titulo = "Partidas", SoloLectura = true,
+                Descripcion = "Partidas de la hoja con unidad, filas, n.º de datos, cuántos tienen regla, cuántos están confirmados u OK, y el avance marcado por el usuario.",
+                Ejecutar = async _ =>
+                {
+                    var lv = Libro();
+                    await Task.CompletedTask;
+                    return lv.Partidas.Select(p =>
+                    {
+                        var (datos, conRegla, conf, ok) = lv.Progreso(p);
+                        return new { codigo = p.Codigo, nombre = p.Nombre, unidad = p.Unidad, filas = p.FilaIni + "-" + p.FilaFin, datos, conRegla, confirmadas = conf, ok, avance = lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente };
+                    }).ToList();
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_celdas", Titulo = "Celdas", SoloLectura = true,
+                Descripcion = "Datos (celdas) de una partida o celdas sueltas: valor del Excel, fórmula, regla, valor medido, estado y nota de VMT.",
+                Esquema = Obj(("partida", "string", "Código de la partida, p. ej. 501.E"), ("celdas", "string[]", "Celdas: F31, F31.2, Hoja!F31")),
+                Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; return Seleccion(lv, a).Select(d => Fila(lv, d)).ToList(); },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_capas", Titulo = "Capas, bloques y layouts", SoloLectura = true,
+                Descripcion = "Capas (encendida / inutilizada), bloques y layouts del dibujo activo en AutoCAD / Civil 3D.",
+                Ejecutar = async _ => { await LibroConCad(); var j = await LibroVmt.Cad.Contexto(); return j.GetProperty("basico").Clone(); },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_clases", Titulo = "Objetos por clase", SoloLectura = true,
+                Descripcion = "Objetos del dibujo por clase DXF (DIMENSION, MULTILEADER, INSERT, LWPOLYLINE, AECC_*…) con cantidad, capas y propiedades que se pueden medir o filtrar. Úsalo antes de poner 'objetos', 'filtro' o medida 'Propiedad' en una regla.",
+                Esquema = Obj(("capas", "string", "Patrón de capas para limitar (opcional)")),
+                Ejecutar = async a => { await LibroConCad(); return await LibroVmt.Cad.Clases(S(a, "capas")); },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_objetos", Titulo = "Objetos del dibujo", SoloLectura = true,
+                Descripcion = "Objetos filtrados por capa y tipo, con sus medidas (longitud, área, volumen, valor), espacio y posición.",
+                Esquema = Obj(("capas", "string", "Patrón de capas: *-EXC*, !*TXT*"), ("tipos", "string[]", "Linea, Polilinea, Arco, Circulo, Hatch, Region, Solido3d, Bloque, Cota, Texto, Punto, Civil"), ("max", "integer", "Máximo a devolver (200)")),
+                Ejecutar = async a => { await LibroConCad(); return await LibroVmt.Cad.Post("/api/objetos", new { capas = S(a, "capas"), tipos = L(a, "tipos"), max = S(a, "max") ?? "200" }); },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_regla_ver", Titulo = "Ver regla", SoloLectura = true,
+                Descripcion = "Regla completa (JSON) de una celda.",
+                Esquema = ObjReq(new[] { "celda" }, ("celda", "string", "F31, F31.2 o Hoja!F31")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro(); await Task.CompletedTask;
+                    var d = lv.DatoPorClave(S(a, "celda")) ?? throw new ArgumentException("Celda no válida.");
+                    var c = lv.Celda(d);
+                    return c == null ? (object)"La celda no tiene regla." : new { celda = Fila(lv, d), regla = c.Regla };
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_regla_poner", Titulo = "Proponer regla",
+                Descripcion = "Crea o reemplaza la regla de una o varias celdas, siempre como 'Propuesta' con autor claude (el usuario la confirma en el panel). Campos de la regla: capas, objetos[] (clases DXF; ver vmt_clases), filtro (NOMBRE=patrón; Prop>n), tipos[], bloques, espacio (Model|layout|*), zona [[x,y]...], zonaNombre, textoCerca, radioTexto, soloVisibles, handles[] (objetos fijos), medida, agregacion (Suma|Promedio|Conteo|Maximo), propiedad, factor, decimales, motivo. No reemplaza reglas confirmadas salvo reemplazarConfirmada=true.",
+                Esquema = ObjReq(new[] { "regla" }, ("celda", "string", "Celda"), ("celdas", "string[]", "Varias celdas con la misma regla"), ("regla", "object", "La regla (los campos que no pongas quedan por defecto)"), ("reemplazarConfirmada", "boolean", "Reemplazar aunque esté confirmada (solo si el usuario lo pidió)")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro(); await Task.CompletedTask;
+                    var ds = Seleccion(lv, a);
+                    if (S(a, "celda") == null && L(a, "celdas").Count == 0) throw new ArgumentException("Falta celda o celdas.");
+                    var res = new List<object>();
+                    foreach (var d in ds)
+                    {
+                        var c = lv.Celda(d);
+                        if (c != null && c.Regla.Estado == EstadoRegla.Confirmada && !B(a, "reemplazarConfirmada")) { res.Add(new { celda = d.Etiqueta, omitida = "ya tiene una regla confirmada" }); continue; }
+                        var r = a.GetProperty("regla").Deserialize<Regla>(ClienteCad.Json);
+                        r.Autor = "claude"; r.Sub = d.Sub; r.Estado = EstadoRegla.Propuesta;
+                        if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
+                        lv.PonerRegla(d, r);
+                        res.Add(new { celda = d.Etiqueta, regla = r.Resumen() });
+                    }
+                    Refrescar();
+                    return res;
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_regla_quitar", Titulo = "Quitar regla", Destructiva = true,
+                Descripcion = "Quita reglas propuestas de una o varias celdas (no toca el Excel). Las confirmadas no se quitan.",
+                Esquema = Obj(("celdas", "string[]", "Celdas")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro(); await Task.CompletedTask;
+                    int n = 0;
+                    foreach (var k in L(a, "celdas"))
+                    {
+                        var d = lv.DatoPorClave(k);
+                        if (d == null || lv.Celda(d)?.Regla.Estado == EstadoRegla.Confirmada) continue;
+                        if (lv.QuitarRegla(d)) n++;
+                    }
+                    Refrescar();
+                    return n + " regla(s) quitadas";
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_proponer", Titulo = "Proponer con el motor",
+                Descripcion = "El motor de VMT propone reglas por criterio (catálogo de capas, nombres de capa y bloques, texto cercano) para las celdas sin regla de una partida o de celdas concretas. No usa el valor del Excel.",
+                Esquema = Obj(("partida", "string", "Código de partida"), ("celdas", "string[]", "Celdas concretas"), ("reemplazar", "boolean", "Reemplazar propuestas existentes (nunca las confirmadas)")),
+                Ejecutar = async a =>
+                {
+                    var lv = await LibroConCad();
+                    if (S(a, "partida") == null && L(a, "celdas").Count == 0) throw new ArgumentException("Indica partida o celdas.");
+                    var ds = Seleccion(lv, a);
+                    int n = await lv.Proponer(ds, B(a, "reemplazar"));
+                    foreach (var d in ds) { var c = lv.Celda(d); if (c != null && c.Regla.Estado == EstadoRegla.Propuesta && string.IsNullOrEmpty(c.Regla.Autor)) c.Regla.Autor = "claude"; }
+                    if (n > 0) lv.Guardar();
+                    Refrescar();
+                    return n + " regla(s) propuesta(s)";
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_probar", Titulo = "Medir (probar reglas)", SoloLectura = true,
+                Descripcion = "Evalúa en el dibujo las reglas de una partida o de celdas y devuelve valor medido, objetos, avisos y estado frente al Excel. Con detalle=true incluye cada objeto. Con regla (JSON) y una celda, prueba esa regla sin guardarla.",
+                Esquema = Obj(("partida", "string", "Código de partida"), ("celdas", "string[]", "Celdas"), ("celda", "string", "Una celda"), ("regla", "object", "Regla a probar sin guardar (con una celda)"), ("detalle", "boolean", "Incluir objetos")),
+                Ejecutar = async a =>
+                {
+                    var lv = await LibroConCad();
+                    var ds = Seleccion(lv, a);
+                    if (a.TryGetProperty("regla", out var rj) && rj.ValueKind == JsonValueKind.Object)
+                    {
+                        if (ds.Count != 1) throw new ArgumentException("Para probar una regla sin guardarla indica una sola celda.");
+                        var d = ds[0];
+                        var r = rj.Deserialize<Regla>(ClienteCad.Json);
+                        if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
+                        var res = (await LibroVmt.Cad.Evaluar(new[] { (d.Clave, r, d.MedidaSugerida) }, lv.Cfg, B(a, "detalle"))).FirstOrDefault();
+                        return new { celda = d.Etiqueta, excel = d.Valor, medido = res?.Valor, objetos = res?.Objetos, avisos = res?.Avisos, capas = res?.Capas, detalle = res?.Detalle, estado = Comparar.Texto(Comparar.Estado(d.Valor, res?.Valor, r, lv.Cfg)) };
+                    }
+                    lv.RefrescarValores(ds);
+                    await lv.Evaluar(ds, B(a, "detalle"));
+                    Refrescar();
+                    return ds.Where(d => lv.Celda(d) != null).Select(d =>
+                    {
+                        lv.Resultados.TryGetValue(d.Clave, out var r);
+                        return new { fila = Fila(lv, d), avisos = r?.Avisos, capas = r?.Capas, detalle = r?.Detalle };
+                    }).ToList();
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_confirmar", Titulo = "Confirmar reglas",
+                Descripcion = "Marca reglas como confirmadas. Úsalo SOLO cuando el usuario lo pida expresamente; lo normal es que el usuario confirme en el panel.",
+                Esquema = Obj(("partida", "string", "Código de partida"), ("celdas", "string[]", "Celdas")),
+                Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; int n = lv.Confirmar(Seleccion(lv, a)); Refrescar(); return n + " regla(s) confirmadas"; },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_nota", Titulo = "Nota de VMT",
+                Descripcion = "Pone o borra (texto vacío) la nota de VMT de una celda. Se guarda dentro del libro con autor claude; no se ve en la hoja.",
+                Esquema = ObjReq(new[] { "celda" }, ("celda", "string", "Celda"), ("texto", "string", "Texto de la nota (vacío = borrar)")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro(); await Task.CompletedTask;
+                    var d = lv.DatoPorClave(S(a, "celda")) ?? throw new ArgumentException("Celda no válida.");
+                    lv.PonerNota(d.Clave, S(a, "texto") ?? "", "claude");
+                    Refrescar();
+                    return string.IsNullOrWhiteSpace(S(a, "texto")) ? "Nota borrada." : "Nota guardada en " + d.Etiqueta + ".";
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_ir", Titulo = "Ir a la celda / objetos",
+                Descripcion = "Selecciona la celda en Excel y, con objetos=true, selecciona y encuadra en AutoCAD los objetos de esa celda (o los handles dados). Cambia la vista del usuario: úsalo cuando lo pida.",
+                Esquema = Obj(("celda", "string", "Celda"), ("objetos", "boolean", "También en AutoCAD"), ("handles", "string[]", "Handles de objetos")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro();
+                    var hs = L(a, "handles");
+                    var k = S(a, "celda");
+                    if (k != null)
+                    {
+                        var d = lv.DatoPorClave(k) ?? throw new ArgumentException("Celda no válida.");
+                        await Vmx.EnMacro(() => Vmx.IrACelda(lv, d.Fila, d.Col));
+                        if (B(a, "objetos") && hs.Count == 0 && lv.Celda(d) != null)
+                        {
+                            if (!lv.Resultados.ContainsKey(d.Clave)) { await LibroConCad(); await lv.Evaluar(new[] { d }); }
+                            if (lv.Resultados.TryGetValue(d.Clave, out var r)) hs = r.Handles;
+                        }
+                    }
+                    if (hs.Count == 0) return k != null ? "Celda seleccionada." : "Sin celda ni objetos.";
+                    await LibroConCad();
+                    return await LibroVmt.Cad.Ir(hs);
+                },
+            },
+        };
+    }
+}

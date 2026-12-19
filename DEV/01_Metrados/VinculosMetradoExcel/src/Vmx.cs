@@ -22,8 +22,26 @@ namespace VinculosMetradoExcel
         public bool PintarAzul { get; set; } = true;
         public bool MedirAlSeleccionar { get; set; } = true;
         public int Puerto { get; set; } = Escucha.PuertoPorDefecto;
+        /// <summary>Analiza al abrir los libros que ya tienen datos de VMT, y otra vez cuando cambia la estructura de la hoja.</summary>
+        public bool AnalizarAlAbrir { get; set; } = true;
+        /// <summary>Al guardar el libro, escribe también &lt;libro&gt;.vmx.json con reglas, avance y notas.</summary>
+        public bool EspejoJson { get; set; } = true;
 
-        static string Ruta => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VinculosMetrado", "excel.json");
+        /// <summary>%APPDATA%\VinculosMetrado\excel.json, salvo que haya un excel.json junto al .xll (uso portátil o pruebas aisladas).</summary>
+        static string Ruta
+        {
+            get
+            {
+                try
+                {
+                    var xll = ExcelDnaUtil.XllPath;
+                    var local = string.IsNullOrEmpty(xll) ? null : Path.Combine(Path.GetDirectoryName(xll), "excel.json");
+                    if (local != null && File.Exists(local)) return local;
+                }
+                catch { }
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VinculosMetrado", "excel.json");
+            }
+        }
 
         public static PreferenciasVmx Cargar()
         {
@@ -39,7 +57,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.3.0";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -76,6 +94,17 @@ namespace VinculosMetradoExcel
             if (!libros.TryGetValue(k, out var lv) || !EsMismo(lv.Wb, wb)) { lv = new LibroVmt(wb); libros[k] = lv; }
             return lv;
         }
+
+        /// <summary>El estado del libro si ya se creó (no lo crea).</summary>
+        public static LibroVmt Existente(Excel.Workbook wb)
+        {
+            if (wb == null) return null;
+            return libros.TryGetValue(Clave(wb), out var lv) && EsMismo(lv.Wb, wb) ? lv : null;
+        }
+
+        /// <summary>Corre una función en el hilo de Excel (contexto WPF) y devuelve su resultado.</summary>
+        public static Task<T> EnUiResultado<T>(Func<Task<T>> f) =>
+            (Ui ?? System.Windows.Threading.Dispatcher.CurrentDispatcher).InvokeAsync(f).Task.Unwrap();
 
         static bool EsMismo(Excel.Workbook a, Excel.Workbook b) { try { return a.FullName == b.FullName; } catch { return false; } }
 

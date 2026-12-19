@@ -18,6 +18,16 @@ namespace VinculosMetradoExcel
         public string Texto { get; set; } = "";
         public string Autor { get; set; } = "";
         public DateTime Fecha { get; set; } = DateTime.Now;
+        /// <summary>Huella del dato (partida, grupo, elemento, columna) para reubicar la nota si se pierde el ancla.</summary>
+        public string Huella { get; set; }
+    }
+
+    /// <summary>Nombre oculto del libro que apunta a la celda de una regla, nota o avance. Excel lo mueve solo
+    /// al insertar o borrar filas y columnas, al cortar y pegar celdas y al renombrar la hoja.</summary>
+    public sealed class AnclaVmt
+    {
+        public string Tipo { get; set; } = "";     // regla | nota | avance
+        public string Clave { get; set; } = "";    // clave del elemento cuando se ancló por última vez
     }
 
     public sealed class AvancePartida
@@ -42,6 +52,10 @@ namespace VinculosMetradoExcel
         public Dictionary<string, AvancePartida> Avance { get; set; } = new Dictionary<string, AvancePartida>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Clave: "Hoja!REF" de la celda.</summary>
         public Dictionary<string, NotaVmt> Notas { get; set; } = new Dictionary<string, NotaVmt>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Clave: nombre oculto del libro ("_VMT_xxxxxxxx").</summary>
+        public Dictionary<string, AnclaVmt> Anclas { get; set; } = new Dictionary<string, AnclaVmt>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Hora en que se guardaron estos datos (para elegir entre el libro y el espejo).</summary>
+        public DateTime Guardado { get; set; }
     }
 
     public static class Almacen
@@ -74,6 +88,19 @@ namespace VinculosMetradoExcel
             }
             catch (Exception ex) { Registro.Log("leer datos del libro: " + ex.Message); }
 
+            // sin datos en el libro (se guardó como .xls/.csv, o se perdió la parte): el espejo que se escribe al guardar
+            try
+            {
+                var ruta = wb.FullName as string;
+                var espejo = string.IsNullOrEmpty(ruta) ? null : RutaEspejo(ruta);
+                if (espejo != null && File.Exists(espejo))
+                {
+                    var d = JsonSerializer.Deserialize<DatosInternos>(File.ReadAllText(espejo, Encoding.UTF8), Json);
+                    if (d != null) { Normalizar(d); d.Anclas.Clear(); return (d, Path.GetFileName(espejo)); }
+                }
+            }
+            catch (Exception ex) { Registro.Log("leer espejo: " + ex.Message); }
+
             try
             {
                 var ruta = wb.FullName as string;
@@ -98,16 +125,41 @@ namespace VinculosMetradoExcel
             d.Proyecto ??= new Proyecto();
             d.Avance = new Dictionary<string, AvancePartida>(d.Avance ?? new Dictionary<string, AvancePartida>(), StringComparer.OrdinalIgnoreCase);
             d.Notas = new Dictionary<string, NotaVmt>(d.Notas ?? new Dictionary<string, NotaVmt>(), StringComparer.OrdinalIgnoreCase);
+            d.Anclas = new Dictionary<string, AnclaVmt>(d.Anclas ?? new Dictionary<string, AnclaVmt>(), StringComparer.OrdinalIgnoreCase);
         }
 
-        /// <summary>Reemplaza la parte XML de VMT en el libro (el libro queda con cambios sin guardar, como cualquier edición).</summary>
+        /// <summary>Reemplaza la parte XML de VMT en el libro (el libro queda con cambios sin guardar, como cualquier edición).
+        /// Primero agrega la parte nueva y solo después borra las anteriores: si algo falla a mitad, el libro nunca queda sin datos.</summary>
         public static void Escribir(Excel.Workbook wb, DatosInternos d)
         {
+            d.Guardado = DateTime.Now;
             var json = JsonSerializer.Serialize(d, Json);
             var xml = "<vmt xmlns=\"" + Espacio + "\" version=\"" + d.Version + "\">" + SecurityElement.Escape(json) + "</vmt>";
+            var nueva = wb.CustomXMLParts.Add(xml);
+            var idNueva = nueva.Id;
             var partes = wb.CustomXMLParts.SelectByNamespace(Espacio);
-            for (int i = partes.Count; i >= 1; i--) partes[i].Delete();
-            wb.CustomXMLParts.Add(xml);
+            for (int i = partes.Count; i >= 1; i--)
+            {
+                var p = partes[i];
+                if (p.Id != idNueva) p.Delete();
+            }
+        }
+
+        /// <summary>Copia de los datos junto al libro: "&lt;libro&gt;.vmx.json". Se escribe al guardar el libro.</summary>
+        public static string RutaEspejo(string libro) =>
+            Path.Combine(Path.GetDirectoryName(libro) ?? "", Path.GetFileNameWithoutExtension(libro) + ".vmx.json");
+
+        /// <summary>Escribe el espejo con reemplazo atómico, conservando el anterior como .bak.</summary>
+        public static string EscribirEspejo(string libro, DatosInternos d)
+        {
+            if (string.IsNullOrEmpty(libro) || !File.Exists(libro)) return null;
+            var ruta = RutaEspejo(libro);
+            var tmp = ruta + ".tmp";
+            var opc = new JsonSerializerOptions(Json) { WriteIndented = true };
+            File.WriteAllText(tmp, JsonSerializer.Serialize(d, opc), new UTF8Encoding(false));
+            if (File.Exists(ruta)) File.Replace(tmp, ruta, ruta + ".bak", true);
+            else File.Move(tmp, ruta);
+            return ruta;
         }
     }
 
