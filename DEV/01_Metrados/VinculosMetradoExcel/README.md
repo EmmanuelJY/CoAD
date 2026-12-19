@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.0: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.1: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -256,6 +256,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.1 | 2026-12-19 | **Ventana Procesar objetos:** se abre al instante y luego lee AutoCAD, con el aviso "Leyendo…"; antes esperaba la respuesta de AutoCAD (hasta 3 min si había un comando o un cuadro abierto) y a veces no se abría. Un segundo clic mientras se abre ya no abre otra ventana; si falla, sale un aviso en vez de nada; ya no se congela con Excel ocupado. **Conexión con AutoCAD:** si AutoCAD se cerró, se detecta y se reconecta solo; los pedidos de la ventana esperan 30–60 s como máximo con un mensaje claro (pulsa Esc en AutoCAD); la búsqueda de AutoCAD consulta los cuatro puertos a la vez. Procesar e **Ir a objetos** solo toman la celda si está en la hoja analizada (en otra hoja tomaban la misma fila y columna del metrado). Sin mensajes del análisis tapando la ventana. Las herramientas MCP que escriben esperan a que Excel esté libre. |
 | 0.4.0 | 2026-12-19 | Panel con tres pestañas. **Notas con historial** por celda (una entrada por revisión, con tipo, título, markdown, resuelta y valor de la celda) y **Índice de partidas** (resumen, filtros, orden, doble clic para ir). Se quitó la lista de partidas de la pestaña Celda: calculaba todo en cada cambio de celda. `vmt_nota` agrega entradas. **Compatibilidad:** un libro guardado con 0.4.0 y vuelto a guardar con 0.3.x conserva solo la nota más reciente de cada celda; instala 0.4.0 en todos los equipos antes de usarlo. |
 | 0.3.1 | 2026-12-19 | Ventana Procesar objetos: **Insertar en la celda** (Ctrl+Enter). La fórmula recupera el `=` sola: al aplicar, si el texto es una operación sin `=`, se le pone; al insertar con la fórmula seleccionada, ya no se pierde. Busca AutoCAD 2024 (puerto 7794). Cambio de ventana: **Ir a objetos**, doble clic en un objeto y **Designar** ponen AutoCAD al frente con la vista centrada, los objetos seleccionados y el cursor en el centro. Desde la cinta de AutoCAD (**Agregar a la celda**, **Celdas del objeto**) Excel pasa al frente con la celda seleccionada y el cursor en el centro; los objetos van a la celda activa. El pedido de AutoCAD va primero a Excel y solo si no responde a la aplicación VMT. Requiere el conector 0.2.1. |
 | 0.3.0 | 2026-12-18 | Anclas para reglas, notas y avance (siguen a su celda y a la hoja renombrada). Análisis automático al abrir y al cambiar filas o columnas. Guardado seguro y espejo `.vmx.json`. Servidor MCP con herramientas para que Claude proponga vínculos. |

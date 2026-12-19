@@ -39,6 +39,8 @@ namespace VinculosMetradoExcel
         /// <summary>Escribe el texto en la celda de la que se abrió la ventana. Devuelve lo que había antes (o un error) para confirmar.</summary>
         public Func<string, Task<string>> InsertarEnCelda;
         public Func<Task<string>> ContenidoCelda;  // fórmula o valor actual de esa celda
+        /// <summary>Regla por criterio que aún no se midió: devuelve los objetos que la cumplen (se pide ya con la ventana abierta).</summary>
+        public Func<Task<List<string>>> ObjetosDeLaRegla;
     }
 
     public sealed class ObjetoProc : INotifyPropertyChanged
@@ -76,17 +78,20 @@ namespace VinculosMetradoExcel
 
     public sealed class VentanaProcesar : Window
     {
-        static VentanaProcesar abierta;
-        static Dispatcher hiloAbierta;
+        static volatile VentanaProcesar abierta;
+        static volatile Dispatcher hiloAbierta;
+        static int abriendo;            // 1 mientras se crea la ventana: un segundo clic no abre otra
 
         /// <summary>Abre la ventana (o la trae al frente con los objetos nuevos).</summary>
         public static void Abrir(ContextoProcesar ctx)
         {
-            if (abierta != null && hiloAbierta != null && !hiloAbierta.HasShutdownStarted)
+            var w0 = abierta; var d0 = hiloAbierta;
+            if (w0 != null && d0 != null && !d0.HasShutdownStarted)
             {
-                hiloAbierta.BeginInvoke(new Action(() => { abierta.Cargar(ctx); abierta.Activate(); }));
+                d0.BeginInvoke(new Action(() => { if (w0.IsLoaded) { w0.Cargar(ctx); if (w0.WindowState == WindowState.Minimized) w0.WindowState = WindowState.Normal; w0.Activate(); } }));
                 return;
             }
+            if (Interlocked.CompareExchange(ref abriendo, 1, 0) != 0) { Registro.Log("procesar: la ventana ya se está abriendo"); return; }
             var t = new Thread(() =>
             {
                 var d = Dispatcher.CurrentDispatcher;
@@ -94,10 +99,19 @@ namespace VinculosMetradoExcel
                 d.UnhandledException += (a, e) => { Registro.Log("ventana procesar: " + e.Exception); e.Handled = true; };
                 VentanaProcesar w;
                 try { w = new VentanaProcesar(ctx); }
-                catch (Exception ex) { Registro.Log("abrir ventana procesar: " + ex); return; }
+                catch (Exception ex)
+                {
+                    Interlocked.Exchange(ref abriendo, 0);
+                    Registro.Log("abrir ventana procesar: " + ex);
+                    MessageBox.Show("No se pudo abrir la ventana Procesar objetos:\n\n" + ex.Message + "\n\nDetalle en %TEMP%\\VinculosMetradoExcel.log",
+                                    "Vínculos de metrado", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 abierta = w; hiloAbierta = d;
+                Interlocked.Exchange(ref abriendo, 0);
                 w.Closed += (a, b) => { abierta = null; hiloAbierta = null; d.BeginInvokeShutdown(DispatcherPriority.Background); };
                 w.Show();
+                w.Activate();
                 Dispatcher.Run();
             });
             t.SetApartmentState(ApartmentState.STA);
@@ -139,11 +153,9 @@ namespace VinculosMetradoExcel
             SetResourceReference(ForegroundProperty, "Texto");
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             FontSize = 12.5;
-            SourceInitialized += (a, b) =>
-            {
-                Tema.BarraDe(this);
-                try { if (ctx.VentanaExcel != IntPtr.Zero) new WindowInteropHelper(this).Owner = ctx.VentanaExcel; } catch { }
-            };
+            // Sin ventana dueña: una ventana de otro hilo con Excel como dueño comparte su cola de entrada,
+            // y cuando Excel está ocupado (calculando, con un cuadro abierto) esta ventana se congelaba con él.
+            SourceInitialized += (a, b) => Tema.BarraDe(this);
             Construir();
             // Las teclas valen en toda la ventana salvo mientras se escribe en un cuadro de texto o una lista desplegable.
             PreviewKeyDown += (a, e) =>
@@ -355,7 +367,31 @@ namespace VinculosMetradoExcel
             tSub.Text = (string.IsNullOrEmpty(ctx.UnidadCelda) ? "" : "Unidad de la columna: " + ctx.UnidadCelda + " · ") +
                         "Separadores de Excel: decimal \"" + ctx.SepDecimal + "\", lista \"" + ctx.SepLista + "\"" +
                         (LibroVmt.Cad.Conectado ? " · " + LibroVmt.Cad.Producto : " · sin conexión con AutoCAD");
-            _ = Accion(() => CargarHandles(ctx.Handles, false));
+            var carga = ++cargas;
+            _ = Accion(() => CargarInicial(c, carga));
+        }
+
+        int cargas;     // cada Cargar deja sin efecto la anterior si aún estaba esperando a AutoCAD
+
+        async Task CargarInicial(ContextoProcesar c, int carga)
+        {
+            objetos.Clear(); grupos.Clear(); Refrescar();
+            var hs = new List<string>(c.Handles);
+            if (c.ObjetosDeLaRegla != null)
+            {
+                Estado("Leyendo en AutoCAD los objetos de la regla de " + c.Celda + "…");
+                hs.AddRange(await c.ObjetosDeLaRegla());
+                if (carga != cargas) return;
+            }
+            await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga);
+        }
+
+        /// <summary>Conecta con AutoCAD si hace falta (o si la conexión anterior se perdió).</summary>
+        async Task<bool> HayCad()
+        {
+            await LibroVmt.Cad.Buscar_YConectar();
+            tSub.Text = tSub.Text.Replace(" · sin conexión con AutoCAD", "");
+            return LibroVmt.Cad.Conectado;
         }
 
         /// <summary>Pide al hilo de Excel los objetos de la celda activa y recarga la ventana.</summary>
@@ -368,20 +404,22 @@ namespace VinculosMetradoExcel
 
         async Task TraerSeleccion(bool agregar)
         {
-            if (!LibroVmt.Cad.Conectado) { Estado("No hay conexión con AutoCAD."); return; }
+            if (!await HayCad()) { Estado("No hay conexión con AutoCAD: abre AutoCAD / Civil 3D con el conector de VinculosMetrado."); return; }
             var hs = await LibroVmt.Cad.Seleccion();
             if (hs.Count == 0) { Estado("No hay nada seleccionado en AutoCAD."); return; }
-            await CargarHandles(hs, agregar);
+            await CargarHandles(hs, agregar, ++cargas);
         }
 
-        async Task CargarHandles(List<string> hs, bool agregar)
+        async Task CargarHandles(List<string> hs, bool agregar, int carga)
         {
             if (!agregar) { objetos.Clear(); grupos.Clear(); }
             var nuevos = hs.Where(h => !objetos.Any(o => string.Equals(o.Handle, h, StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (nuevos.Count == 0) { Refrescar(); Estado(objetos.Count == 0 ? "La celda no tiene objetos vinculados. Trae la selección de AutoCAD." : "Nada nuevo que agregar."); return; }
-            if (!LibroVmt.Cad.Conectado) { Estado("No hay conexión con AutoCAD: no se pueden leer las medidas."); return; }
+            Estado("Leyendo " + nuevos.Count + " objeto(s) en AutoCAD…");
+            if (!await HayCad()) { Estado("No hay conexión con AutoCAD: no se pueden leer las medidas. Abre AutoCAD / Civil 3D con el conector y pulsa \"Objetos de la celda\"."); return; }
             // 1) clase y capa de cada objeto
-            var r = (await LibroVmt.Cad.Evaluar(new[] { ("tipos", new Regla { Handles = nuevos, Medida = Medida.Conteo, SoloVisibles = false }, Medida.Conteo) }, ctx.Cfg, true)).FirstOrDefault();
+            var r = (await LibroVmt.Cad.Evaluar(new[] { ("tipos", new Regla { Handles = nuevos, Medida = Medida.Conteo, SoloVisibles = false }, Medida.Conteo) }, ctx.Cfg, true, 30)).FirstOrDefault();
+            if (carga != cargas) return;    // mientras tanto se pidió otra carga
             var detalle = r?.Detalle ?? new List<JsonElement>();
             foreach (var d in detalle)
             {
@@ -448,7 +486,7 @@ namespace VinculosMetradoExcel
         {
             var lista = gs.Where(g => g.Objetos.Count > 0).ToList();
             if (lista.Count == 0) return;
-            var res = await LibroVmt.Cad.Evaluar(lista.Select(g => (g.Clase, new Regla { Handles = g.Objetos.Select(o => o.Handle).ToList(), Medida = g.Medida, SoloVisibles = false }, g.Medida)), ctx.Cfg, true);
+            var res = await LibroVmt.Cad.Evaluar(lista.Select(g => (g.Clase, new Regla { Handles = g.Objetos.Select(o => o.Handle).ToList(), Medida = g.Medida, SoloVisibles = false }, g.Medida)), ctx.Cfg, true, 60);
             foreach (var r in res)
             {
                 var g = lista.FirstOrDefault(x => x.Clase == r.Clave);
@@ -654,8 +692,8 @@ namespace VinculosMetradoExcel
 
         async Task IrA(List<string> hs)
         {
-            if (!LibroVmt.Cad.Conectado) { Estado("No hay conexión con AutoCAD."); return; }
             if (hs.Count == 0) { Estado("No hay objetos activos."); return; }
+            if (!await HayCad()) { Estado("No hay conexión con AutoCAD."); return; }
             await LibroVmt.Cad.Ir(hs);
             Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
         }

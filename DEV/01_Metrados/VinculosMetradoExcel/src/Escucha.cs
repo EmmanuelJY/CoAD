@@ -149,6 +149,8 @@ namespace VinculosMetradoExcel
                 await cerrojo.WaitAsync();
                 try
                 {
+                    // las que escriben en el libro esperan a que Excel esté libre (no editando una celda ni con un cuadro abierto)
+                    if (!h.SoloLectura) await Vmx.EnMacro(() => { });
                     var r = await Vmx.EnUiResultado(() => h.Ejecutar(args));
                     texto = r as string ?? JsonSerializer.Serialize(r, ClienteCad.Json);
                     Registro.Log("mcp " + nombre + ": ok");

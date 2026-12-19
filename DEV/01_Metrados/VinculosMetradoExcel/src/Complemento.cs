@@ -324,9 +324,8 @@ namespace VinculosMetradoExcel
             Vmx.Panel?.Mostrar();
             await Task.Delay(50);
             var lv = Requerir();
-            var c = app.ActiveCell;
-            var d = lv.DatosEn(c.Row, c.Column).FirstOrDefault();
-            if (d == null || lv.Celda(d) == null) { Estado("La celda activa no tiene vínculos."); return; }
+            var d = DatoActivo(lv);
+            if (d == null || lv.Celda(d) == null) { Estado("La celda activa no tiene vínculos" + (lv.Hoja != null ? " (o no está en la hoja \"" + lv.Hoja + "\")" : "") + "."); return; }
             if (!lv.Resultados.TryGetValue(d.Clave, out var r)) { await lv.Evaluar(new[] { d }, true); lv.Resultados.TryGetValue(d.Clave, out r); }
             var hs = (r?.Handles ?? new List<string>()).Union(lv.Celda(d).Regla.Handles ?? new List<string>()).Distinct().ToList();
             if (hs.Count == 0) { Estado("La celda no tiene objetos en el dibujo."); return; }
@@ -343,31 +342,44 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Abre la ventana Procesar objetos con los objetos de la celda activa (medidos si hace falta).</summary>
-        public static async Task AbrirProcesar()
+        /// <summary>La ventana se abre al momento: lo que hay que pedir a AutoCAD lo pide ella después, ya abierta.</summary>
+        public static Task AbrirProcesar()
         {
             var ctx = new ContextoProcesar();
             try { ctx.SepDecimal = (string)app.International[Excel.XlApplicationInternational.xlDecimalSeparator]; } catch { }
             ctx.SepLista = Formulas.Separador(app);
             ctx.Espanol = Formulas.EnEspanol(app);
-            try { ctx.VentanaExcel = new IntPtr(app.Hwnd); } catch { }
             var lv = Vmx.Actual;
             if (lv != null)
             {
                 ctx.Cfg = lv.Cfg;
-                if (!lv.Analizado) { try { Analizar(); } catch { } }
-                await LibroVmt.Cad.Buscar_YConectar();
-                var c = app.ActiveCell;
-                var d = c == null ? null : lv.DatosEn(c.Row, c.Column).FirstOrDefault();
+                if (!lv.Analizado)
+                {   // sin mensajes que tapen la ventana: los avisos del análisis quedan en el registro
+                    try { lv.Analizar(null); Vmx.Panel?.Mostrar(); if (lv.Avisos.Count > 0) Registro.Log("procesar: análisis: " + string.Join(" | ", lv.Avisos)); }
+                    catch (Exception ex) { Registro.Log("procesar: análisis: " + ex.Message); }
+                }
+                var d = DatoActivo(lv);
                 if (d != null)
                 {
                     ctx.Celda = d.Etiqueta;
                     ctx.UnidadCelda = d.Unidad;
                     var cp = lv.Celda(d);
-                    if (cp != null && !lv.Resultados.ContainsKey(d.Clave) && LibroVmt.Cad.Conectado) await lv.Evaluar(new[] { d }, true);
                     var hs = new List<string>();
                     if (lv.Resultados.TryGetValue(d.Clave, out var r)) hs.AddRange(r.Handles);
                     if (cp?.Regla.Handles != null) hs.AddRange(cp.Regla.Handles);
                     ctx.Handles = hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    // regla por criterio aún sin medir: la ventana pide aquí (hilo de Excel) los objetos que cumplen la regla
+                    if (cp != null && r == null)
+                        ctx.ObjetosDeLaRegla = () => Vmx.EnUiResultado(async () =>
+                        {
+                            await LibroVmt.Cad.Buscar_YConectar();
+                            if (!LibroVmt.Cad.Conectado) return new List<string>();
+                            await lv.Evaluar(new[] { d }, true, 60);
+                            var l = new List<string>();
+                            if (lv.Resultados.TryGetValue(d.Clave, out var r2)) l.AddRange(r2.Handles);
+                            if (cp.Regla.Handles != null) l.AddRange(cp.Regla.Handles);
+                            return l.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                        });
                 }
             }
             // "Insertar en la celda": la celda activa al abrir la ventana, aunque luego se cambie de selección
@@ -406,13 +418,25 @@ namespace VinculosMetradoExcel
             catch (Exception ex) { Registro.Log("procesar: celda activa: " + ex.Message); }
             if (!Vmx.PanelVisible) Vmx.MostrarPanel(true);
             ctx.Insertar = t => { if (!Vmx.PanelVisible) Vmx.MostrarPanel(true); Vmx.Panel?.InsertarEnFormula(t); };
-            Registro.Log("procesar: " + ctx.Celda + " · " + ctx.Handles.Count + " objeto(s)");
+            Registro.Log("procesar: " + ctx.Celda + " · " + ctx.Handles.Count + " objeto(s)" + (ctx.ObjetosDeLaRegla != null ? " + regla por medir" : ""));
             VentanaProcesar.Abrir(ctx);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Dato del metrado en la celda activa, solo si está en la hoja analizada (en otra hoja, la misma fila y columna no es esa celda).</summary>
+        static DatoXl DatoActivo(LibroVmt lv)
+        {
+            try
+            {
+                var c = app.ActiveCell;
+                if (c == null || !string.Equals(((Excel.Worksheet)c.Worksheet).Name, lv.Hoja, StringComparison.OrdinalIgnoreCase)) return null;
+                return lv.DatosEn(c.Row, c.Column).FirstOrDefault();
+            }
+            catch { return null; }
         }
 
         static async Task AsegurarCad()
         {
-            if (LibroVmt.Cad.Conectado) return;
             await LibroVmt.Cad.Buscar_YConectar();
             if (!LibroVmt.Cad.Conectado) throw new InvalidOperationException("No hay AutoCAD / Civil 3D con el conector de VinculosMetrado abierto.");
         }
@@ -488,7 +512,8 @@ namespace VinculosMetradoExcel
         {
             try
             {
-                if (cad.Conectado) return;
+                // conectado, pero AutoCAD pudo cerrarse después: se comprueba antes de usar la conexión
+                if (cad.Conectado && await cad.Vivo()) return;
                 var l = await ClienteCad.Buscar();
                 if (l.Count > 0) await cad.Conectar(l[0].puerto);
             }

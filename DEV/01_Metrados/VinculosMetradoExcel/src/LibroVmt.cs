@@ -423,12 +423,12 @@ namespace VinculosMetradoExcel
             return n;
         }
 
-        public async Task<int> Evaluar(IEnumerable<DatoXl> datos, bool detalle = false)
+        public async Task<int> Evaluar(IEnumerable<DatoXl> datos, bool detalle = false, int segundos = 0)
         {
             if (!Cad.Conectado) throw new InvalidOperationException("No hay conexión con AutoCAD / Civil 3D. Pulsa Conectar en la cinta.");
             var lista = datos.Select(d => (d, c: Celda(d))).Where(x => x.c != null).ToList();
             if (lista.Count == 0) return 0;
-            var res = await Cad.Evaluar(lista.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), Cfg, detalle);
+            var res = await Cad.Evaluar(lista.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), Cfg, detalle, segundos);
             foreach (var r in res)
             {
                 Resultados[r.Clave] = r;
