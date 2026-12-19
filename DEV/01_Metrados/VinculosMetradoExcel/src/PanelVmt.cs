@@ -443,6 +443,21 @@ namespace VinculosMetradoExcel
             Mostrar();
         }
 
+        /// <summary>Si el panel no muestra la celda activa de Excel (p. ej. estaba oculto), la carga. Así lo que llega de AutoCAD va a la celda activa.</summary>
+        public void AsegurarCeldaActiva()
+        {
+            try
+            {
+                var c = Vmx.App.ActiveCell;
+                if (c == null) return;
+                var ws = (Excel.Worksheet)c.Worksheet;
+                var lvAct = Vmx.Libro((Excel.Workbook)ws.Parent);
+                espera.Stop();
+                if (lvAct != lv || c.Row != fila || c.Column != col || !string.Equals(ws.Name, hojaSel, StringComparison.OrdinalIgnoreCase)) Mostrar();
+            }
+            catch { }
+        }
+
         /// <summary>Lee la celda activa y llena todas las secciones.</summary>
         public void Mostrar()
         {
@@ -700,7 +715,7 @@ namespace VinculosMetradoExcel
             MostrarCabecera();
             MostrarObjetos();
             if (lv.Resultados.TryGetValue(d.Clave, out var r)) await ResaltarActual(r.Handles);
-            if (Vmx.Pref.IrAlSeleccionar && forzar == false) await IrA(null);
+            if (Vmx.Pref.IrAlSeleccionar && forzar == false) await IrA(null, false);   // seguir la celda sin quitarle el foco a Excel
         }
 
         async Task ResaltarActual(List<string> handles)
@@ -709,7 +724,7 @@ namespace VinculosMetradoExcel
             try { await LibroVmt.Cad.Resaltar(handles.ToDictionary(h => h, h => (short)6, StringComparer.OrdinalIgnoreCase)); } catch { }
         }
 
-        async Task IrA(List<string> handles)
+        async Task IrA(List<string> handles, bool traer = true)
         {
             if (!LibroVmt.Cad.Conectado) { Estado("Conecta AutoCAD primero (↻ arriba)."); return; }
             if (handles == null)
@@ -720,7 +735,7 @@ namespace VinculosMetradoExcel
                 handles = handles.Union(manuales).Distinct().ToList();
             }
             if (handles.Count == 0) { Estado("La celda no tiene objetos."); return; }
-            await LibroVmt.Cad.Ir(handles);
+            await LibroVmt.Cad.Ir(handles, traer);
             Estado(handles.Count + " objeto(s) seleccionados en AutoCAD.");
         }
 

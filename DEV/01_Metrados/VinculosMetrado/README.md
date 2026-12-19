@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.2.1: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -129,13 +129,20 @@ El panel **Vínculos de metrado** está en la pestaña **CoAD**, la misma que us
 |---|---|---|
 | Vínculos de metrado | `VMT` | Abre la aplicación conectada a este dibujo. |
 | Celdas del objeto | `VMTCELDAS` | Designa objetos y la aplicación muestra las celdas que los usan. |
-| Agregar a la celda | `VMTAGREGAR` | Designa objetos y se agregan como fuente de la celda abierta en la aplicación. |
+| Agregar a la celda | `VMTAGREGAR` | Designa objetos y se agregan como fuente de la celda activa del Excel vinculado (o de la celda abierta en la aplicación). |
 | Quitar resaltado | `VMTLIMPIAR` | Quita los colores del resaltado. |
 | Conector | `VMTCONECTOR` | Estado del conector. |
 | Volcar objetos | `VMTVOLCAR` | Revisión de lo que lee el conector. |
 | Ayuda | `VMTAYUDA` | Lista de comandos. |
 
-Si hay objetos seleccionados antes de pulsar, se usan esos. La aplicación debe estar abierta. Responde enseguida y hace el trabajo después, así AutoCAD no se queda esperando.
+Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero al Excel con el complemento VinculosMetradoExcel y, si no está abierto, a la aplicación (nunca a los dos). Responde enseguida y hace el trabajo después, así AutoCAD no se queda esperando.
+
+### Cambio de ventana (0.2.1)
+
+- **De AutoCAD a Excel o a la aplicación**: con **Celdas del objeto** o **Agregar a la celda**, la ventana del Excel (o de la aplicación) pasa a ser la activa, con la celda seleccionada y el cursor en el centro de la ventana.
+- **A AutoCAD**: con **Ir a objetos**, doble clic en un objeto, **Designar** o **Zona**, AutoCAD pasa a ser la ventana activa, la vista se centra en los objetos, quedan seleccionados y el cursor va al centro de la ventana.
+- "Encuadrar en AutoCAD al elegir una celda" encuadra sin quitarle el foco a la ventana en la que se trabaja. Las herramientas MCP tampoco cambian de ventana.
+- Windows solo deja traer una ventana al frente al programa que el usuario está usando. Por eso cada destino devuelve su ventana (`hwnd` en `/api/estado`, `/api/ir` y en la respuesta de `vmt_desde_cad`) y la activa quien hizo el pedido.
 
 ### Aspecto y modo nocturno
 

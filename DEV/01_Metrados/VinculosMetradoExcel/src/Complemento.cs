@@ -25,7 +25,8 @@ namespace VinculosMetradoExcel
                 app = Vmx.App;
                 app.SheetSelectionChange += AlCambiarSeleccion;
                 app.WorkbookActivate += wb => { Vmx.Panel?.AlActivar(); Vmx.Cinta?.Invalidar(); };
-                app.WindowActivate += (wb, w) => Vmx.Cinta?.Invalidar();
+                app.WindowActivate += (wb, w) => { try { Vmx.HwndExcel = w.Hwnd; } catch { } Vmx.Cinta?.Invalidar(); };
+                Vmx.RecordarVentana();
                 app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => Vmx.Olvidar(wb);
                 app.WorkbookOpen += AlAbrirLibro;
                 app.SheetChange += AlCambiarHoja;
@@ -389,7 +390,9 @@ namespace VinculosMetradoExcel
             Vmx.TraerExcel();
             if (accion == "agregar")
             {
+                // los objetos van como fuente de la celda activa de Excel, que queda seleccionada
                 if (!Vmx.PanelVisible) Vmx.MostrarPanel(true);
+                Vmx.Panel?.AsegurarCeldaActiva();
                 Vmx.Panel?.AgregarHandles(hs);
                 return;
             }

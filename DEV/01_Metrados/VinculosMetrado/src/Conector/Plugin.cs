@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
         internal static ApiServidor Api;
 
         public void Initialize()
@@ -247,26 +247,35 @@ namespace VinculosMetrado
                 jsonrpc = "2.0", id = 1, method = "tools/call",
                 @params = new { name = "vmt_desde_cad", arguments = new { accion, handles = hs } },
             });
-            // la aplicación VMT (7790) y el complemento de Excel (7791): basta con que responda uno
-            var destinos = new List<(string nombre, int puerto)> { ("VinculosMetrado", PuertoApp()), ("Excel", PuertoExcel()) };
-            int ok = 0;
+            // primero el Excel vinculado (complemento VMX, 7791); la aplicación VMT (7790) solo si Excel no responde.
+            // Así un mismo pedido no se procesa dos veces.
+            var destinos = new List<(string nombre, int puerto)> { ("Excel", PuertoExcel()), ("VinculosMetrado", PuertoApp()) };
+            Foco.Permitir();   // AutoCAD está en primer plano: deja que el destino también pueda traerse al frente
             foreach (var (nombre, puerto) in destinos)
             {
                 try
                 {
-                    using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) })
+                    var r = Http.PostAsync("http://localhost:" + puerto + "/mcp", new System.Net.Http.StringContent(cuerpo, System.Text.Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+                    var j = JsonDocument.Parse(r.Content.ReadAsStringAsync().GetAwaiter().GetResult()).RootElement;
+                    if (!j.TryGetProperty("result", out var res)) continue;
+                    var texto = res.TryGetProperty("content", out var c) && c.GetArrayLength() > 0 && c[0].TryGetProperty("text", out var t) ? t.GetString() : "";
+                    if (res.TryGetProperty("isError", out var e) && e.GetBoolean())
                     {
-                        var r = http.PostAsync("http://localhost:" + puerto + "/mcp", new System.Net.Http.StringContent(cuerpo, System.Text.Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
-                        var j = JsonDocument.Parse(r.Content.ReadAsStringAsync().GetAwaiter().GetResult()).RootElement;
-                        if (j.TryGetProperty("result", out var res) && res.TryGetProperty("isError", out var e) && e.GetBoolean())
-                            Plugin.Decir("\n" + nombre + ": " + res.GetProperty("content")[0].GetProperty("text").GetString() + "\n");
-                        else { ok++; Plugin.Decir("\n" + hs.Count + " objeto(s) enviados a " + nombre + ".\n"); }
+                        Plugin.Decir("\n" + nombre + ": " + texto + "\n");
+                        continue;
                     }
+                    Plugin.Decir("\n" + hs.Count + " objeto(s) enviados a " + nombre + ".\n");
+                    // la respuesta trae la ventana del destino: pasa a ser la activa, con el cursor en su centro
+                    try { using (var d = JsonDocument.Parse(texto)) Foco.Traer(d.RootElement); } catch { }
+                    return;
                 }
                 catch (System.Exception) { }
             }
-            if (ok == 0) Plugin.Decir("\nNo está abierta la aplicación VinculosMetrado (VMT) ni Excel con el complemento de vínculos. Abre una de las dos y vuelve a intentarlo.\n");
+            Plugin.Decir("\nNo está abierto Excel con el complemento de vínculos ni la aplicación VinculosMetrado (VMT). Abre uno de los dos y vuelve a intentarlo.\n");
         }
+
+        // un solo cliente para todos los envíos: sin abrir conexiones nuevas cada vez
+        static readonly System.Net.Http.HttpClient Http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) };
 
         static int PuertoExcel()
         {

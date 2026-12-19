@@ -237,7 +237,7 @@ namespace VinculosMetrado
             centro.Children.Add(barraCeldas);
             ConfigurarTabla();
             vista = new VistaPartida(s, Pincel) { Zoom = pref.Zoom };
-            vista.Elegido += d => { SincronizarLista(d); CargarEditor(d); if (pref.IrAlSeleccionar) _ = Accion(() => IrA(d)); };
+            vista.Elegido += d => { SincronizarLista(d); CargarEditor(d); if (pref.IrAlSeleccionar) _ = Accion(() => IrA(d, traer: false)); };
             vista.Abrir += d => { CargarEditor(d); _ = Accion(() => IrA(d)); };
             tabs.Items.Add(new TabItem { Header = "Partida (formato original)", Content = vista });
             tabs.Items.Add(new TabItem { Header = "Lista de datos", Content = dg });
@@ -304,7 +304,7 @@ namespace VinculosMetrado
             dg.SelectionChanged += async (a, b) =>
             {
                 if (sincronizando) return;
-                if (dg.SelectedItem is FilaVista f) { vista?.Seleccionar(f.Dato); CargarEditor(f.Dato); if (pref.IrAlSeleccionar) await IrA(f.Dato); }
+                if (dg.SelectedItem is FilaVista f) { vista?.Seleccionar(f.Dato); CargarEditor(f.Dato); if (pref.IrAlSeleccionar) await IrA(f.Dato, traer: false); }
             };
             dg.MouseDoubleClick += async (a, b) => { if (dg.SelectedItem is FilaVista f) await Accion(() => IrA(f.Dato)); };
             var menu = new ContextMenu();
@@ -929,7 +929,7 @@ namespace VinculosMetrado
 
         // ============================================================ CAD
 
-        async Task IrA(DatoXl d, bool usarEditor = false)
+        async Task IrA(DatoXl d, bool usarEditor = false, bool traer = true)
         {
             if (!s.Cad.Conectado) { Estado("Sin conexión con AutoCAD."); return; }
             List<string> hs;
@@ -945,7 +945,7 @@ namespace VinculosMetrado
                 hs = s.Resultados.TryGetValue(d.Clave, out var r) ? r.Handles : new List<string>();
             }
             if (hs.Count == 0) { Estado(d.Etiqueta + ": la regla no encuentra objetos."); return; }
-            var j = await s.Cad.Ir(hs);
+            var j = await s.Cad.Ir(hs, traer);
             Estado(d.Etiqueta + ": " + hs.Count + " objeto(s) seleccionados en AutoCAD" +
                    (j.TryGetProperty("espacio", out var e) ? " · " + e.GetString() : "") +
                    (j.TryGetProperty("otrosEspacios", out var o) && o.GetInt32() > 0 ? " · " + o.GetInt32() + " en otro espacio" : ""));

@@ -397,7 +397,7 @@ namespace VinculosMetrado
                         await mostrar(d);
                         if (hs.Count == 0) { if (!s.Resultados.ContainsKey(d.Clave)) await s.Evaluar(new[] { d }); if (s.Resultados.TryGetValue(d.Clave, out var r)) hs = r.Handles; }
                     }
-                    return hs.Count == 0 ? (object)"Sin objetos." : await s.Cad.Ir(hs);
+                    return hs.Count == 0 ? (object)"Sin objetos." : await s.Cad.Ir(hs, false);
                 },
             },
             new Herramienta
@@ -424,7 +424,10 @@ namespace VinculosMetrado
                     if (desdeCad == null) throw new InvalidOperationException("La ventana no está lista.");
                     desdeCad(S(a, "accion") ?? "celdas", hs);
                     await Task.CompletedTask;
-                    return "ok";
+                    // AutoCAD (en primer plano) usa hwnd para traer esta ventana al frente y centrar el cursor
+                    long hwnd = 0;
+                    try { hwnd = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle.ToInt64(); } catch { }
+                    return new { ok = true, hwnd };
                 },
             },
             new Herramienta

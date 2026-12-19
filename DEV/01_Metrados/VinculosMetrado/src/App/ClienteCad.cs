@@ -92,6 +92,7 @@ namespace VinculosMetrado
             Producto = Str(j, "producto") + " " + VersionAnio(Str(j, "version"));
             Dibujo = Str(j, "dibujo") ?? "";
             if (j.TryGetProperty("factorSugerido", out var f) && f.ValueKind == JsonValueKind.Number) FactorSugerido = f.GetDouble();
+            LeerHwnd(j);
         }
 
         public async Task<JsonElement> Get(string ruta) => JsonDocument.Parse(await Verificar(await http.GetAsync(Base + ruta))).RootElement.Clone();
@@ -121,7 +122,29 @@ namespace VinculosMetrado
             return j.GetProperty("resultados").Deserialize<List<ResultadoEval>>(Json);
         }
 
-        public Task<JsonElement> Ir(IEnumerable<string> handles) => Post("/api/ir", new { handles = handles.ToList() });
+        /// <summary>Ventana principal del AutoCAD conectado (de /api/estado o /api/ir).</summary>
+        public long Hwnd { get; private set; }
+
+        /// <summary>Selecciona y encuadra los objetos en AutoCAD. Con traer=true, AutoCAD pasa a ser la ventana activa y el cursor va a su centro.</summary>
+        public async Task<JsonElement> Ir(IEnumerable<string> handles, bool traer = true)
+        {
+            // se trae AutoCAD antes del pedido (mientras quien llama aún está en primer plano, que es cuando Windows lo permite)
+            // y el encuadre se ve al momento; si aún no se conocía la ventana, se trae con la que devuelve la respuesta
+            bool traido = traer && TraerCad();
+            var j = await Post("/api/ir", new { handles = handles.ToList() });
+            LeerHwnd(j);
+            if (traer && !traido) TraerCad();
+            return j;
+        }
+
+        /// <summary>Pone AutoCAD al frente con el cursor en el centro de su ventana.</summary>
+        public bool TraerCad(bool centrarCursor = true) => Hwnd != 0 && Foco.Traer(new IntPtr(Hwnd), centrarCursor);
+
+        void LeerHwnd(JsonElement j)
+        {
+            if (j.ValueKind == JsonValueKind.Object && j.TryGetProperty("hwnd", out var h) && h.TryGetInt64(out long n) && n != 0) Hwnd = n;
+        }
+
         public Task<JsonElement> Resaltar(Dictionary<string, short> mapa) => Post("/api/resaltar", new { mapa });
         public Task<JsonElement> Contexto() => Get("/api/contexto");
 
@@ -137,14 +160,17 @@ namespace VinculosMetrado
             return j.GetProperty("handles").EnumerateArray().Select(x => x.GetString()).ToList();
         }
 
+        /// <summary>Pide designar objetos en AutoCAD: AutoCAD pasa al frente para que el usuario designe ahí mismo.</summary>
         public async Task<List<string>> Designar(string mensaje)
         {
+            TraerCad();
             var j = await Post("/api/designar", new { mensaje });
             return j.GetProperty("handles").EnumerateArray().Select(x => x.GetString()).ToList();
         }
 
         public async Task<List<double[]>> Zona()
         {
+            TraerCad();
             var j = await Post("/api/zona", new { });
             return j.GetProperty("puntos").EnumerateArray().Select(p => p.EnumerateArray().Select(x => x.GetDouble()).ToArray()).ToList();
         }

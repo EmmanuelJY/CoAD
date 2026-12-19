@@ -135,7 +135,12 @@ namespace VinculosMetradoExcel
                 var accion = (string)argsNodo["accion"] ?? "celdas";
                 var hs = argsNodo["handles"] is JsonArray a ? a.Select(x => (string)x).Where(x => !string.IsNullOrEmpty(x)).ToList() : new List<string>();
                 if (hs.Count == 0) { texto = "No se recibieron objetos."; error = true; }
-                else { _ = Vmx.EnMacro(() => Complemento.DesdeCad(accion, hs)); texto = "ok"; }
+                else
+                {
+                    _ = Vmx.EnMacro(() => Complemento.DesdeCad(accion, hs));
+                    // AutoCAD (que está en primer plano) usa hwnd para traer Excel al frente y centrar el cursor
+                    texto = JsonSerializer.Serialize(new { ok = true, hwnd = Vmx.HwndExcel });
+                }
             }
             else if (nombre == null || !herramientas.TryGetValue(nombre, out var h)) { texto = "Herramienta desconocida: " + nombre; error = true; }
             else

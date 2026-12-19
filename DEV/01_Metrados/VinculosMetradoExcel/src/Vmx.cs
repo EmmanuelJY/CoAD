@@ -57,7 +57,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.3.0";
+        public const string Version = "0.3.1";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -156,17 +156,23 @@ namespace VinculosMetradoExcel
             return tcs.Task;
         }
 
-        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        /// <summary>Ventana de Excel del libro activo. Se guarda en el hilo de Excel para poder responderla desde el servidor MCP
+        /// (AutoCAD la usa para traer Excel al frente: Windows solo deja cambiar de ventana al proceso que está en primer plano).</summary>
+        public static long HwndExcel;
 
+        public static void RecordarVentana()
+        {
+            try { HwndExcel = App.ActiveWindow?.Hwnd ?? App.Hwnd; } catch { try { HwndExcel = App.Hwnd; } catch { } }
+        }
+
+        /// <summary>Trae Excel al frente y lleva el cursor al centro de su ventana.</summary>
         public static void TraerExcel()
         {
             try
             {
-                var h = new IntPtr(App.ActiveWindow?.Hwnd ?? App.Hwnd);
+                RecordarVentana();
                 if (App.WindowState == Excel.XlWindowState.xlMinimized) App.WindowState = Excel.XlWindowState.xlNormal;
-                ShowWindow(h, 9);
-                SetForegroundWindow(h);
+                Foco.Traer(new IntPtr(HwndExcel));
             }
             catch { }
         }

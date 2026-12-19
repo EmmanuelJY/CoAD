@@ -310,7 +310,7 @@ namespace VinculosMetradoExcel
                     }
                     if (hs.Count == 0) return k != null ? "Celda seleccionada." : "Sin celda ni objetos.";
                     await LibroConCad();
-                    return await LibroVmt.Cad.Ir(hs);
+                    return await LibroVmt.Cad.Ir(hs, false);
                 },
             },
         };

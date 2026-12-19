@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.3: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.3.1: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -226,6 +226,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.3.1 | 2026-12-19 | Cambio de ventana: **Ir a objetos**, doble clic en un objeto y **Designar** ponen AutoCAD al frente con la vista centrada, los objetos seleccionados y el cursor en el centro. Desde la cinta de AutoCAD (**Agregar a la celda**, **Celdas del objeto**) Excel pasa al frente con la celda seleccionada y el cursor en el centro; los objetos van a la celda activa. El pedido de AutoCAD va primero a Excel y solo si no responde a la aplicación VMT. Requiere el conector 0.2.1. |
 | 0.3.0 | 2026-12-18 | Anclas para reglas, notas y avance (siguen a su celda y a la hoja renombrada). Análisis automático al abrir y al cambiar filas o columnas. Guardado seguro y espejo `.vmx.json`. Servidor MCP con herramientas para que Claude proponga vínculos. |
 | 0.2.0 | 2026-12-18 | Ventana Procesar objetos. Un `excel.json` junto al `.xll` tiene prioridad (uso portátil y pruebas). |
 | 0.1.0 | 2026-12-16 | Primera versión: cinta, panel lateral, datos en el libro, asistente de fórmulas, funciones de hoja y enlace bilateral con AutoCAD. |

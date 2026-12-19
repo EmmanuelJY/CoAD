@@ -58,7 +58,7 @@ namespace VinculosMetrado
             if (ext != null) Encuadrar(ed, ext.Value);
             ed.SetImpliedSelection(enEspacio.ToArray());
             try { Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView(); } catch { }
-            return new { ok = true, espacio, objetos = enEspacio.Count, faltan = handles.Count - ids.Count, otrosEspacios = ids.Count - enEspacio.Count };
+            return new { ok = true, espacio, objetos = enEspacio.Count, faltan = handles.Count - ids.Count, otrosEspacios = ids.Count - enEspacio.Count, hwnd = Ventana() };
         }
 
         public static object Seleccion()
@@ -138,7 +138,7 @@ namespace VinculosMetrado
             var doc = AcCore.DocumentManager.MdiActiveDocument;
             string producto = "";
             try { producto = Convert.ToString(AcCore.GetSystemVariable("PRODUCT")); } catch { }
-            if (doc == null) return new { producto, version = AcCore.Version.ToString(), conector = Plugin.Version, dibujo = (string)null };
+            if (doc == null) return new { producto, version = AcCore.Version.ToString(), conector = Plugin.Version, dibujo = (string)null, hwnd = Ventana() };
             var db = doc.Database;
             double factor = db.Insunits switch { UnitsValue.Centimeters => 0.01, UnitsValue.Millimeters => 0.001, _ => 1.0 };
             return new
@@ -146,7 +146,15 @@ namespace VinculosMetrado
                 producto, version = AcCore.Version.ToString(), conector = Plugin.Version,
                 dibujo = doc.Name, insunits = db.Insunits.ToString(), factorSugerido = factor,
                 layout = LayoutManager.Current.CurrentLayout, civil = AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "AeccDbMgd"),
+                hwnd = Ventana(),
             };
+        }
+
+        /// <summary>Ventana principal de AutoCAD, para que quien pide "ir" la traiga al frente (Windows solo deja hacerlo al proceso en primer plano).</summary>
+        public static long Ventana()
+        {
+            try { return Autodesk.AutoCAD.ApplicationServices.Application.MainWindow.Handle.ToInt64(); }
+            catch { try { return System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle.ToInt64(); } catch { return 0; } }
         }
 
         public static object Capas()
