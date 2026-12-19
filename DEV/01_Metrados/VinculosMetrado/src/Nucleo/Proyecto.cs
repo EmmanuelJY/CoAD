@@ -1,0 +1,171 @@
+// Proyecto de vínculos (archivo <excel>.vmt.json junto al Excel): reglas por celda, reubicación por huella e informe CSV.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace VinculosMetrado
+{
+    public sealed class CeldaProyecto
+    {
+        public string Clave { get; set; } = "";       // "M. PTE 05!F104" o "M. PTE 05!F31.2"
+        public string Huella { get; set; } = "";
+        public string Partida { get; set; } = "";
+        public string Elemento { get; set; } = "";
+        public string Encabezado { get; set; } = "";
+        public Regla Regla { get; set; } = new Regla();
+        public double? UltimoValor { get; set; }       // último valor medido
+        public DateTime? Escrito { get; set; }         // última vez que se escribió en el Excel
+    }
+
+    /// <summary>
+    /// Proyecto de metrado: el Excel (plantilla), la hoja, el DWG fuente y la regla de cada celda.
+    /// Las reglas son portables: la misma plantilla sirve para otro DWG.
+    /// </summary>
+    public sealed class Proyecto
+    {
+        public int Version { get; set; } = 1;
+        public string Excel { get; set; } = "";        // nombre del archivo (relativo a la carpeta del proyecto)
+        public string Hoja { get; set; } = "";
+        public string Dwg { get; set; } = "";          // último DWG usado (informativo)
+        public Config Config { get; set; } = new Config();
+        public List<CeldaProyecto> Celdas { get; set; } = new List<CeldaProyecto>();
+
+        [JsonIgnore] public string Ruta;
+
+        public static string RutaDe(string excel) => Path.Combine(Path.GetDirectoryName(excel) ?? "", Path.GetFileNameWithoutExtension(excel) + ".vmt.json");
+
+        static readonly JsonSerializerOptions Opciones = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() },
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            AllowTrailingCommas = true,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+            PropertyNameCaseInsensitive = true,
+        };
+
+        public string AJson() => JsonSerializer.Serialize(this, Opciones);
+        public static Proyecto DeJson(string json) => JsonSerializer.Deserialize<Proyecto>(json, Opciones) ?? new Proyecto();
+        public static string ReglaAJson(Regla r) => JsonSerializer.Serialize(r, Opciones);
+        public static Regla ReglaDeJson(string json) => JsonSerializer.Deserialize<Regla>(json, Opciones);
+
+        /// <summary>Abre el proyecto del Excel, o crea uno vacío si no existe.</summary>
+        public static Proyecto Abrir(string excel)
+        {
+            var ruta = RutaDe(excel);
+            var p = File.Exists(ruta) ? DeJson(File.ReadAllText(ruta, Encoding.UTF8)) : new Proyecto { Excel = Path.GetFileName(excel) };
+            p.Ruta = ruta;
+            return p;
+        }
+
+        /// <summary>Guarda con escritura atómica (archivo temporal y reemplazo), conservando el anterior como .bak.</summary>
+        public void Guardar()
+        {
+            if (string.IsNullOrEmpty(Ruta)) throw new InvalidOperationException("El proyecto no tiene ruta.");
+            var tmp = Ruta + ".tmp";
+            File.WriteAllText(tmp, AJson(), new UTF8Encoding(false));
+            if (File.Exists(Ruta)) File.Replace(tmp, Ruta, Ruta + ".bak");
+            else File.Move(tmp, Ruta);
+        }
+
+        public CeldaProyecto Celda(string clave) => Celdas.FirstOrDefault(c => string.Equals(c.Clave, clave, StringComparison.OrdinalIgnoreCase));
+
+        public CeldaProyecto Poner(DatoXl d, Regla r)
+        {
+            var c = Celda(d.Clave);
+            if (c == null) { c = new CeldaProyecto { Clave = d.Clave }; Celdas.Add(c); }
+            c.Huella = d.Huella; c.Partida = d.Partida?.Codigo ?? ""; c.Elemento = d.Descripcion; c.Encabezado = d.Encabezado;
+            r.Sub = d.Sub;
+            c.Regla = r;
+            return c;
+        }
+
+        public bool Quitar(string clave) => Celdas.RemoveAll(c => string.Equals(c.Clave, clave, StringComparison.OrdinalIgnoreCase)) > 0;
+
+        /// <summary>
+        /// Une cada celda del proyecto con su dato del Excel. Si en la celda ya no está el mismo dato (se insertaron
+        /// filas), busca el dato con la misma huella y mueve la regla. Devuelve los movidos y los huérfanos.
+        /// </summary>
+        public (Dictionary<CeldaProyecto, DatoXl> union, List<(CeldaProyecto c, string antes)> movidos, List<CeldaProyecto> huerfanos)
+            Unir(IEnumerable<DatoXl> datos)
+        {
+            var porClave = new Dictionary<string, DatoXl>(StringComparer.OrdinalIgnoreCase);
+            var porHuella = new Dictionary<string, DatoXl>(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in datos)
+            {
+                porClave[d.Clave] = d;
+                var kh = d.Hoja + "|" + d.Huella;
+                if (!porHuella.ContainsKey(kh)) porHuella[kh] = d;
+            }
+            var union = new Dictionary<CeldaProyecto, DatoXl>();
+            var movidos = new List<(CeldaProyecto, string)>();
+            var huerfanos = new List<CeldaProyecto>();
+            foreach (var c in Celdas)
+            {
+                var hoja = c.Clave.Contains("!") ? c.Clave.Substring(0, c.Clave.LastIndexOf('!')) : "";
+                porClave.TryGetValue(c.Clave, out var d);
+                if (d != null && (string.IsNullOrEmpty(c.Huella) || d.Huella == c.Huella)) { union[c] = d; continue; }
+                if (!string.IsNullOrEmpty(c.Huella) && porHuella.TryGetValue(hoja + "|" + c.Huella, out var d2) && !union.Values.Contains(d2))
+                {
+                    movidos.Add((c, c.Clave));
+                    c.Clave = d2.Clave;
+                    union[c] = d2;
+                    continue;
+                }
+                if (d != null) { union[c] = d; continue; }   // celda libre o con otro contenido: se conserva
+                huerfanos.Add(c);
+            }
+            return (union, movidos, huerfanos);
+        }
+    }
+
+    // ======================================================= informe
+
+    public sealed class FilaInforme
+    {
+        public DatoXl Dato;
+        public CeldaProyecto Celda;
+        public double? Medido;
+        public EstadoDato Estado;
+        public int Objetos;
+        public string Capas = "";
+    }
+
+    public static class Informe
+    {
+        public static string Csv(IEnumerable<FilaInforme> filas, string excel, string dibujo)
+        {
+            var c = CultureInfo.CurrentCulture;
+            string N(double? v) => v == null ? "" : v.Value.ToString("0.###", c);
+            string Q(string s)
+            {
+                s = s ?? "";
+                return s.IndexOfAny(new[] { ';', '"', '\n', '\r' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+            }
+            var sb = new StringBuilder();
+            sb.AppendLine("# VinculosMetrado " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " · Excel: " + Path.GetFileName(excel ?? "") + " · Dibujo: " + Path.GetFileName(dibujo ?? ""));
+            sb.AppendLine("Partida;Celda;Grupo;Elemento;Columna;Unidad;Valor Excel;Valor medido;Diferencia;Dif %;Estado;Regla;Objetos;Capas;Estado regla;Autor;Motivo");
+            foreach (var f in filas)
+            {
+                var d = f.Dato;
+                var r = f.Celda?.Regla;
+                double? dif = f.Medido == null ? (double?)null : f.Medido.Value - d.Valor;
+                double? pct = dif == null || Math.Abs(d.Valor) < 1e-9 ? (double?)null : dif.Value / d.Valor * 100;
+                sb.AppendLine(string.Join(";", new[]
+                {
+                    Q(d.Partida?.Codigo), Q(d.Etiqueta), Q(d.Grupo), Q(d.Elemento), Q(d.Encabezado), Q(d.Unidad),
+                    N(d.Valor), N(f.Medido), N(dif), pct == null ? "" : pct.Value.ToString("0.0", c), Q(Comparar.Texto(f.Estado).Substring(2)),
+                    Q(r?.Resumen()), r == null ? "" : f.Objetos.ToString(), Q(f.Capas),
+                    r == null ? "" : (r.Estado == EstadoRegla.Confirmada ? "confirmada" : "propuesta"), Q(r?.Autor), Q(r?.Motivo),
+                }));
+            }
+            return sb.ToString();
+        }
+    }
+}

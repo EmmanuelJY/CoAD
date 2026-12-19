@@ -1,0 +1,238 @@
+# VinculosMetrado 0.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+
+Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
+
+No busca objetos cuyo valor se parezca al del Excel: la propuesta preliminar (del motor o de Claude) se hace por criterio, y el usuario la revisa en los dos sentidos, de la celda a los objetos y del objeto a las celdas.
+
+Tiene tres piezas:
+
+| Pieza | Qué hace |
+|---|---|
+| **Conector** (`VinculosMetrado.Conector.dll`, dentro de AutoCAD / Civil 3D) | Agrega el panel **Vínculos de metrado** a la pestaña **CoAD** de la cinta. Lee los objetos y sus medidas, evalúa reglas, selecciona y encuadra objetos (cambia de layout si hace falta), pide designar objetos o una zona y resalta por color sin modificar el dibujo. Sirve una API local en `http://localhost:7797` (2027), `7796` (2026) o `7795` (2025). |
+| **Aplicación** (`VinculosMetrado.exe`) | Muestra las partidas, cada partida con el formato original del Excel y el editor de reglas con vista previa. Modo claro, nocturno o según Windows. Escribe en el Excel por COM. |
+| **MCP** (servidor dentro de la aplicación, `http://localhost:7790/mcp`) | Permite a Claude ver y editar lo que muestra la aplicación: proponer y cambiar reglas, medir, ir a objetos y preparar la escritura. |
+
+Para trabajar desde el propio Excel está el complemento aparte [VinculosMetradoExcel](../VinculosMetradoExcel/README.md). Usa el mismo núcleo y el mismo conector, y guarda las reglas, el avance y las notas dentro del libro. Los comandos `VMTCELDAS` y `VMTAGREGAR` avisan a la aplicación y al complemento, y basta con que uno de los dos esté abierto.
+
+Diseño y decisiones: [DISENO.md](DISENO.md).
+
+## Requisitos
+
+- AutoCAD o Civil 3D 2025, 2026 o 2027 (Windows 64 bits).
+- .NET 8 Desktop Runtime para la aplicación (lo instalan AutoCAD 2025 y 2026; con solo AutoCAD 2027 puede hacer falta instalarlo).
+- Microsoft Excel, solo para escribir en el Excel. Leer el Excel no necesita Excel.
+
+## Instalación
+
+1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
+2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.0 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
+
+Para que Claude Code use el MCP:
+
+```powershell
+claude mcp add --transport http vinculos-metrado http://localhost:7790/mcp
+```
+
+## Cómo se trabaja
+
+1. **Abrir** y elegir la hoja de metrado. Por defecto se usa la primera hoja que empieza por `M.`.
+2. Elegir el dibujo en **Dibujo**: lista los AutoCAD / Civil 3D abiertos con el conector. Con `↻` se vuelve a buscar.
+3. Elegir una partida a la izquierda. Al centro se ve **la partida con el formato original del Excel**: solo sus filas, con los mismos anchos, colores, bordes, letras, celdas combinadas y formato de número. La pestaña **Lista de datos** muestra lo mismo en tabla, con valor del Excel, medido, diferencia, estado, regla y autor.
+4. **Proponer**: el motor propone reglas por criterio para las celdas sin regla de la partida, usando:
+   - el catálogo de capas de NomCapas (por ejemplo `503.<X>` → `*-*-CON*`);
+   - los nombres de capa y de bloque del dibujo;
+   - el texto del grupo, por ejemplo "ESTRIBO IZQUIERDO", si existe en el dibujo.
+
+   Las reglas propuestas quedan como **propuesta**.
+5. Revisar cada celda en el editor de la derecha. Cada cambio se mide al momento y los objetos se resaltan en AutoCAD. **Ir a objetos** los selecciona y encuadra.
+6. **Confirmar** las reglas correctas. Solo las confirmadas se escriben en el Excel.
+7. **Escribir** muestra el plan (celda, antes, después) y pide aceptar.
+
+Cualquier celda se puede vincular, aunque no esté en una columna de medida: haz clic en ella en la vista de la partida, o escríbela en **Otra celda** (`F45`, `F31.2`). Las columnas de medida aparecen solas en su partida.
+
+### Vista de la partida
+
+- Muestra solo las filas de la partida, con el formato original. **Encabezado de la hoja** añade las filas de título de la hoja.
+- La **esquina de color** de cada dato vinculable indica el estado. La gris indica que no tiene regla. Pasa el ratón para ver el valor medido y la regla.
+- **Clic**: elige la celda y la abre en el editor. Si la celda tiene varios números dentro de una fórmula (`=AVERAGE(7.36,6.94)`), se elige cuál.
+- **Doble clic**: va a los objetos en AutoCAD.
+- **Ver valores medidos**: cambia los valores de los datos por lo medido, en azul.
+- **Zoom**: con el deslizador o con Ctrl + rueda.
+
+### Objetos a considerar y propiedades
+
+En el editor, **Objetos a considerar** lista las clases de objeto del dibujo con su cantidad, por ejemplo `DIMENSION`, `MULTILEADER`, `INSERT`, `LWPOLYLINE`, `HATCH`, `3DSOLID`, `AECC_ALIGNMENT` o `AECC_TIN_VOLUME_SURFACE`. **↻ del dibujo** la vuelve a leer, limitada a las capas escritas arriba. Sin conexión se muestra una lista de referencia.
+
+**Propiedades de esos objetos** lista lo que el conector lee de los objetos marcados, con cuántos lo tienen y ejemplos de valores:
+
+| Objeto | Propiedades |
+|---|---|
+| Cotas | `Medicion`, `TextoCota`, `TipoCota` (Rotated, Aligned, Radial…), `EstiloCota` |
+| Directrices múltiples | `Texto`, `Valor` (el número del texto), atributos del bloque, `EstiloDirectriz` |
+| Bloques | Atributos, propiedades dinámicas, `EscalaX/Y/Z`, `Rotacion` |
+| Polilíneas | `Longitud`, `Area`, `Vertices`, `Elevacion`, `AnchoConstante` |
+| Círculos y arcos | `Radio`, `Diametro`, `AnguloTotal` |
+| Sombreados | `Area`, `Patron`, `Escala` |
+| Sólidos | `Volumen`, `AreaSuperficie` |
+| Textos | `Texto`, `Valor`, `Altura`, `Estilo` |
+| Civil 3D | Todas sus propiedades simples (`Length`, `StartingStation`, `Area2D`, `Name`…). En superficies de volumen, también `Corte`, `Relleno` y `Neto`. |
+| Todos | `Color`, `TipoLinea` |
+
+Uso de la lista:
+
+- **Doble clic** en una propiedad la mide: medida **Propiedad**, o longitud, área o volumen si es una de esas.
+- **Clic derecho** la agrega al **filtro por propiedad**.
+
+### Estados
+
+| Estado | Significado |
+|---|---|
+| Sin regla | La celda no tiene vínculo. |
+| Propuesta | La regla es una propuesta (del motor, de Claude o tuya) pendiente de confirmar. |
+| OK | Lo medido coincide con el Excel dentro de la tolerancia: 0.05 o 0.1 %, lo que sea mayor. |
+| Difiere | Lo medido no coincide. |
+| Sin objetos | La regla no encuentra objetos. |
+
+### La regla de una celda
+
+| Campo | Uso |
+|---|---|
+| Capas | Patrones con `*` y `?`; la coma separa opciones, `!` excluye y `=` exige coincidencia exacta. Ejemplo: `*-EXC*, !*TXT*`. No distingue mayúsculas ni tildes. |
+| Objetos a considerar | Clases DXF del dibujo, por ejemplo `DIMENSION`, `MULTILEADER` o `AECC_*`. Vacío = todas. |
+| Filtro por propiedad | Cláusulas separadas por `;`: `TipoCota=Rotated; Medicion>0.5; TIPO=ZAP*`. Con `=` y `!=` el valor es un patrón; `>`, `<`, `>=` y `<=` comparan números. |
+| Tipos genéricos | Agrupaciones del motor (línea, polilínea, cota, directriz…). Se combinan con los objetos. |
+| Bloques | Nombre del bloque. En los dinámicos, el nombre del bloque original. |
+| Espacio | `Model`, el nombre de un layout o un patrón. Vacío = todos. |
+| Zona | Polilínea cerrada o puntos marcados en AutoCAD. Cuenta el objeto cuyo centro cae dentro. |
+| Texto cercano | El objeto cuenta solo si hay cerca un texto que cumple el patrón (radio en m). |
+| Solo visibles | Ignora objetos en capas apagadas o inutilizadas. |
+| Objetos a mano | Handles elegidos con **Designar…** o **+ selección**. Se suman al criterio. |
+| Medida | Longitud, área, volumen, conteo, valor (cotas y números en textos) o propiedad (atributo o propiedad dinámica). **Auto** usa la unidad de la columna. |
+| Combinar | Suma, promedio, conteo o máximo. |
+| Factor / Dec. | Multiplicador final (número de veces, dos caras) y redondeo. |
+
+El conteo cuenta **una vez por posición distinta** (directiva de metrados): dos bloques en el mismo punto cuentan uno.
+
+Las unidades del dibujo se convierten con el factor del proyecto (**Preferencias**): 1 = m, 0.01 = cm, 0.001 = mm. Al conectar se sugiere según `INSUNITS`.
+
+### Del objeto a la celda
+
+Selecciona objetos en AutoCAD y pulsa **Objeto → celdas** en la aplicación, o **Celdas del objeto** en la cinta: se marcan las celdas que los usan y se salta a la primera.
+
+### Cinta de AutoCAD y Civil 3D
+
+El panel **Vínculos de metrado** está en la pestaña **CoAD**, la misma que usan los demás plugins CoAD. Se vuelve a crear si se cambia de espacio de trabajo.
+
+| Botón | Comando | Qué hace |
+|---|---|---|
+| Vínculos de metrado | `VMT` | Abre la aplicación conectada a este dibujo. |
+| Celdas del objeto | `VMTCELDAS` | Designa objetos y la aplicación muestra las celdas que los usan. |
+| Agregar a la celda | `VMTAGREGAR` | Designa objetos y se agregan como fuente de la celda abierta en la aplicación. |
+| Quitar resaltado | `VMTLIMPIAR` | Quita los colores del resaltado. |
+| Conector | `VMTCONECTOR` | Estado del conector. |
+| Volcar objetos | `VMTVOLCAR` | Revisión de lo que lee el conector. |
+| Ayuda | `VMTAYUDA` | Lista de comandos. |
+
+Si hay objetos seleccionados antes de pulsar, se usan esos. La aplicación debe estar abierta. Responde enseguida y hace el trabajo después, así AutoCAD no se queda esperando.
+
+### Aspecto y modo nocturno
+
+- El botón de la luna o el sol, arriba a la derecha, cambia entre modo claro y nocturno. En **Preferencias** también está **Sistema**, que sigue el modo de Windows y cambia solo.
+- En modo nocturno, la hoja de la partida usa papel oscuro: el texto y los bordes negros pasan a claros. Las celdas con relleno de color conservan sus colores originales.
+- La barra de título de la ventana también se oscurece en Windows 10 y 11.
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `VMT` | Abre la aplicación conectada a este AutoCAD. |
+| `VMTCELDAS` | Objeto → celdas: la aplicación muestra qué celdas usan los objetos designados. |
+| `VMTAGREGAR` | Agrega los objetos designados como fuente de la celda abierta en la aplicación. |
+| `VMTLIMPIAR` | Quita el resaltado de objetos. |
+| `VMTCONECTOR` | Muestra el estado del conector y lo reinicia si está detenido. |
+| `VMTVOLCAR` | Vuelca a `%TEMP%\VinculosMetrado_objetos.json` los objetos tal como los lee el conector, para revisar medidas, capas y espacios. |
+| `VMTAYUDA` | Lista los comandos. |
+
+## Herramientas MCP
+
+| Herramienta | Qué hace |
+|---|---|
+| `vmt_estado`, `vmt_partidas`, `vmt_celdas` | Ver el Excel, sus partidas y sus celdas con valor, regla y estado. |
+| `vmt_capas`, `vmt_clases`, `vmt_objetos` | Conocer el dibujo: capas, bloques, layouts, clases de objeto con sus propiedades, y objetos con sus medidas. |
+| `vmt_regla_ver`, `vmt_regla_poner`, `vmt_regla_quitar` | Leer y editar reglas. Lo que pone Claude queda como propuesta. |
+| `vmt_proponer`, `vmt_probar`, `vmt_confirmar` | Proponer por criterio, medir y confirmar (solo si el usuario lo pide). |
+| `vmt_ir`, `vmt_celdas_de_objeto` | Ir a los objetos de una celda y ver qué celdas usan un objeto. |
+| `vmt_desde_cad` | Lo usa la cinta de AutoCAD (`VMTCELDAS`, `VMTAGREGAR`). |
+| `vmt_config` | Cambiar el factor de unidades y las tolerancias. |
+| `vmt_escribir` | Sin `confirmar=true` devuelve solo el plan; con él escribe (respaldo, comentario y color). |
+| `vmt_informe` | Guarda el informe CSV junto al Excel. |
+
+Las herramientas corren en la ventana: lo que cambia Claude se ve al momento.
+
+## Dónde se guardan los datos
+
+- **Reglas**: `<excel>.vmt.json` junto al Excel, como JSON legible. Cada regla guarda su celda y una **huella** de la partida, el grupo, el elemento y la columna. Si se insertan filas en el Excel, al abrirlo la regla se mueve sola a su nueva celda y se avisa.
+- **Preferencias de la aplicación**: `%APPDATA%\VinculosMetrado\preferencias.json` (tema, tamaño de letra, resaltado, vista previa y puerto MCP).
+- **El DWG no se modifica.** El resaltado usa un *overrule* de dibujo y desaparece al cerrar.
+
+## Escritura en el Excel
+
+La escritura sigue la directiva de metrados:
+
+- Se escribe **por COM**. Si el libro ya está abierto en Excel, se escribe ahí y el usuario guarda cuando lo revise.
+- Antes de la primera escritura de la sesión se hace un **respaldo idéntico, verificado por hash**, en `_RESPALDO_antes_vinculos_AAAAMMDD` junto al Excel.
+- Solo se escriben reglas **confirmadas**, y solo cuando el valor medido cambia.
+- Si el dato es un número dentro de una fórmula (`=AVERAGE(7.36,6.94)`, celda `F31.2`), se cambia ese número y la fórmula se conserva.
+- Cada celda escrita lleva un **comentario** con el valor anterior, el DWG, la regla y el número de objetos. Si está activado en Preferencias, se pinta azul claro `RGB(221,235,247)`, el color de dato directo del plano.
+
+## Informe
+
+**Informe CSV** (o `vmt_informe`) guarda, por celda, estos datos separados por `;`:
+
+- partida, celda, grupo, elemento y columna;
+- valor del Excel, valor medido y diferencia;
+- estado, regla, objetos y capas;
+- autor y motivo.
+
+## Qué está probado y qué no
+
+| Probado | Cómo |
+|---|---|
+| Lectura del Excel, detección de partidas y unidades, reglas, objetos y filtros por propiedad, formato de número, propuesta, proyecto e informe | 81 pruebas automáticas (`tests/Pruebas`). |
+| Análisis de un metrado real de puente | 35 partidas detectadas en la hoja `M. PTE xx`, con bloques de partidas compartidas y números dentro de fórmulas. |
+| Lectura de objetos y evaluación de reglas dentro de AutoCAD 2027 | `accoreconsole` en un dibujo nuevo, con dos casos. Regla de capa, tipo y texto cercano: da los 50 m² esperados. Cotas y directriz múltiple: `DIMENSION` + `TipoCota=Rotated` + `Medicion` suma 10 + 5 = 15 y deja fuera la alineada; la directriz se lee con `Valor` 4.25. |
+| Vista de la partida con formato original | Con el metrado de puente: rellenos, bordes, combinadas, columnas ocultas y formato de número. |
+| Aplicación y MCP | Abiertos con el metrado real: partidas, celdas, regla puesta por MCP (aparece al instante en la ventana) e informe. |
+| Conexión con AutoCAD 2027 abierto | La aplicación se conectó a un dibujo real y leyó sus clases de objeto y propiedades (`/api/clases`). |
+| Modo claro y nocturno | Capturas de la aplicación en los dos modos. Pedido `vmt_desde_cad` con la acción "agregar". |
+| Carga del conector 0.2 | `accoreconsole` 2027: carga sin la cinta, que no existe ahí, y los comandos responden. |
+
+Falta probar, con AutoCAD abierto y la interfaz:
+
+- la cinta dentro de AutoCAD y Civil 3D con interfaz, y los botones `VMTCELDAS` y `VMTAGREGAR`;
+- la API HTTP del conector: medir, ir a objetos, designar, zona y resaltar;
+- Civil 3D (superficies, alineamientos y corredores por reflexión);
+- la escritura por COM en un Excel de prueba.
+
+## Desinstalar
+
+`Desinstalar.bat` quita el bundle. Las reglas (`.vmt.json`) y las preferencias no se tocan.
+
+## Compilar desde el código fuente
+
+```powershell
+.\Compilar.ps1
+```
+
+`Compilar.ps1` compila el conector para 2025, 2026 y 2027, la aplicación (net8.0-windows) y las pruebas, y arma `VinculosMetrado.bundle`.
+
+Los intermedios de la aplicación van a `%TEMP%\VinculosMetrado\obj`: en una carpeta sincronizada con Google Drive, la creación del `.exe` falla.
+
+| Carpeta | Contenido |
+|---|---|
+| `src/Nucleo` | Sin AutoCAD: lectura del .xlsx, partidas, reglas, motor y proyecto. La comparten el conector, la aplicación y las pruebas. |
+| `src/Conector` | Plugin de AutoCAD: API local, lector de objetos y acciones. |
+| `src/App` | Aplicación WPF, sesión, MCP y escritura en Excel. |
+| `tests/Pruebas` | Pruebas del núcleo. Con `--excel <ruta>` vuelca el análisis de un metrado real. |

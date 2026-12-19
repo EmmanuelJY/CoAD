@@ -1,0 +1,154 @@
+﻿// Estado global del complemento: Excel, libros con VMT, paneles por ventana, preferencias y ayudas para correr código en el hilo de Excel.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using ExcelDna.Integration;
+using ExcelDna.Integration.CustomUI;
+using VinculosMetrado;
+using Excel = Microsoft.Office.Interop.Excel;
+
+namespace VinculosMetradoExcel
+{
+    public sealed class PreferenciasVmx
+    {
+        public string Tema { get; set; } = "Sistema";
+        public bool ResaltarEnCad { get; set; } = true;
+        public bool IrAlSeleccionar { get; set; } = false;
+        public bool PintarAzul { get; set; } = true;
+        public bool MedirAlSeleccionar { get; set; } = true;
+        public int Puerto { get; set; } = Escucha.PuertoPorDefecto;
+
+        static string Ruta => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VinculosMetrado", "excel.json");
+
+        public static PreferenciasVmx Cargar()
+        {
+            try { if (File.Exists(Ruta)) return JsonSerializer.Deserialize<PreferenciasVmx>(File.ReadAllText(Ruta)) ?? new PreferenciasVmx(); } catch { }
+            return new PreferenciasVmx();
+        }
+
+        public void Guardar()
+        {
+            try { Directory.CreateDirectory(Path.GetDirectoryName(Ruta)); File.WriteAllText(Ruta, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); } catch { }
+        }
+    }
+
+    public static class Vmx
+    {
+        public const string Version = "0.1.0";
+        public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
+        public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
+        public static readonly ResourceDictionary Recursos = new ResourceDictionary();
+        static readonly Dictionary<string, LibroVmt> libros = new Dictionary<string, LibroVmt>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<int, (CustomTaskPane ctp, PanelVmt panel)> paneles = new Dictionary<int, (CustomTaskPane, PanelVmt)>();
+        public static Cinta Cinta;
+
+        public static System.Windows.Threading.Dispatcher Ui;
+
+        /// <summary>Corre una tarea en el hilo de Excel con el contexto de WPF, para que cada await vuelva a ese hilo.</summary>
+        public static void EnUi(Func<Task> f)
+        {
+            (Ui ?? System.Windows.Threading.Dispatcher.CurrentDispatcher).InvokeAsync(async () =>
+            {
+                try { await f(); } catch (Exception ex) { Registro.Log(ex.ToString()); }
+            });
+        }
+
+        public static void IniciarTema()
+        {
+            Ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            Tema.Destino = Recursos;
+            Tema.Aplicar(Pref.Tema);
+        }
+
+        // ------------------------------------------------------------ libros
+
+        public static string Clave(Excel.Workbook wb) { try { return wb.FullName; } catch { return wb.Name; } }
+
+        public static LibroVmt Libro(Excel.Workbook wb)
+        {
+            if (wb == null) return null;
+            var k = Clave(wb);
+            if (!libros.TryGetValue(k, out var lv) || !EsMismo(lv.Wb, wb)) { lv = new LibroVmt(wb); libros[k] = lv; }
+            return lv;
+        }
+
+        static bool EsMismo(Excel.Workbook a, Excel.Workbook b) { try { return a.FullName == b.FullName; } catch { return false; } }
+
+        public static LibroVmt LibroPorNombre(string nombre) =>
+            libros.Values.FirstOrDefault(l => { try { return string.Equals(l.Wb.Name, nombre, StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+
+        public static LibroVmt Actual { get { try { return Libro(App.ActiveWorkbook); } catch { return null; } } }
+
+        public static void Olvidar(Excel.Workbook wb) { try { libros.Remove(Clave(wb)); } catch { } }
+
+        // ------------------------------------------------------------ paneles (uno por ventana de Excel)
+
+        static int Ventana() { try { return App.ActiveWindow?.Hwnd ?? 0; } catch { return 0; } }
+
+        public static PanelVmt Panel => paneles.TryGetValue(Ventana(), out var p) && p.ctp.Visible ? p.panel : null;
+
+        public static bool PanelVisible => paneles.TryGetValue(Ventana(), out var p) && p.ctp.Visible;
+
+        public static void MostrarPanel(bool ver)
+        {
+            int h = Ventana();
+            if (!paneles.TryGetValue(h, out var p))
+            {
+                if (!ver) return;
+                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "Vínculos de metrado");
+                ctp.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
+                ctp.Width = 430;
+                var host = (PanelHost)ctp.ContentControl;
+                p = (ctp, host.Panel);
+                paneles[h] = p;
+                ctp.VisibleStateChange += _ => Cinta?.Invalidar();
+            }
+            p.ctp.Visible = ver;
+            if (ver) p.panel.AlActivar();
+            Cinta?.Invalidar();
+        }
+
+        // ------------------------------------------------------------ hilo de Excel
+
+        /// <summary>Corre en el hilo de Excel cuando Excel esté listo (fuera del modo edición de celda).</summary>
+        public static Task EnMacro(Action a)
+        {
+            var tcs = new TaskCompletionSource<bool>();
+            ExcelAsyncUtil.QueueAsMacro(() =>
+            {
+                try { a(); tcs.SetResult(true); }
+                catch (Exception ex) { tcs.SetException(ex); }
+            });
+            return tcs.Task;
+        }
+
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+
+        public static void TraerExcel()
+        {
+            try
+            {
+                var h = new IntPtr(App.ActiveWindow?.Hwnd ?? App.Hwnd);
+                if (App.WindowState == Excel.XlWindowState.xlMinimized) App.WindowState = Excel.XlWindowState.xlNormal;
+                ShowWindow(h, 9);
+                SetForegroundWindow(h);
+            }
+            catch { }
+        }
+
+        /// <summary>Selecciona una celda de un libro (cambia de hoja si hace falta).</summary>
+        public static void IrACelda(LibroVmt lv, int fila, int col, string hoja = null)
+        {
+            var ws = (Excel.Worksheet)lv.Wb.Worksheets[hoja ?? lv.Hoja];
+            ((Excel._Workbook)lv.Wb).Activate();
+            ((Excel._Worksheet)ws).Activate();
+            ((Excel.Range)ws.Cells[fila, col]).Select();
+        }
+    }
+}

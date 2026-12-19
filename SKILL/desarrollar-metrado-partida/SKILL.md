@@ -12,6 +12,7 @@ Todo en español. El detalle está en las directivas, que son documentos vivos e
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1018A_SUMIDERO_PARA_PUENTE.md`: sumideros.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`: apoyos, baranda, junta, anclajes, placa y prueba de carga.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`: veredas, riego de liga, asfalto MAC, New Jersey y solados.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`: trazo, topografía y replanteo de puentes.
 
 Si la partida no tiene directiva propia, se crea una copia de la general con las reglas del elemento y se nombra con el código de la partida: `DIRECTIVAS_REVISION_METRADOS_<COD>_<NOMBRE>.md`.
 
@@ -20,7 +21,7 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 - **Obligatorios, sin ellos no se empieza:** partida (código, nombre y unidad), archivo y hoja del Excel, DWG de cada puente, **tipo de proceso**, carpeta de respaldos, fuente de verdad (el plano) y regla de visibilidad.
 - **Necesarios según la partida:** vista donde se cuenta o mide, dato a verificar, qué manda al medir (por defecto, la acotación), anotaciones que señalan un elemento, convención de lados y estructura del Excel.
 - **Opcionales:** umbral de cambio fuerte, registro en Notion, copias de la directiva.
-- La tabla `Claude.xlsx` de la carpeta de los Excel relaciona cada puente con su DWG y su Excel. Si falta un obligatorio, se pregunta una sola vez.
+- La tabla `CONTROL_METRADOS.xlsx` (hoja `PUENTES`) de la carpeta de los Excel relaciona cada puente con su DWG, su Excel y su modo (`REV`/`ACT`); las hojas `AVANCE` y `LOG` registran el estado por partida y el historial cronológico. Si falta un obligatorio, se pregunta una sola vez.
 
 ## 2. Tipo de proceso (sección 1)
 
@@ -54,8 +55,9 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 
 1. El Excel con cambios, colores y comentarios.
 2. Un resumen por puente con los cambios, las celdas marcadas y lo que debe revisarse.
-3. Opcional: una página en la base Observation de Notion.
-4. Registrar lo aprendido en la directiva (historial y lecciones) y sincronizar las copias.
+3. Actualizar las hojas `AVANCE` y `LOG` en `CONTROL_METRADOS.xlsx` (en la carpeta del proyecto, nunca en CoAD).
+4. Opcional: una página en la base Observation de Notion.
+5. Registrar lo aprendido en la directiva (historial y lecciones) y sincronizar las copias.
 
 ## 6. Lecciones que ya costaron un error
 
