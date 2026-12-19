@@ -581,7 +581,7 @@ namespace VinculosMetrado
             var b = File.ReadAllBytes(ruta);
             string t;
             try { t = new UTF8Encoding(false, true).GetString(b).TrimStart('﻿'); }
-            catch (DecoderFallbackException) { t = Encoding.Latin1.GetString(b); }
+            catch (DecoderFallbackException) { t = Encoding.GetEncoding(28591).GetString(b); }   // Latin-1 (también en .NET Framework, AutoCAD 2024)
             var c = Leer(t);
             c.Ruta = ruta;
             return c;

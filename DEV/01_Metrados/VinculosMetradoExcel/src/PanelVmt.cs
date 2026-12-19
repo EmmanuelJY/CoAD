@@ -938,8 +938,10 @@ namespace VinculosMetradoExcel
                 var t = texto.TrimStart('=');
                 int i = edFormula.SelectionStart, n = edFormula.SelectionLength;
                 if (i <= 0 && n == 0) i = actual.Length;   // sin cursor elegido: al final
-                edFormula.Text = actual.Remove(i, n).Insert(i, t);
-                edFormula.CaretIndex = i + t.Length;
+                var nuevo = actual.Remove(i, n).Insert(i, t);
+                if (!nuevo.TrimStart().StartsWith("=")) { nuevo = "=" + nuevo.TrimStart(); i++; }   // la selección se llevó el "="
+                edFormula.Text = nuevo;
+                edFormula.CaretIndex = Math.Min(nuevo.Length, i + t.Length);
             }
             edFormula.Focus();
             edFormula.BringIntoView();
@@ -974,7 +976,8 @@ namespace VinculosMetradoExcel
 
         async Task AplicarFormula()
         {
-            var texto = edFormula.Text;
+            var texto = Formulas.ConIgual(edFormula.Text);   // si es una operación sin "=", se le pone
+            if (texto != edFormula.Text) { cargando = true; edFormula.Text = texto; cargando = false; }
             sugerencias.IsOpen = false;
             int f = fila, c = col;
             string hoja = hojaSel;

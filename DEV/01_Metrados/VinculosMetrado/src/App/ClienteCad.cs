@@ -1,4 +1,4 @@
-﻿// Cliente de la API del conector que corre dentro de AutoCAD / Civil 3D (localhost 7795-7797).
+﻿// Cliente de la API del conector que corre dentro de AutoCAD / Civil 3D (localhost 7794-7797).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,7 +43,7 @@ namespace VinculosMetrado
 
     public sealed class ClienteCad
     {
-        public static readonly int[] Puertos = { 7797, 7796, 7795 };
+        public static readonly int[] Puertos = { 7797, 7796, 7795, 7794 };
         public static readonly JsonSerializerOptions Json = new JsonSerializerOptions
         {
             Converters = { new JsonStringEnumConverter() },
@@ -77,7 +77,7 @@ namespace VinculosMetrado
             return res;
         }
 
-        static string VersionAnio(string v) => v == null ? "" : v.StartsWith("26.0") ? "2027" : v.StartsWith("25.1") ? "2026" : v.StartsWith("25.0") ? "2025" : v;
+        static string VersionAnio(string v) => v == null ? "" : v.StartsWith("26.0") ? "2027" : v.StartsWith("25.1") ? "2026" : v.StartsWith("25.0") ? "2025" : v.StartsWith("24.3") ? "2024" : v;
 
         public async Task<bool> Conectar(int puerto)
         {

@@ -135,7 +135,7 @@
       ],
       "requiere": [
         "VinculosMetrado (nucleo compartido y conector de AutoCAD / Civil 3D)",
-        "Excel de 64 bits y runtime de escritorio .NET 8"
+        "Excel de escritorio de 64 bits version 16 (365, 2016-2024) y runtime de escritorio .NET 8"
       ],
       "datos_dwg": "ninguno (reglas, avance y notas van en una parte XML del libro, urn:coad:vinculosmetrado:1)",
       "acad": [
@@ -234,11 +234,12 @@
       ],
       "datos_dwg": "ninguno (las reglas van en <excel>.vmt.json junto al Excel)",
       "acad": [
+        "2024",
         "2025",
         "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro",
+      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md",
         "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"

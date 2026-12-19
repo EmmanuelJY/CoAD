@@ -62,6 +62,25 @@ namespace VinculosMetradoExcel
             catch { return false; }
         }
 
+        static readonly Regex ReFuncion = new Regex(@"[A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-zÁÉÍÓÚÑáéíóúñ0-9_.]*\(", RegexOptions.Compiled);
+        static readonly Regex ReCelda = new Regex(@"(('[^']+'|[A-Za-z0-9_.ÁÉÍÓÚÑáéíóúñ]+)!)?\$?[A-Za-z]{1,3}\$?\d+(:\$?[A-Za-z]{1,3}\$?\d+)?", RegexOptions.Compiled);
+        static readonly Regex ReResto = new Regex(@"^[\d\s.,;()+\-*/^%]*$", RegexOptions.Compiled);
+
+        /// <summary>Si el texto es una operación (números, referencias, funciones y signos) y le falta el "=", se lo pone.
+        /// Un número solo o un texto (descripción, nota) se dejan tal cual, para no convertirlos en fórmula.</summary>
+        public static string ConIgual(string texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto)) return texto;
+            var t = texto.Trim();
+            if (t.StartsWith("=")) return t;
+            if (double.TryParse(t, NumberStyles.Float, CultureInfo.CurrentCulture, out _) || double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) return texto;
+            if (Regex.IsMatch(t, @"^\d{1,4}[/-]\d{1,2}[/-]\d{1,4}$")) return texto;   // fecha
+            var resto = ReCelda.Replace(ReFuncion.Replace(t, "("), "1");
+            if (!ReResto.IsMatch(resto)) return texto;                       // tiene palabras: es texto
+            if (resto.IndexOfAny(new[] { '+', '-', '*', '/', '^', '(' }) < 0) return texto;   // sin operación
+            return "=" + (t.StartsWith("+") ? t.Substring(1) : t);
+        }
+
         public static string Separador(Excel.Application app)
         {
             try { return (string)app.International[Excel.XlApplicationInternational.xlListSeparator]; } catch { return ","; }

@@ -111,6 +111,6 @@ Cada regla propuesta queda como **Propuesta** con su motivo, hasta que el usuari
 | Puerto | Uso |
 |---|---|
 | 7790 | MCP de la aplicación (para Claude). Se puede cambiar en Preferencias. |
-| 7795, 7796, 7797 | API del conector en AutoCAD / Civil 3D 2025, 2026 y 2027. Se puede forzar con la variable `VMT_PUERTO`. |
+| 7794, 7795, 7796, 7797 | API del conector en AutoCAD / Civil 3D 2024, 2025, 2026 y 2027. Se puede forzar con la variable `VMT_PUERTO`. |
 
 No chocan con AutoCAD-MCP, que usa 7774 a 7777.

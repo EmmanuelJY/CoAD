@@ -369,6 +369,40 @@ namespace VinculosMetradoExcel
                     ctx.Handles = hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 }
             }
+            // "Insertar en la celda": la celda activa al abrir la ventana, aunque luego se cambie de selección
+            try
+            {
+                var c0 = app.ActiveCell;
+                if (c0 != null)
+                {
+                    var ws0 = (Excel.Worksheet)c0.Worksheet;
+                    var wb0 = (Excel.Workbook)ws0.Parent;
+                    string hoja0 = ws0.Name; int f0 = c0.Row, k0 = c0.Column;
+                    if (string.IsNullOrEmpty(ctx.Celda)) ctx.Celda = RefXl.Ref(f0, k0);
+                    Excel.Range Celda0() => (Excel.Range)((Excel.Worksheet)wb0.Worksheets[hoja0]).Cells[f0, k0];
+                    ctx.ContenidoCelda = async () =>
+                    {
+                        string s = "";
+                        await Vmx.EnMacro(() => { try { s = Celda0().FormulaLocal as string ?? ""; } catch { } });
+                        return s;
+                    };
+                    ctx.InsertarEnCelda = async t =>
+                    {
+                        string error = null;
+                        await Vmx.EnMacro(() =>
+                        {
+                            try
+                            {
+                                Celda0().FormulaLocal = t;
+                                Vmx.Panel?.Mostrar();
+                            }
+                            catch (Exception ex) { error = ex.Message; }
+                        });
+                        return error;
+                    };
+                }
+            }
+            catch (Exception ex) { Registro.Log("procesar: celda activa: " + ex.Message); }
             if (!Vmx.PanelVisible) Vmx.MostrarPanel(true);
             ctx.Insertar = t => { if (!Vmx.PanelVisible) Vmx.MostrarPanel(true); Vmx.Panel?.InsertarEnFormula(t); };
             Registro.Log("procesar: " + ctx.Celda + " · " + ctx.Handles.Count + " objeto(s)");

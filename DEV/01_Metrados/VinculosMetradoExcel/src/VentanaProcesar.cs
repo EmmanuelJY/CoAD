@@ -36,6 +36,9 @@ namespace VinculosMetradoExcel
         public bool Espanol;
         public IntPtr VentanaExcel;
         public Action<string> Insertar;            // se ejecuta en el hilo de Excel
+        /// <summary>Escribe el texto en la celda de la que se abrió la ventana. Devuelve lo que había antes (o un error) para confirmar.</summary>
+        public Func<string, Task<string>> InsertarEnCelda;
+        public Func<Task<string>> ContenidoCelda;  // fórmula o valor actual de esa celda
     }
 
     public sealed class ObjetoProc : INotifyPropertyChanged
@@ -205,6 +208,11 @@ namespace VinculosMetradoExcel
             var bIns = Boton("Insertar en la fórmula  (Enter)", Insertar, "Lo pone en el editor de fórmula del panel; luego revisa y pulsa Aplicar en la celda", "Primario");
             DockPanel.SetDock(bIns, Dock.Right);
             bb.Children.Add(bIns);
+            var bCelda = Boton("Insertar en la celda" + (string.IsNullOrEmpty(ctx.Celda) ? "" : " " + ctx.Celda) + "  (Ctrl+Enter)", InsertarEnCelda,
+                "Escribe el resultado directamente en la celda (con = si es una operación). Si la celda ya tenía algo, pide confirmación.");
+            bCelda.IsEnabled = ctx.InsertarEnCelda != null;
+            DockPanel.SetDock(bCelda, Dock.Right);
+            bb.Children.Add(bCelda);
             var bCop = Boton("Copiar", () => { Clipboard.SetText(edResultado.Text); Estado("Copiado al portapapeles."); return Task.CompletedTask; }, null);
             DockPanel.SetDock(bCop, Dock.Right);
             bb.Children.Add(bCop);
@@ -277,7 +285,11 @@ namespace VinculosMetradoExcel
             edFactor.TextChanged += (a, e) => Recalcular();
             ckIgual.Click += (a, e) => Recalcular();
             ckCeros.Click += (a, e) => Recalcular();
-            edResultado.PreviewKeyDown += async (a, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; await Accion(Insertar); } };
+            edResultado.PreviewKeyDown += async (a, e) =>
+            {
+                if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; await Accion(Insertar); }
+                else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; await Accion(InsertarEnCelda); }
+            };
         }
 
         static TextBlock Titulo(string t)
@@ -517,6 +529,7 @@ namespace VinculosMetradoExcel
                 foreach (var o in sel) o.Activo = nuevo;
                 e.Handled = true;
             }
+            else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _ = Accion(InsertarEnCelda); }
             else if (e.Key == Key.Enter) { e.Handled = true; _ = Accion(Insertar); }
             else if (e.Key == Key.Delete && sel.Count > 0)
             {
@@ -614,6 +627,22 @@ namespace VinculosMetradoExcel
             if (accion == null) { Clipboard.SetText(t); Estado("No hay panel abierto: el texto quedó en el portapapeles."); return; }
             Vmx.Ui?.InvokeAsync(() => accion(t));
             Estado("Insertado en el editor de fórmula del panel. Revísalo y pulsa Aplicar en la celda.");
+            if (ckCerrar.IsChecked == true) { await Task.Delay(150); Close(); }
+        }
+
+        /// <summary>Escribe el resultado directamente en la celda (con "=" si es una operación). Si la celda ya tenía otra cosa, pide confirmación.</summary>
+        async Task InsertarEnCelda()
+        {
+            var t = Formulas.ConIgual(edResultado.Text);
+            if (string.IsNullOrWhiteSpace(t)) { Estado("No hay nada que insertar: activa al menos un objeto con medida."); return; }
+            if (ctx.InsertarEnCelda == null) { Estado("La ventana no se abrió desde una celda del metrado."); return; }
+            var antes = ctx.ContenidoCelda == null ? "" : await ctx.ContenidoCelda() ?? "";
+            if (antes.Trim().Length > 0 && antes.Trim() != t.Trim() &&
+                MessageBox.Show(this, "La celda " + ctx.Celda + " tiene:\n\n" + antes + "\n\nSe reemplazará por:\n\n" + t, "Insertar en la celda",
+                                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            var error = await ctx.InsertarEnCelda(t);
+            if (error != null) { Estado("Excel no aceptó el texto: " + error); return; }
+            Estado("Escrito en la celda " + ctx.Celda + ": " + t);
             if (ckCerrar.IsChecked == true) { await Task.Delay(150); Close(); }
         }
 

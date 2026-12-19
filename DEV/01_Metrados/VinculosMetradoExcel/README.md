@@ -16,8 +16,8 @@ Es un proyecto aparte de [VinculosMetrado](../VinculosMetrado/README.md), con el
 
 ## Requisitos
 
-- Excel de 64 bits (Microsoft 365, 2019 o 2021) y el runtime de escritorio de .NET 8 (x64).
-- Para medir y navegar: AutoCAD o Civil 3D 2025, 2026 o 2027 con el conector de VinculosMetrado instalado (su `Instalar.bat`).
+- Excel de escritorio para Windows de 64 bits, versión 16 (Microsoft 365, 2016, 2019, 2021 o 2024), y el runtime de escritorio de .NET 8 (x64). Probado con Microsoft 365. Excel de 32 bits, Excel para Mac y Excel en la web no cargan el complemento.
+- Para medir y navegar: AutoCAD o Civil 3D 2024, 2025, 2026 o 2027 con el conector de VinculosMetrado instalado (su `Instalar.bat`).
 
 ## Instalación
 
@@ -65,11 +65,13 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
    - El separador decimal es el de Excel.
 4. **Resultado.** Se ve antes de insertar y se puede editar. Debajo se muestra la suma. Hay un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
 5. **Insertar.** Pone el texto en el editor de fórmula del panel. Si el editor está vacío, lo reemplaza. Si ya tiene una fórmula, lo inserta en el cursor sin repetir el `=`. La celda no cambia hasta pulsar **Aplicar en la celda**.
+6. **Insertar en la celda** (Ctrl+Enter). Escribe el resultado directamente en la celda desde la que se abrió la ventana, sin pasar por el editor. Si es una operación y le falta el `=`, se lo pone. Si la celda ya tenía otra cosa, muestra lo que había y lo nuevo y pide confirmación.
 
 | Tecla | Qué hace |
 |---|---|
 | Espacio | Activa o desactiva los objetos elegidos. Sobre un tipo, activa o desactiva todos los de ese tipo. |
 | Enter | Inserta en el editor de fórmula. |
+| Ctrl+Enter | Escribe el resultado directamente en la celda. |
 | Alt+↑ / Alt+↓ | Mueve el objeto en el orden del texto. |
 | Ctrl+Mayús+A | Activa o desactiva todos. |
 | Supr | Quita el objeto de la lista, no del vínculo. |
@@ -82,7 +84,7 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 |---|---|
 | Panel VMT | Muestra u oculta el panel. |
 | Analizar hoja | Detecta partidas y columnas de medida. |
-| Conectar AutoCAD | Busca AutoCAD / Civil 3D con el conector (puertos 7797, 7796 y 7795). |
+| Conectar AutoCAD | Busca AutoCAD / Civil 3D con el conector (puertos 7797, 7796, 7795 y 7794). |
 | Proponer partida | Propone reglas por criterio para las celdas sin regla. |
 | Medir partida / Medir hoja | Mide en el dibujo las celdas con regla. |
 | Escribir confirmadas | Escribe los valores medidos de las reglas confirmadas, con respaldo. |
@@ -226,7 +228,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| 0.3.1 | 2026-12-19 | Cambio de ventana: **Ir a objetos**, doble clic en un objeto y **Designar** ponen AutoCAD al frente con la vista centrada, los objetos seleccionados y el cursor en el centro. Desde la cinta de AutoCAD (**Agregar a la celda**, **Celdas del objeto**) Excel pasa al frente con la celda seleccionada y el cursor en el centro; los objetos van a la celda activa. El pedido de AutoCAD va primero a Excel y solo si no responde a la aplicación VMT. Requiere el conector 0.2.1. |
+| 0.3.1 | 2026-12-19 | Ventana Procesar objetos: **Insertar en la celda** (Ctrl+Enter). La fórmula recupera el `=` sola: al aplicar, si el texto es una operación sin `=`, se le pone; al insertar con la fórmula seleccionada, ya no se pierde. Busca AutoCAD 2024 (puerto 7794). Cambio de ventana: **Ir a objetos**, doble clic en un objeto y **Designar** ponen AutoCAD al frente con la vista centrada, los objetos seleccionados y el cursor en el centro. Desde la cinta de AutoCAD (**Agregar a la celda**, **Celdas del objeto**) Excel pasa al frente con la celda seleccionada y el cursor en el centro; los objetos van a la celda activa. El pedido de AutoCAD va primero a Excel y solo si no responde a la aplicación VMT. Requiere el conector 0.2.1. |
 | 0.3.0 | 2026-12-18 | Anclas para reglas, notas y avance (siguen a su celda y a la hoja renombrada). Análisis automático al abrir y al cambiar filas o columnas. Guardado seguro y espejo `.vmx.json`. Servidor MCP con herramientas para que Claude proponga vínculos. |
 | 0.2.0 | 2026-12-18 | Ventana Procesar objetos. Un `excel.json` junto al `.xll` tiene prioridad (uso portátil y pruebas). |
 | 0.1.0 | 2026-12-16 | Primera versión: cinta, panel lateral, datos en el libro, asistente de fórmulas, funciones de hoja y enlace bilateral con AutoCAD. |

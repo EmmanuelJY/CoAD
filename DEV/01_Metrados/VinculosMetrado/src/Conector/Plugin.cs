@@ -1,5 +1,5 @@
-﻿// VinculosMetrado.Conector · @version 0.2.0 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTAYUDA · @datos-dwg (nada)
-// Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025) para la aplicación VinculosMetrado.
+﻿// VinculosMetrado.Conector · @version 0.2.1 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTAYUDA · @datos-dwg (nada)
+// Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,6 +22,11 @@ namespace VinculosMetrado
 
         public void Initialize()
         {
+#if NETFRAMEWORK
+            // AutoCAD 2024 (.NET Framework 4.8): System.Text.Json y sus dependencias van junto al conector.
+            // Si AutoCAD ya cargó otra versión de alguna, se usa la que hay; si no, la de esta carpeta.
+            AppDomain.CurrentDomain.AssemblyResolve += ResolverDependencia;
+#endif
             try
             {
                 AcadThread.Init();
@@ -31,6 +36,21 @@ namespace VinculosMetrado
             // la cinta no existe en accoreconsole: se carga aparte para que su ausencia no impida el resto
             try { IniciarCinta(); } catch (System.Exception ex) { Log("cinta: " + ex.Message); }
         }
+
+#if NETFRAMEWORK
+        static System.Reflection.Assembly ResolverDependencia(object s, ResolveEventArgs e)
+        {
+            try
+            {
+                var nombre = new System.Reflection.AssemblyName(e.Name).Name;
+                var yaCargado = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == nombre);
+                if (yaCargado != null) return yaCargado;
+                var ruta = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), nombre + ".dll");
+                return File.Exists(ruta) ? System.Reflection.Assembly.LoadFrom(ruta) : null;
+            }
+            catch { return null; }
+        }
+#endif
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static void IniciarCinta() => Cinta.Iniciar();
@@ -42,7 +62,7 @@ namespace VinculosMetrado
             var s = Environment.GetEnvironmentVariable("VMT_PUERTO");
             if (int.TryParse(s, out int p) && p > 0 && p < 65536) return p;
             var v = AcCore.Version;
-            int anio = v.Major == 25 ? (v.Minor >= 1 ? 2026 : 2025) : v.Major == 26 ? (v.Minor >= 1 ? 2028 : 2027) : 2027;
+            int anio = v.Major == 24 ? 2024 : v.Major == 25 ? (v.Minor >= 1 ? 2026 : 2025) : v.Major == 26 ? (v.Minor >= 1 ? 2028 : 2027) : 2027;
             return 7797 - (2027 - anio);
         }
 

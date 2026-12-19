@@ -8,7 +8,7 @@ Tiene tres piezas:
 
 | Pieza | Qué hace |
 |---|---|
-| **Conector** (`VinculosMetrado.Conector.dll`, dentro de AutoCAD / Civil 3D) | Agrega el panel **Vínculos de metrado** a la pestaña **CoAD** de la cinta. Lee los objetos y sus medidas, evalúa reglas, selecciona y encuadra objetos (cambia de layout si hace falta), pide designar objetos o una zona y resalta por color sin modificar el dibujo. Sirve una API local en `http://localhost:7797` (2027), `7796` (2026) o `7795` (2025). |
+| **Conector** (`VinculosMetrado.Conector.dll`, dentro de AutoCAD / Civil 3D) | Agrega el panel **Vínculos de metrado** a la pestaña **CoAD** de la cinta. Lee los objetos y sus medidas, evalúa reglas, selecciona y encuadra objetos (cambia de layout si hace falta), pide designar objetos o una zona y resalta por color sin modificar el dibujo. Sirve una API local en `http://localhost:7797` (2027), `7796` (2026), `7795` (2025) o `7794` (2024). |
 | **Aplicación** (`VinculosMetrado.exe`) | Muestra las partidas, cada partida con el formato original del Excel y el editor de reglas con vista previa. Modo claro, nocturno o según Windows. Escribe en el Excel por COM. |
 | **MCP** (servidor dentro de la aplicación, `http://localhost:7790/mcp`) | Permite a Claude ver y editar lo que muestra la aplicación: proponer y cambiar reglas, medir, ir a objetos y preparar la escritura. |
 
@@ -18,7 +18,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 ## Requisitos
 
-- AutoCAD o Civil 3D 2025, 2026 o 2027 (Windows 64 bits).
+- AutoCAD o Civil 3D 2024, 2025, 2026 o 2027 (Windows 64 bits). En 2024 (.NET Framework 4.8) el conector lleva junto a él `System.Text.Json` y sus dependencias.
 - .NET 8 Desktop Runtime para la aplicación (lo instalan AutoCAD 2025 y 2026; con solo AutoCAD 2027 puede hacer falta instalarlo).
 - Microsoft Excel, solo para escribir en el Excel. Leer el Excel no necesita Excel.
 
@@ -233,7 +233,7 @@ Falta probar, con AutoCAD abierto y la interfaz:
 .\Compilar.ps1
 ```
 
-`Compilar.ps1` compila el conector para 2025, 2026 y 2027, la aplicación (net8.0-windows) y las pruebas, y arma `VinculosMetrado.bundle`.
+`Compilar.ps1` compila el conector para 2024 (net48), 2025, 2026 y 2027, la aplicación (net8.0-windows) y las pruebas, y arma `VinculosMetrado.bundle`.
 
 Los intermedios de la aplicación van a `%TEMP%\VinculosMetrado\obj`: en una carpeta sincronizada con Google Drive, la creación del `.exe` falla.
 
