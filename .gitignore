@@ -35,3 +35,6 @@ DEV/06_Exportar/ExportarSVG/probar_*.ps1
 *.vmx.json.bak
 *.vmt.json
 *.vmt.json.bak
+
+# Informes de error de AutoCAD (llevan usuario e identificador del equipo)
+ErrorReports/
