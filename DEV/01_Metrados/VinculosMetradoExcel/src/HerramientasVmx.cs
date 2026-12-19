@@ -97,7 +97,7 @@ namespace VinculosMetradoExcel
             {
                 celda = d.Etiqueta, clave = d.Clave, partida = d.Partida?.Codigo, grupo = d.Grupo, elemento = d.Elemento, columna = d.Encabezado, unidad = d.Unidad,
                 excel = d.Valor, formula = d.Formula, medido = r?.Valor, objetos = r?.Objetos, estado = est.Length > 2 ? est.Substring(2) : est,
-                regla = c?.Regla.Resumen(), estadoRegla = c?.Regla.Estado.ToString(), autor = c?.Regla.Autor, nota = lv.Nota(d.Clave)?.Texto,
+                regla = c?.Regla.Resumen(), estadoRegla = c?.Regla.Estado.ToString(), autor = c?.Regla.Autor, nota = lv.Nota(d.Clave)?.Texto, notasEnHistorial = lv.Nota(d.Clave)?.Entradas.Count ?? 0,
             };
         }
 
@@ -277,15 +277,18 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_nota", Titulo = "Nota de VMT",
-                Descripcion = "Pone o borra (texto vacío) la nota de VMT de una celda. Se guarda dentro del libro con autor claude; no se ve en la hoja.",
-                Esquema = ObjReq(new[] { "celda" }, ("celda", "string", "Celda"), ("texto", "string", "Texto de la nota (vacío = borrar)")),
+                Descripcion = "Agrega una entrada nueva al historial de notas de VMT de una celda (no pisa las anteriores; admite markdown), o con texto vacío borra todas las notas de la celda. Se guarda dentro del libro con autor claude; no se ve en la hoja.",
+                Esquema = ObjReq(new[] { "celda" }, ("celda", "string", "Celda"), ("texto", "string", "Texto de la nota en markdown (vacío = borrar todas las notas de la celda)"),
+                                 ("titulo", "string", "Título corto de la entrada (opcional)"), ("tipo", "string", "Revisión, Observación, Supuesto, Pendiente, Referencia o Medición (opcional)")),
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
                     var d = lv.DatoPorClave(S(a, "celda")) ?? throw new ArgumentException("Celda no válida.");
-                    lv.PonerNota(d.Clave, S(a, "texto") ?? "", "claude");
+                    var texto = S(a, "texto") ?? "";
+                    if (string.IsNullOrWhiteSpace(texto)) lv.PonerNota(d.Clave, "", "claude");
+                    else lv.AgregarNota(d.Clave, S(a, "titulo"), TiposNota.Todos.FirstOrDefault(t => string.Equals(t, S(a, "tipo"), StringComparison.OrdinalIgnoreCase)) ?? TiposNota.Observacion, texto, "claude");
                     Refrescar();
-                    return string.IsNullOrWhiteSpace(S(a, "texto")) ? "Nota borrada." : "Nota guardada en " + d.Etiqueta + ".";
+                    return string.IsNullOrWhiteSpace(texto) ? "Notas borradas." : "Nota agregada en " + d.Etiqueta + " (" + (lv.Nota(d.Clave)?.Entradas.Count ?? 0) + " en el historial).";
                 },
             },
             new HerramientaVmx

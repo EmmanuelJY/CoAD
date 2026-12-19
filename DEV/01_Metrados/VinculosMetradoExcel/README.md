@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.3.1: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.0: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -8,7 +8,7 @@ Complemento de Excel que trabaja en los dos sentidos con AutoCAD o Civil 3D. Al 
 - los objetos del dibujo de donde sale el dato (doble clic y AutoCAD los selecciona);
 - la regla por criterio;
 - la fórmula, con explicación de cada referencia;
-- una nota propia.
+- un historial de notas, con una entrada por cada revisión del metrado.
 
 Desde AutoCAD, la cinta salta a la celda que usa lo seleccionado o agrega objetos a la celda activa. Las reglas, el avance y las notas quedan **dentro del libro**.
 
@@ -39,16 +39,41 @@ Para probar sin instalar: Excel → Archivo → Abrir → `build\bin\publish\Vin
 5. **Proponer partida** y **Medir partida** trabajan con la partida donde está el cursor.
 6. **Escribir confirmadas** cambia el Excel, previa confirmación. Antes de la primera escritura copia el archivo a `_RESPALDO_antes_vinculos_AAAAMMDD` y verifica la copia con su hash.
 
-### Panel lateral (secciones desplegables)
+### Panel lateral (tres pestañas: Celda, Notas e Índice)
+
+La pestaña **Celda** tiene secciones desplegables:
 
 | Sección | Contenido |
 |---|---|
 | Cabecera | Celda, partida, elemento, columna y unidad; valor del Excel y valor medido; estado (OK, Difiere, Propuesta, Sin objetos). Si la fórmula tiene varios números, se elige cuál vincular. |
-| Partida y avance | Datos de la partida, cuántos tienen regla, cuántos están confirmados y cuántos coinciden con el dibujo. Estado de avance (Pendiente, En proceso, Completa, Revisada) y lista de todas las partidas de la hoja (doble clic para ir). |
+| Partida y avance | Datos de la partida, cuántos tienen regla, cuántos están confirmados y cuántos coinciden con el dibujo. Estado de avance (Pendiente, En proceso, Completa, Revisada) y acceso al **Índice**. |
 | Objetos vinculados | Handle, objeto, capa, medida y origen (criterio o a mano). Doble clic: ir en AutoCAD. Menú: copiar handles, quitar. |
 | Criterio de la regla | Capas, clases DXF (DIMENSION, MULTILEADER, INSERT…), filtro por propiedad, bloques, texto cercano, medida, factor y propiedad. Guardar propuesta / Confirmar / Quitar. |
 | Fórmula con asistencia | Editor de la fórmula en el idioma de Excel. Sugiere funciones mientras escribes (Tab o Enter) y muestra su sintaxis. Cada referencia muestra su valor, qué dato es (columna y unidad), si está vinculada y avisos: celda vacía, texto, error, otra partida, difiere del dibujo, `#REF!`. Botones rápidos: SUMA, PROMEDIO, REDONDEAR, × n y = medido. |
-| Nota de VMT | Texto libre por celda, guardado en el libro. No se ve en la hoja. |
+| Notas de VMT | Resumen de las notas de la celda (cuántas, pendientes y la última) con los botones **Ver notas** y **+ Nueva nota**. |
+
+#### Pestaña Notas
+
+Cada celda tiene un **historial de notas**: una entrada por cada revisión o actualización del metrado, sin pisar las anteriores. Se guardan dentro del libro y no se ven en la hoja.
+
+- La lista muestra la más reciente arriba, con tipo, título, fecha, autor y el valor de la celda en ese momento. Al hacer clic en una entrada se despliega hacia abajo con su texto; las demás quedan cerradas.
+- **Tipos:** Revisión, Observación, Supuesto, Pendiente, Referencia y Medición. Un Pendiente se marca como resuelto con **✓ Resuelta**.
+- **Markdown** en el texto: `# títulos`, `**negrita**`, `*cursiva*`, `` `código` ``, `~~tachado~~`, listas `- ` y `1. `, casillas `- [ ]` y `- [x]`, citas `> `, líneas `---`, tablas `| a | b |` y bloques con tres comillas invertidas. Ctrl+Enter guarda y Esc cancela.
+- **Ámbito:** esta celda, esta partida o toda la hoja; filtro por tipo, solo pendientes y búsqueda en título, texto, autor o celda. En partida y hoja, **Ir a la celda** salta a la de cada nota.
+- Lo que escribes en una entrada no se pierde al cambiar de celda: el borrador queda guardado hasta que lo guardes o canceles.
+- **Escribir medido** agrega solo una entrada de tipo Medición (valor anterior → nuevo, dibujo y objetos), en vez de alargar un texto.
+- Una nota antigua de un solo texto pasa sola a ser la primera entrada del historial. `=VMT.NOTA(celda)` devuelve el texto de la entrada más reciente.
+- La lista dibuja solo lo que se ve: con 18 000 entradas abre en menos de 0,1 s y se puede saltar a cualquiera.
+
+#### Pestaña Índice
+
+Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cuántos datos tienen regla confirmada, cuántos difieren del dibujo y cuántos pendientes de nota hay.
+
+- Una fila por partida: código, avance, vínculos confirmados sobre el total, diferencias, notas (y pendientes ⚑) y nombre. Las partidas con diferencias o pendientes salen en naranja.
+- **Doble clic o Enter:** va a la partida en la hoja. Al moverte por la hoja, el índice marca la partida de la celda activa.
+- Clic en un encabezado: ordena. Buscar por código o nombre, filtrar por avance y **Con alertas**.
+- Clic derecho: cambia el avance de las partidas elegidas.
+- **Medir todo** mide la hoja en el dibujo; luego **↻** actualiza el índice. Se calcula en una sola pasada y solo cuando la pestaña está a la vista: con 600 partidas y 18 000 datos tarda 0,1 s.
 
 ### Ventana Procesar objetos
 
@@ -153,7 +178,7 @@ claude mcp add --transport http vmt-excel http://localhost:7791/mcp
 | `vmt_capas`, `vmt_clases`, `vmt_objetos` | Leen el dibujo de AutoCAD (solo lectura). |
 | `vmt_regla_poner`, `vmt_proponer` | Ponen reglas como **Propuesta** con autor `claude`. No reemplazan reglas confirmadas. |
 | `vmt_probar` | Mide reglas en el dibujo. Con `regla` y una celda prueba una regla sin guardarla. |
-| `vmt_nota` | Pone o borra la nota de VMT de una celda, con autor `claude`. |
+| `vmt_nota` | Agrega una entrada (con título, tipo y markdown) al historial de notas de una celda, con autor `claude`; con texto vacío borra las notas de la celda. |
 | `vmt_regla_quitar` | Quita reglas propuestas. |
 | `vmt_confirmar` | Confirma reglas, solo si el usuario lo pide. |
 | `vmt_ir` | Selecciona la celda y, si se pide, sus objetos en AutoCAD. |
@@ -210,7 +235,10 @@ No probado todavía:
 |---|---|
 | `src/Complemento.cs` | Arranque, eventos de Excel, acciones de la cinta y pedidos de AutoCAD. |
 | `src/Cinta.cs` | Pestaña Metrados e iconos. |
-| `src/PanelVmt.cs` | Panel lateral WPF dentro del panel de tareas de Excel. |
+| `src/PanelVmt.cs` | Panel lateral WPF dentro del panel de tareas de Excel (pestaña Celda). |
+| `src/VistasPanel.cs` | Pestañas Notas (historial desplegable) e Índice de partidas. |
+| `src/Notas.cs` | Modelo de las notas: entradas, tipos y compatibilidad con la nota antigua. |
+| `src/Markdown.cs` | Visor de markdown para las notas, sin dependencias. |
 | `src/LibroVmt.cs` | Estado por libro: análisis, reglas, avance, notas, medición y escritura con respaldo. |
 | `src/Almacen.cs` | Lectura y escritura de los datos de VMT dentro del libro. |
 | `src/Formulas.cs` | Asistente de fórmulas: referencias, explicación, avisos y sugerencias. |
@@ -228,6 +256,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.0 | 2026-12-19 | Panel con tres pestañas. **Notas con historial** por celda (una entrada por revisión, con tipo, título, markdown, resuelta y valor de la celda) y **Índice de partidas** (resumen, filtros, orden, doble clic para ir). Se quitó la lista de partidas de la pestaña Celda: calculaba todo en cada cambio de celda. `vmt_nota` agrega entradas. **Compatibilidad:** un libro guardado con 0.4.0 y vuelto a guardar con 0.3.x conserva solo la nota más reciente de cada celda; instala 0.4.0 en todos los equipos antes de usarlo. |
 | 0.3.1 | 2026-12-19 | Ventana Procesar objetos: **Insertar en la celda** (Ctrl+Enter). La fórmula recupera el `=` sola: al aplicar, si el texto es una operación sin `=`, se le pone; al insertar con la fórmula seleccionada, ya no se pierde. Busca AutoCAD 2024 (puerto 7794). Cambio de ventana: **Ir a objetos**, doble clic en un objeto y **Designar** ponen AutoCAD al frente con la vista centrada, los objetos seleccionados y el cursor en el centro. Desde la cinta de AutoCAD (**Agregar a la celda**, **Celdas del objeto**) Excel pasa al frente con la celda seleccionada y el cursor en el centro; los objetos van a la celda activa. El pedido de AutoCAD va primero a Excel y solo si no responde a la aplicación VMT. Requiere el conector 0.2.1. |
 | 0.3.0 | 2026-12-18 | Anclas para reglas, notas y avance (siguen a su celda y a la hoja renombrada). Análisis automático al abrir y al cambiar filas o columnas. Guardado seguro y espejo `.vmx.json`. Servidor MCP con herramientas para que Claude proponga vínculos. |
 | 0.2.0 | 2026-12-18 | Ventana Procesar objetos. Un `excel.json` junto al `.xll` tiene prioridad (uso portátil y pruebas). |

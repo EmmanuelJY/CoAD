@@ -13,15 +13,6 @@ using Excel = Microsoft.Office.Interop.Excel;
 
 namespace VinculosMetradoExcel
 {
-    public sealed class NotaVmt
-    {
-        public string Texto { get; set; } = "";
-        public string Autor { get; set; } = "";
-        public DateTime Fecha { get; set; } = DateTime.Now;
-        /// <summary>Huella del dato (partida, grupo, elemento, columna) para reubicar la nota si se pierde el ancla.</summary>
-        public string Huella { get; set; }
-    }
-
     /// <summary>Nombre oculto del libro que apunta a la celda de una regla, nota o avance. Excel lo mueve solo
     /// al insertar o borrar filas y columnas, al cortar y pegar celdas y al renombrar la hoja.</summary>
     public sealed class AnclaVmt
@@ -125,6 +116,10 @@ namespace VinculosMetradoExcel
             d.Proyecto ??= new Proyecto();
             d.Avance = new Dictionary<string, AvancePartida>(d.Avance ?? new Dictionary<string, AvancePartida>(), StringComparer.OrdinalIgnoreCase);
             d.Notas = new Dictionary<string, NotaVmt>(d.Notas ?? new Dictionary<string, NotaVmt>(), StringComparer.OrdinalIgnoreCase);
+            foreach (var k in new List<string>(d.Notas.Keys))
+            {
+                if (d.Notas[k] == null) d.Notas.Remove(k); else d.Notas[k].Asegurar();
+            }
             d.Anclas = new Dictionary<string, AnclaVmt>(d.Anclas ?? new Dictionary<string, AnclaVmt>(), StringComparer.OrdinalIgnoreCase);
         }
 

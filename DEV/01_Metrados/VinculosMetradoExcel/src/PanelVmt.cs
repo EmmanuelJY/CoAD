@@ -64,15 +64,6 @@ namespace VinculosMetradoExcel
         public bool AMano;
     }
 
-    public sealed class FilaPartida
-    {
-        public PartidaXl P;
-        public string Codigo { get; set; } = "";
-        public string Nombre { get; set; } = "";
-        public string Progreso { get; set; } = "";
-        public string Avance { get; set; } = "";
-    }
-
     public sealed class PanelVmt : UserControl
     {
         // ---------------- estado
@@ -85,7 +76,6 @@ namespace VinculosMetradoExcel
         bool cargando;
         string formulaOriginal = "";
         readonly DispatcherTimer espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
-        readonly DispatcherTimer guardarNota = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
         int version;                          // para descartar mediciones de una celda anterior
 
         // ---------------- cabecera
@@ -106,8 +96,6 @@ namespace VinculosMetradoExcel
         readonly ProgressBar barra = new ProgressBar { Height = 6, Margin = new Thickness(0, 6, 0, 2), Maximum = 1 };
         readonly TextBlock tProgreso = new TextBlock { FontSize = 11.5 };
         readonly ComboBox cbAvance = new ComboBox { Width = 130 };
-        readonly ListView lvPartidas = new ListView { MaxHeight = 220 };
-        readonly ObservableCollection<FilaPartida> partidas = new ObservableCollection<FilaPartida>();
 
         // ---------------- objetos
         readonly ListView lvObjetos = new ListView { MaxHeight = 240, MinHeight = 60 };
@@ -130,9 +118,12 @@ namespace VinculosMetradoExcel
         readonly ListView lvExplicacion = new ListView { MaxHeight = 220 };
         Expander expFormula;
 
-        // ---------------- nota
-        readonly TextBox edNota = new TextBox { TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, MinHeight = 60, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        readonly TextBlock tNota = new TextBlock { FontSize = 11, Margin = new Thickness(0, 3, 0, 0) };
+        // ---------------- pestañas, notas e índice
+        readonly TabControl pestanas = new TabControl { Margin = new Thickness(6, 4, 6, 0) };
+        readonly TabItem tabCelda = new TabItem { Header = "Celda" }, tabNotas = new TabItem { Header = "Notas" }, tabIndice = new TabItem { Header = "Índice" };
+        readonly VistaNotas vNotas = new VistaNotas();
+        readonly VistaIndice vIndice = new VistaIndice();
+        readonly TextBlock tNotasResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
 
         readonly TextBlock tEstado = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
         readonly StackPanel cuerpo = new StackPanel { Margin = new Thickness(10, 8, 10, 10) };
@@ -146,7 +137,6 @@ namespace VinculosMetradoExcel
             FontSize = 12.5;
             Construir();
             espera.Tick += (a, b) => { espera.Stop(); Mostrar(); };
-            guardarNota.Tick += (a, b) => { guardarNota.Stop(); GuardarNota(); };
             Tema.Cambio += () => { if (dato != null || lv != null) MostrarCabecera(); };
         }
 
@@ -161,7 +151,13 @@ namespace VinculosMetradoExcel
             tEstado.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             DockPanel.SetDock(pie, Dock.Bottom);
             raiz.Children.Add(pie);
-            raiz.Children.Add(new ScrollViewer { Content = cuerpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+            tabCelda.Content = new ScrollViewer { Content = cuerpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            tabNotas.Content = vNotas;
+            tabIndice.Content = vIndice;
+            pestanas.Items.Add(tabCelda); pestanas.Items.Add(tabNotas); pestanas.Items.Add(tabIndice);
+            vNotas.Estado = Estado; vIndice.Estado = Estado;
+            vNotas.Cambio = () => { ResumenNotas(lv?.Nota(ClaveNota)); vIndice.MarcarSucio(); };
+            raiz.Children.Add(pestanas);
             Content = raiz;
 
             // ---- conexión
@@ -211,23 +207,16 @@ namespace VinculosMetradoExcel
             var fa = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             fa.Children.Add(new TextBlock { Text = "Avance", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Opacity = 0.8 });
             foreach (var e in EstadosAvance.Todos) cbAvance.Items.Add(e);
-            cbAvance.SelectionChanged += (a, b) => { if (!cargando && cbAvance.SelectedItem is string e && dato?.Partida != null) Probar(() => { lv.PonerAvance(dato.Partida, e); Estado("Avance de " + dato.Partida.Codigo + ": " + e + " (guardado en el libro)."); LlenarPartidas(); }); };
+            cbAvance.SelectionChanged += (a, b) => { if (!cargando && cbAvance.SelectedItem is string e && dato?.Partida != null) Probar(() => { lv.PonerAvance(dato.Partida, e); Estado("Avance de " + dato.Partida.Codigo + ": " + e + " (guardado en el libro)."); vIndice.MarcarSucio(); }); };
             fa.Children.Add(cbAvance);
             sp.Children.Add(fa);
             var ba = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             ba.Children.Add(Boton("Proponer", async () => await Complemento.Proponer(), "Propone reglas por criterio para las celdas sin regla de la partida"));
             ba.Children.Add(Boton("Medir partida", async () => await Complemento.MedirPartida(), null));
             sp.Children.Add(ba);
-            var gvP = new GridView();
-            gvP.Columns.Add(Col("Partida", "Codigo", 70));
-            gvP.Columns.Add(Col("Avance", "Avance", 80));
-            gvP.Columns.Add(Col("Vínculos", "Progreso", 70));
-            gvP.Columns.Add(Col("Nombre", "Nombre", 220));
-            lvPartidas.View = gvP;
-            lvPartidas.ItemsSource = partidas;
-            lvPartidas.MouseDoubleClick += (a, b) => { if (lvPartidas.SelectedItem is FilaPartida fp) Probar(() => Vmx.IrACelda(lv, fp.P.FilaIni, 1)); };
-            lvPartidas.ToolTip = "Doble clic: ir a la partida en la hoja";
-            sp.Children.Add(new Expander { Header = "Todas las partidas de la hoja", Content = lvPartidas, Margin = new Thickness(0, 6, 0, 0) });
+            var bi = Boton("Ver índice de partidas", async () => { pestanas.SelectedItem = tabIndice; await Task.CompletedTask; }, "Todas las partidas de la hoja con su avance, diferencias y notas; doble clic para ir a una");
+            bi.Margin = new Thickness(0, 6, 0, 0);
+            sp.Children.Add(bi);
             Agregar(Seccion("Partida y avance", sp, true));
 
             // ---- objetos vinculados
@@ -341,17 +330,15 @@ namespace VinculosMetradoExcel
             expFormula = Seccion("Fórmula con asistencia", sf, true);
             Agregar(expFormula);
 
-            // ---- nota de VMT
+            // ---- notas de VMT (el historial completo está en la pestaña Notas)
             var sn = new StackPanel();
-            var an = new TextBlock { Text = "Se guarda dentro del libro (no se ve en la hoja). La lee la función =VMT.NOTA(celda).", TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
-            an.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            sn.Children.Add(an);
-            sn.Children.Add(edNota);
-            tNota.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            sn.Children.Add(tNota);
-            edNota.TextChanged += (a, b) => { if (!cargando) { guardarNota.Stop(); guardarNota.Start(); tNota.Text = "Sin guardar…"; } };
-            edNota.LostFocus += (a, b) => { if (guardarNota.IsEnabled) { guardarNota.Stop(); GuardarNota(); } };
-            Agregar(Seccion("Nota de VMT", sn, true));
+            tNotasResumen.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            sn.Children.Add(tNotasResumen);
+            var bn = new WrapPanel();
+            bn.Children.Add(Boton("Ver notas", async () => { pestanas.SelectedItem = tabNotas; await Task.CompletedTask; }, "Abre el historial de notas de la celda"));
+            bn.Children.Add(Boton("+ Nueva nota", async () => { pestanas.SelectedItem = tabNotas; vNotas.NuevaNota(); await Task.CompletedTask; }, "Agrega una entrada al historial (una por revisión del metrado)", "Primario"));
+            sn.Children.Add(bn);
+            Agregar(Seccion("Notas de VMT", sn, true));
         }
 
         // ------------------------------------------------------------ piezas de UI
@@ -506,7 +493,7 @@ namespace VinculosMetradoExcel
 
             MostrarDato();
             CargarFormula(celda);
-            CargarNota();
+            CargarNotas();
         }
 
         void MostrarAviso(string texto, string boton, Action accion)
@@ -583,27 +570,6 @@ namespace VinculosMetradoExcel
                 cbAvance.SelectedItem = lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente;
             }
             cargando = false;
-            LlenarPartidas();
-        }
-
-        void LlenarPartidas()
-        {
-            if (lv == null || !lv.Analizado) { partidas.Clear(); return; }
-            if (partidas.Count == lv.Partidas.Count && partidas.Count > 0 && partidas[0].P == lv.Partidas[0])
-            {
-                foreach (var fp in partidas) Completar(fp);
-                lvPartidas.Items.Refresh();
-                return;
-            }
-            partidas.Clear();
-            foreach (var p in lv.Partidas) { var fp = new FilaPartida { P = p, Codigo = p.Codigo, Nombre = p.Nombre }; Completar(fp); partidas.Add(fp); }
-        }
-
-        void Completar(FilaPartida fp)
-        {
-            var (n, conR, conf, _) = lv.Progreso(fp.P);
-            fp.Progreso = conf + "/" + n;
-            fp.Avance = lv.Avance(fp.P)?.Estado ?? EstadosAvance.Pendiente;
         }
 
         // ============================================================ regla
@@ -1002,22 +968,21 @@ namespace VinculosMetradoExcel
 
         string ClaveNota => hojaSel + "!" + RefXl.Ref(fila, col);
 
-        void CargarNota()
+        void CargarNotas()
         {
-            cargando = true;
-            var n = lv?.Nota(ClaveNota);
-            edNota.Text = n?.Texto ?? "";
-            tNota.Text = n == null ? "" : "Guardada " + n.Fecha.ToString("yyyy-MM-dd HH:mm") + " · " + n.Autor;
-            cargando = false;
+            PartidaXl p = dato?.Partida ?? (lv != null && lv.Analizado && string.Equals(hojaSel, lv.Hoja, StringComparison.OrdinalIgnoreCase) ? lv.PartidaDe(fila) : null);
+            ResumenNotas(lv?.Nota(ClaveNota));
+            vNotas.Cargar(lv, ClaveNota, RefXl.Ref(fila, col), p, dato?.Valor);
+            vIndice.Cargar(lv, p);
         }
 
-        void GuardarNota()
+        void ResumenNotas(NotaVmt n)
         {
-            if (lv == null) return;
-            var clave = ClaveNota;
-            var texto = edNota.Text;
-            _ = Vmx.EnMacro(() => lv.PonerNota(clave, texto)).ContinueWith(t =>
-                Dispatcher.BeginInvoke(new Action(() => tNota.Text = t.IsFaulted ? "⚠ No se pudo guardar: " + t.Exception?.InnerException?.Message : "Guardada en el libro " + DateTime.Now.ToString("HH:mm"))));
+            int c = n?.Entradas.Count ?? 0;
+            tabNotas.Header = c == 0 ? "Notas" : "Notas (" + c + ")";
+            if (c == 0) { tNotasResumen.Text = "Esta celda aún no tiene notas."; return; }
+            var u = n.Entradas[c - 1];
+            tNotasResumen.Text = c + (c == 1 ? " nota" : " notas") + (n.Pendientes > 0 ? " · " + n.Pendientes + " pendiente(s)" : "") + " · última: " + u.Titulo + " (" + u.Fecha.ToString("yyyy-MM-dd") + ")";
         }
 
         /// <summary>Imagen del panel completo (con todas las secciones, sin recorte del desplazamiento), para soporte y documentación.</summary>

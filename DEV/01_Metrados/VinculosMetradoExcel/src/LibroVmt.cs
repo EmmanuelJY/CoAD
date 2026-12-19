@@ -280,16 +280,115 @@ namespace VinculosMetradoExcel
 
         public NotaVmt Nota(string clave) => Internos.Notas.TryGetValue(clave, out var n) ? n : null;
 
+        /// <summary>Con texto agrega una entrada nueva al historial de la celda; con texto vacío borra todas sus notas.</summary>
         public void PonerNota(string clave, string texto, string autor = null)
         {
-            if (string.IsNullOrWhiteSpace(texto)) Internos.Notas.Remove(clave);
-            else
+            if (string.IsNullOrWhiteSpace(texto)) { Internos.Notas.Remove(clave); Guardar(); }
+            else AgregarNota(clave, null, TiposNota.Observacion, texto, autor);
+        }
+
+        NotaVmt NotaParaEscribir(string clave)
+        {
+            if (!Internos.Notas.TryGetValue(clave, out var n))
             {
                 string huella = null;
                 if (Datos.TryGetValue(clave, out var d)) huella = d.Huella;
-                Internos.Notas[clave] = new NotaVmt { Texto = texto.Trim(), Autor = autor ?? Environment.UserName, Fecha = DateTime.Now, Huella = huella };
+                n = new NotaVmt { Huella = huella };
+                Internos.Notas[clave] = n;
             }
+            return n;
+        }
+
+        public EntradaNota AgregarNota(string clave, string titulo, string tipo, string texto, string autor = null, double? valor = null, bool guardar = true)
+        {
+            var e = NotaParaEscribir(clave).Agregar(titulo, tipo, texto, autor ?? Environment.UserName, valor);
+            if (guardar) Guardar();
+            return e;
+        }
+
+        /// <summary>Cambia una entrada (título, tipo, texto, resuelta). Devuelve false si ya no existe.</summary>
+        public bool CambiarEntrada(string clave, string id, string titulo, string tipo, string texto, bool resuelta)
+        {
+            var n = Nota(clave);
+            var e = n?.Entrada(id);
+            if (e == null) return false;
+            e.Texto = (texto ?? "").Trim();
+            e.Titulo = EntradaNota.TituloDe(titulo, e.Texto);
+            if (!string.IsNullOrEmpty(tipo)) e.Tipo = tipo;
+            e.Resuelta = resuelta;
+            n.Resumir();
             Guardar();
+            return true;
+        }
+
+        public bool BorrarEntrada(string clave, string id)
+        {
+            var n = Nota(clave);
+            if (n == null || !n.Quitar(id)) return false;
+            if (n.Entradas.Count == 0) Internos.Notas.Remove(clave);
+            Guardar();
+            return true;
+        }
+
+        /// <summary>Notas por partida de la hoja analizada: (entradas, pendientes sin resolver). Una sola pasada.</summary>
+        public Dictionary<PartidaXl, (int entradas, int pendientes)> NotasPorPartida()
+        {
+            var r = new Dictionary<PartidaXl, (int, int)>();
+            foreach (var kv in Internos.Notas)
+            {
+                if (!ParteDeClave(kv.Key, out var hoja, out int fila, out _) || !string.Equals(hoja, Hoja, StringComparison.OrdinalIgnoreCase)) continue;
+                var p = PartidaDe(fila);
+                if (p == null) continue;
+                r.TryGetValue(p, out var a);
+                r[p] = (a.Item1 + kv.Value.Entradas.Count, a.Item2 + kv.Value.Pendientes);
+            }
+            return r;
+        }
+
+        /// <summary>Claves de notas de la hoja analizada que caen en las filas de una partida (null = toda la hoja).</summary>
+        public List<(string clave, NotaVmt nota)> NotasDe(PartidaXl p)
+        {
+            var r = new List<(string, NotaVmt)>();
+            foreach (var kv in Internos.Notas)
+            {
+                if (!ParteDeClave(kv.Key, out var hoja, out int fila, out _) || !string.Equals(hoja, Hoja, StringComparison.OrdinalIgnoreCase)) continue;
+                if (p == null || (fila >= p.FilaIni && fila <= p.FilaFin)) r.Add((kv.Key, kv.Value));
+            }
+            return r;
+        }
+
+        static readonly Regex ReClaveNota = new Regex(@"^(.+)!\$?([A-Za-z]{1,3})\$?(\d+)(?:\.(\d+))?$");
+
+        public static bool ParteDeClave(string clave, out string hoja, out int fila, out int col)
+        {
+            hoja = null; fila = col = 0;
+            var m = ReClaveNota.Match(clave ?? "");
+            if (!m.Success) return false;
+            hoja = m.Groups[1].Value.Trim('\'');
+            RefXl.Parse(m.Groups[2].Value + m.Groups[3].Value, out fila, out col);
+            return fila > 0;
+        }
+
+        /// <summary>Resumen de todas las partidas en una sola pasada por los datos (no una consulta por partida).</summary>
+        public Dictionary<PartidaXl, (int datos, int conRegla, int confirmadas, int ok, int difieren)> ResumenPartidas()
+        {
+            var r = new Dictionary<PartidaXl, (int, int, int, int, int)>();
+            foreach (var d in Datos.Values)
+            {
+                if (d.Partida == null) continue;
+                r.TryGetValue(d.Partida, out var a);
+                int conR = 0, conf = 0, ok = 0, dif = 0;
+                var c = Celda(d);
+                if (c != null)
+                {
+                    conR = 1;
+                    if (c.Regla.Estado == EstadoRegla.Confirmada) conf = 1;
+                    var e = Estado(d);
+                    if (e == EstadoDato.Ok) ok = 1; else if (e == EstadoDato.Difiere) dif = 1;
+                }
+                r[d.Partida] = (a.Item1 + 1, a.Item2 + conR, a.Item3 + conf, a.Item4 + ok, a.Item5 + dif);
+            }
+            return r;
         }
 
         // ======================================================= reglas y medición
@@ -394,10 +493,9 @@ namespace VinculosMetradoExcel
                 if (pintar) celda.Interior.Color = 221 + 235 * 256 + 247 * 65536;
                 var c = Celda(d);
                 if (c != null) c.Escrito = DateTime.Now;
-                var nota = "Escrito " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + ": " + anterior.ToString("0.###", CultureInfo.CurrentCulture) + " → " +
-                           v.ToString("0.###", CultureInfo.CurrentCulture) + " · " + Path.GetFileName(Cad.Dibujo) + " · " + r.Objetos + " objeto(s)";
-                var prev = Nota(d.Clave)?.Texto;
-                Internos.Notas[d.Clave] = new NotaVmt { Texto = string.IsNullOrEmpty(prev) ? nota : prev + "\n" + nota, Autor = "VMT", Fecha = DateTime.Now, Huella = d.Huella };
+                var nota = "Valor escrito: " + anterior.ToString("0.###", CultureInfo.CurrentCulture) + " → **" +
+                           v.ToString("0.###", CultureInfo.CurrentCulture) + "**\n\nDibujo: " + Path.GetFileName(Cad.Dibujo) + " · " + r.Objetos + " objeto(s)";
+                AgregarNota(d.Clave, "Medido en el dibujo: " + v.ToString("0.###", CultureInfo.CurrentCulture), TiposNota.Medicion, nota, "VMT", v, false);
             }
             Guardar();
             return plan.Count;
