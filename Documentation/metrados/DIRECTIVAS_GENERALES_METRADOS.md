@@ -62,6 +62,43 @@ Reglas para contar objetos sueltos:
 
 El proceso de los sumideros 1018.A es de actualización. La revisión de la partida 504.A se hizo en modo revisión.
 
+### 1.3 Modalidad de metrado (parámetro obligatorio)
+
+Además del **tipo de proceso** (`Revisión` o `Actualización`), antes de empezar se define la **modalidad de metrado**. Ambos parámetros son independientes y se combinan (por ejemplo: `Revisión + Complementos VM` o `Actualización + Complementos VM`). Si no se indicó, se pregunta.
+
+| | Tradicional | Complementos VM (`VM`) |
+|---|---|---|
+| Herramientas | Scripts sobre copias del DWG (`accoreconsole`) y edición directa en Excel por COM | Ecosistema **Vínculos de Metrado**: conector de AutoCAD/Civil 3D (`VinculosMetrado`, prefijo `VMT`) + complemento de Excel (`VinculosMetradoExcel`, prefijo `VMX`) o aplicación independiente (`VinculosMetrado.exe`) |
+| Trazabilidad | Comentario y color en la celda, más resumen e informe externo | **Vínculo vivo y bidireccional** celda ↔ objetos del DWG mediante **reglas por criterio**, notas internas y avance por partida |
+| Dónde viven los vínculos | No genera vínculos | Parte XML del libro (`urn:coad:vinculosmetrado:1`) con anclas ocultas (`_VMT_…`) y espejo `<libro>.vmx.json`, o archivo `<excel>.vmt.json` junto al Excel |
+| Escritura en Excel | Directa por COM con respaldo previo | Reglas creadas por IA/motor quedan como **`Propuesta`**; solo las reglas **`Confirmada`** se escriben (con respaldo `_RESPALDO_antes_vinculos_AAAAMMDD`) |
+
+Reglas obligatorias de la modalidad **Complementos VM (`VM`)**:
+
+1. **Vínculo por criterio, no por valor parecido:** cada regla identifica los objetos fuente mediante criterios reales del dibujo (`capas`, `objetos`/clases DXF como `DIMENSION`/`MULTILEADER`/`INSERT`/`AECC_*`, `tipos`, `filtro` por propiedad, `bloques`, `espacio`, `zona`, `textoCerca`, `soloVisibles`, y `handles` solo cuando se eligen objetos a mano), además de `medida`, `agregacion`, `factor`, `decimales` y `motivo`.
+2. **Propuesta antes de escribir:** toda regla creada por un agente o por el motor queda en estado **`Propuesta`** (nunca sobrescribe una regla `Confirmada` sin autorización expresa). El agente puede registrar observaciones por celda con `vmt_nota` (invisibles en la hoja) sin alterar el contenido de las celdas.
+3. **Dos formas de operación:**
+   - **En vivo (conector + MCP):** con AutoCAD/Civil 3D abierto (`VMTCONECTOR` en `:7797` 2027, `:7796` 2026 o `:7795` 2025) y Excel con `VMX` (`http://localhost:7791/mcp`) o la app `VMT` (`http://localhost:7790/mcp`). Flujo: `vmt_estado` → `vmt_partidas` → `vmt_celdas` → `vmt_capas` / `vmt_clases` / `vmt_objetos` → `vmt_regla_poner` / `vmt_proponer` → `vmt_probar` → `vmt_nota`. El usuario revisa en el panel y en AutoCAD (doble clic, `VMTCELDAS`, `VMTAGREGAR`), confirma y pulsa **Escribir confirmadas** (o solicita `vmt_confirmar` / `vmt_escribir`).
+   - **En lote / sin sesión abierta:** cuando se procesan varios libros sin abrir cada par Excel–DWG en pantalla, se extrae la geometría/propiedades sobre copias del DWG con `accoreconsole` (sin tocar originales) y se generan o actualizan las reglas por criterio en `<excel>.vmt.json` (importado automáticamente por `VMX` al abrir el libro) con estado `Propuesta`. La escritura en el Excel sigue el tipo de proceso definido (`Revisión` o `Actualización`) y las reglas de respaldo de la sección 3.1.
+4. **Fórmulas y herramientas de Excel (`VMX`):** si una celda contiene varios números dentro de una fórmula (`=PROMEDIO(7.36;6.94)`), el vínculo apunta al subíndice (`F31.2`) para reemplazar solo ese número sin romper la fórmula. El complemento aporta además la ventana **Procesar objetos** (`VMX.PROCESAR`), el asistente de fórmulas y las funciones `VMT.MEDIDO()`, `VMT.ESTADO()`, `VMT.NOTA()` y `VMT.AVANCE()`.
+5. **Protección del DWG y del libro:** el DWG nunca se modifica (el resaltado usa *overrule* temporal). En Excel, las reglas, notas y avance viajan con el `.xlsx`/`.xlsm` y siguen a su celda mediante anclas ocultas al insertar/mover filas o renombrar hojas.
+
+### 1.4 Zona de sustentos (`_SUSTENTOS`) y estilos de anotación (`_LAYSINC`)
+
+Para ordenar el trabajo de metrado y evitar re-evaluar vistas repetidas del espacio Modelo, los dibujos vigentes de cada partida se concentran en el área delimitada por la capa **`_SUSTENTOS`**:
+
+1. **Estructura de recuadros:** dentro de `_SUSTENTOS` existen recuadros (`00-RECUADROS`) agrupados por capítulo (`TRABAJOS PRELIMINARES`, `SUBESTRUCTURA`, `SUPERESTRUCTURA`, `VARIOS`…). Cada recuadro lleva un objeto `TEXT` o `MTEXT` que indica la partida o partidas que contiene (un mismo recuadro puede agrupar más de una partida, p. ej. `EXCAVACION Y RELLENO PARA ESTRUCTURAS` o `LOSA DE APROXIMACION Y JUNTA`).
+2. **Paso 1 obligatorio (verificar existencia en `_SUSTENTOS`):** antes de iniciar el metrado o su revisión, se comprueba si los elementos de la partida actual ya están en alguno de los recuadros de `_SUSTENTOS`:
+   - **Si ya están en el recuadro:** el metrado y la revisión se trabajan **directamente** sobre los dibujos contenidos en ese recuadro. No se vuelve a verificar vigencia ni similitud contra los layouts hasta nuevo aviso.
+   - **Si todavía no están:** se identifica el dibujo vigente en los layouts según la sección 3.2 y se copia al recuadro correspondiente de `_SUSTENTOS` con su rótulo `TEXT`/`MTEXT`. Una vez ubicado allí, se trabaja directo sobre ese recuadro sin repetir la verificación contra layouts.
+3. **Saturación y limpieza controlada:** dentro de cada recuadro deben conservarse solo los objetos necesarios para el metrado. Si un recuadro contiene demasiados elementos y resulta saturado (exceso de capas o entidades auxiliares), **no se borra de forma automática**: primero se deja un **reporte de saturación** (conteo por tipo y capa, y candidatos a depurar) para realizar luego una limpieza aprobada de la zona.
+4. **Uso con Complementos VM:** cada recuadro cerrado de `00-RECUADROS` dentro de `_SUSTENTOS` actúa de forma natural como **`Zona`** de las reglas VM (`zona`, `zonaNombre`), garantizando mediciones aisladas, trazables y sin ruido del resto del plano.
+5. **Elementos y estilos de anotación (`_LAYSINC`):** dentro de los recuadros de `_SUSTENTOS` (sobre copias `*_MTR.dwg`, nunca sobre los DWG originales) se pueden crear **acotaciones, polilíneas, líneas y anotaciones auxiliares** que apoyen el metrado y faciliten una vinculación VM limpia y auditable. Toda anotación o geometría de sustento agregada toma como base las capas (`00-MTR`, `00-OBS`, `00-RECUADROS`) y estilos contenidos en el recuadro **`_LAYSINC`**:
+   - **Textos (`TEXT` / `MTEXT`):** `Standard`
+   - **Cotas (`DIMENSION`):** `DIM-STL-MTR` (estándar de metrado) y `DIM-STL-MTR-HL` (resaltado / verificación)
+   - **Directrices (`MULTILEADER`):** `MLE-STL-MTR`
+   *(Si conviene estructurar una nueva forma de anotar, se parte siempre de la base de `_LAYSINC` y se documenta en la directiva. Si el dibujo aún no contiene `_LAYSINC` / `_SUSTENTOS` ni estos estilos, se sincronizan desde la plantilla con `SyncPlantilla`.)*
+
 ## 2. Parámetros del metrado
 
 Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hacen falta los obligatorios y los necesarios de la partida. Los opcionales se usan si están definidos y, si no, se aplica el valor por defecto.
@@ -74,9 +111,10 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 | Archivo y hoja | Excel de cada puente y la hoja de metrados (`M. PTE xx`) | Ninguno |
 | DWG fuente | Plano de cada puente (el `_MTR`) | Ninguno |
 | Tipo de proceso | Revisión o actualización (sección 1) | Se pregunta |
+| Modalidad de metrado | Tradicional o Complementos VM (sección 1.3) | Se pregunta |
 | Carpeta de respaldos | Carpeta con prefijo "_" dentro de la de los Excel | `_RESPALDO_antes_<proceso>_<fecha>` |
 | Fuente de verdad | Qué manda cuando el Excel y el plano difieren | El plano |
-| Regla de visibilidad | Qué cuenta del plano | Solo lo visible en un layout |
+| Regla de visibilidad | Qué cuenta del plano | Si existe en `_SUSTENTOS`, manda el recuadro (sección 1.4); si no, solo lo visible en un layout |
 
 ### 2.2 Necesarios (según la partida; sin ellos el resultado es dudoso)
 
@@ -114,7 +152,7 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 
 - Se trabaja sobre el mismo Excel del puente. Antes de editarlo se crea un respaldo idéntico `_RESPALDO_NN`, verificado por hash. Nunca se sobrescribe un respaldo.
 - El Excel se edita con Excel (COM), no con openpyxl. Los scripts de PowerShell se guardan en UTF-8 con BOM.
-- Los DWG no se abren ni se modifican. Se trabaja sobre copias con AutoCAD Core Console (accoreconsole), sin automatizar AutoCAD por COM.
+- Los DWG no se abren ni se modifican. En modalidad **Tradicional** (o en lote sin sesión abierta) se trabaja sobre copias con AutoCAD Core Console (`accoreconsole`), sin automatizar AutoCAD por COM. En modalidad **Complementos VM** en vivo se consulta el dibujo abierto en solo lectura a través del conector de `VinculosMetrado` (`:7795`–`:7797`) y los servidores MCP (`:7791` Excel / `:7790` app VMT), sin modificar el DWG.
 - Se comprueba que el respaldo no quede duplicado: si es idéntico al archivo actual, se borra.
 
 ### 3.1.1 Rango de la partida y resumen de metrados
@@ -125,8 +163,9 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 
 ### 3.2 Qué cuenta del plano
 
-- Solo lo que se ve en un layout: dentro de una ventana y de su recorte, con la capa encendida y no congelada ni en general ni en esa ventana.
-- La vista se identifica por el título más cercano dentro de la misma ventana.
+- **Prioridad `_SUSTENTOS` (sección 1.4):** si la partida ya tiene sus elementos dentro de un recuadro de `_SUSTENTOS`, se trabaja directamente sobre ese recuadro sin volver a contrastar vigencia con los layouts hasta nuevo aviso.
+- **Identificación inicial (cuando aún no está en `_SUSTENTOS`):** solo cuenta lo que se ve en un layout —dentro de una ventana y de su recorte, con la capa encendida y no congelada ni en general ni en esa ventana—. Una vez identificado el dibujo vigente, se copia a su recuadro en `_SUSTENTOS`.
+- La vista se identifica por el título más cercano dentro del mismo recuadro o ventana.
 
 ### 3.3 Códigos y filas
 
@@ -154,9 +193,13 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 1. El Excel con los cambios, las marcas y los comentarios.
 2. Un resumen con cambios, celdas marcadas y motivo.
 3. Actualización de `CONTROL_METRADOS.xlsx` (hojas `AVANCE` y `LOG`, dentro de la carpeta del proyecto).
-4. Opcional: la página de resultados en Notion.
+4. En modalidad **Complementos VM**: vínculos guardados en el libro (`urn:coad:vinculosmetrado:1` + espejo `<libro>.vmx.json`) y/o `<excel>.vmt.json`, e informe CSV por celda (`vmt_informe` / **Informe CSV**).
+5. Opcional: la página de resultados en Notion.
 
 ## Historial
+
+- 2026-12-18: se agrega la sección 1.4 (**Zona de sustentos `_SUSTENTOS` y estilos `_LAYSINC`**): verificación previa de existencia en recuadros `_SUSTENTOS`, trabajo directo sobre el recuadro sin re-validar layouts una vez ubicado, reporte de saturación previo a limpieza, uso de recuadros como `Zona` VM y estilos oficiales de anotación (`Standard`, `DIM-STL-MTR`, `DIM-STL-MTR-HL`, `MLE-STL-MTR`).
+- 2026-12-18: se agrega el parámetro obligatorio **Modalidad de metrado** (`Tradicional` vs `Complementos VM`) en las secciones 1.3, 2.1, 3.1 y 3.5, integrando el flujo de `VinculosMetrado` (`VMT`, AutoCAD/Civil 3D) y `VinculosMetradoExcel` (`VMX`, Excel) en vivo por MCP y en lote por archivos `.vmt.json`/`.vmx.json`.
 
 - 2026-12-12: se agrega el sombreado por estado a nivel de partida en la hoja `RES` (`A:E`) y en la fila de código y nombre de la partida en `M. PTE xx` (prioridad: rojo > amarillo > naranja > azul > verde confirmado; partidas no procesadas sin color).
 - 2026-12-12: se refina la clasificación de colores en modo actualización a 5 categorías: azul claro (dato directo del plano), verde tenue (fila nueva insertada), naranja tenue (calculado/supuesto o conflicto resuelto por criterio), amarillo (sin verificar) y rojo tenue (alerta/código sobrante o contradicción fuerte).

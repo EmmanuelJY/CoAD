@@ -9,7 +9,7 @@ Historial al final.
 
 **Alcance en el Excel:** solo se trabaja dentro del rango de celdas de la partida (fila del título hasta su fila TOTAL), y el resumen de metrados del archivo se usa como contexto complementario. Ver la sección 3.1.1 de la directiva general.
 
-El tipo de proceso (revisión o actualización), la lista de parámetros del metrado (obligatorios, necesarios y opcionales) y la regla del azul para el modo actualización están en `DIRECTIVAS_GENERALES_METRADOS.md`.
+El tipo de proceso (revisión o actualización), la **modalidad de metrado** (`Tradicional` o `Complementos VM`, sección 1.3), el trabajo en recuadros **`_SUSTENTOS`** y estilos **`_LAYSINC`** (sección 1.4), la lista de parámetros del metrado (obligatorios, necesarios y opcionales) y la regla del azul para el modo actualización están en `DIRECTIVAS_GENERALES_METRADOS.md`.
 
 - Esta directiva se aplicó en **modo revisión**: se compara el Excel con el plano, y los casos dudosos se marcan en rojo y amarillo.
 - En **modo actualización** se omite la comparación: todo dato que el plano da reemplaza al del Excel, sin umbral del 25%. Se aplica la paleta de 5 colores de la directiva general: **azul claro** `RGB(221,235,247)` en datos directos del plano, **naranja tenue** `RGB(252,228,214)` en datos calculados/supuestos (pasos 2 y 3) o conflictos resueltos por criterio, **verde tenue** `RGB(226,239,218)` en filas nuevas insertadas desde el plano, **amarillo** `RGB(255,235,156)` en lo sin verificar (el plano no lo cubre), y **rojo tenue** `RGB(255,199,206)` en códigos sobrantes que no existen en el plano (posible doble conteo) o contradicciones fuertes. Las barras pueden estar dibujadas como polilíneas, líneas o bloques: ver la sección 1.2 de la directiva general.
@@ -47,7 +47,9 @@ Cada proyecto puede fijar reglas propias. Se definen aquí antes de empezar y se
 
 - Manda el plano. El Excel es una versión anterior y se actualiza al plano.
   - Si el plano tiene barras que el Excel no tiene, se agregan filas.
-- Solo cuenta lo que se ve en una presentación (layout):
+- **Prioridad de recuadros `_SUSTENTOS` (directiva general, sección 1.4):** primero se verifica si los despieces/vistas de acero de la sección (`SUBESTRUCTURA / ACERO`, `SUPERESTRUCTURA / ACERO`, `LOSA DE APROXIMACION Y JUNTA`, `BARANDA, MURO NJ Y APOYOS`) ya están en `_SUSTENTOS`. Si ya están, se trabaja directamente sobre el recuadro sin re-validar contra layouts hasta nuevo aviso; si faltan, se identifica el dibujo vigente en layouts y se lleva al recuadro correspondiente. Si el recuadro está saturado, se emite reporte antes de limpiar.
+- **Estilos de anotación (`_LAYSINC`):** cualquier cota, texto o directriz nueva de sustento usa `Standard`, `DIM-STL-MTR`, `DIM-STL-MTR-HL` y `MLE-STL-MTR` en capa `00-MTR` / `00-OBS`.
+- Solo cuenta lo que se ve en una presentación (layout) al identificar el dibujo vigente por primera vez:
   - El texto debe estar dentro de una ventana, dentro de su recorte.
   - Su capa debe estar encendida y no congelada, ni en general ni en esa ventana.
   - Las copias antiguas que quedan en el modelo fuera de las láminas no cuentan.
@@ -196,6 +198,8 @@ Niveles: ALTA ≥ 0.85, MEDIA ≥ 0.50, BAJA < 0.50.
   - **Códigos que no están en el plano** (Z4', P8, VC1, VC2, P1') se dejan en rojo sin tocar. VC1 y VC2 coinciden con V01 y V02, que el plano sí trae, así que puede haber doble conteo y lo decide el usuario.
   - El azul de "no verificado" de la revisión (longitudes de distribución, cantidades fijas, "veces") pasó a amarillo, porque en este modo el azul solo significa reemplazado.
 ## Historial
+
+- 2026-12-18: se integra la modalidad **Complementos VM**, el flujo directo sobre los recuadros **`_SUSTENTOS`** (con verificación previa y reporte de saturación) y los estilos de anotación de **`_LAYSINC`** (referenciando `DIRECTIVAS_GENERALES_METRADOS.md` §§1.3 y 1.4).
 
 - 2026-12-12: se adopta la clasificación de 5 colores en modo actualización (azul directo, verde fila insertada, naranja calculado/supuesto, amarillo sin verificar y rojo alerta/sobrante).
 - 2026-12-12 (P04, modo actualización): se actualizó el acero de subestructura del P04 (Z1, Z2, Z3, Z4, P5 a P7, V02, C01, C02 y el subtotal derecho). Reglas nuevas en las lecciones.

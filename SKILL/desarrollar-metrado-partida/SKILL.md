@@ -18,21 +18,30 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 
 ## 1. Antes de empezar: definir parámetros (directiva general, sección 2)
 
-- **Obligatorios, sin ellos no se empieza:** partida (código, nombre y unidad), archivo y hoja del Excel, DWG de cada puente, **tipo de proceso**, carpeta de respaldos, fuente de verdad (el plano) y regla de visibilidad.
+- **Obligatorios, sin ellos no se empieza:** partida (código, nombre y unidad), archivo y hoja del Excel, DWG de cada puente, **tipo de proceso**, **modalidad de metrado** (`Tradicional` o `Complementos VM`), carpeta de respaldos, fuente de verdad (el plano) y regla de visibilidad.
 - **Necesarios según la partida:** vista donde se cuenta o mide, dato a verificar, qué manda al medir (por defecto, la acotación), anotaciones que señalan un elemento, convención de lados y estructura del Excel.
 - **Opcionales:** umbral de cambio fuerte, registro en Notion, copias de la directiva.
 - La tabla `CONTROL_METRADOS.xlsx` (hoja `PUENTES`) de la carpeta de los Excel relaciona cada puente con su DWG, su Excel y su modo (`REV`/`ACT`); las hojas `AVANCE` y `LOG` registran el estado por partida y el historial cronológico. Si falta un obligatorio, se pregunta una sola vez.
 
-## 2. Tipo de proceso (sección 1)
+## 2. Tipo de proceso y modalidad de metrado (secciones 1 y 1.3)
 
-- **Revisión:** se revisa el metrado y se compara con el DWG. Lo dudoso se marca en rojo o amarillo.
-- **Actualización:** no se compara. Todo dato que el plano da reemplaza al del Excel, sin umbral del 25%.
+- **Tipo de proceso:**
+  - **Revisión:** se revisa el metrado y se compara con el DWG. Lo dudoso se marca en rojo o amarillo.
+  - **Actualización:** no se compara. Todo dato que el plano da reemplaza al del Excel, sin umbral del 25%.
+- **Modalidad de metrado** (ortogonal al tipo de proceso):
+  - **Tradicional:** extracción con `accoreconsole` sobre copias del DWG y edición directa en Excel por COM.
+  - **Complementos VM (`VM`):** vincula cada celda por criterio a los objetos del DWG con `VinculosMetrado` (AutoCAD/Civil 3D, conector `:7795`–`:7797`, app MCP `:7790`) y `VinculosMetradoExcel` (Excel, MCP `:7791`, datos en `urn:coad:vinculosmetrado:1` + `.vmx.json` / `.vmt.json`). Las reglas creadas por el agente quedan siempre como **`Propuesta`** hasta confirmación del usuario.
 
 ## 3. Flujo de trabajo
 
 1. **Respaldo** idéntico `_RESPALDO_NN`, verificado por hash, en una carpeta "_" propia del proceso. Nunca se sobrescribe un respaldo. Si un respaldo queda idéntico al archivo actual, se borra.
 2. **Alcance:** solo se edita dentro del **rango de la partida** (fila del título hasta su fila TOTAL). El resumen de metrados (hoja RES) es contexto complementario y solo se toca lo que se pide, como el código. Se comprueba que lo de afuera no cambió.
-3. **Extraer del DWG** con accoreconsole sobre copias, sin abrir ni modificar los originales ni automatizar AutoCAD por COM. Solo cuenta lo **visible en un layout** (dentro de la ventana y su recorte, capa encendida y no congelada).
+3. **Zona `_SUSTENTOS` y extracción del DWG (sección 1.4):**
+   - Primero comprobar si los elementos de la partida ya están en un recuadro (`00-RECUADROS`) dentro de **`_SUSTENTOS`** (rotulado por `TEXT`/`MTEXT`; un recuadro puede servir a más de una partida). Si ya están, trabajar **directamente** sobre ese recuadro sin volver a validar vigencia contra layouts hasta nuevo aviso. Si aún no están, identificar el dibujo vigente en layouts (dentro de la ventana y su recorte, capa encendida y no congelada) y copiarlo al recuadro correspondiente.
+   - Si un recuadro resulta saturado, **no limpiar a ciegas**: emitir un reporte de saturación para limpieza posterior.
+   - Dentro de los recuadros de `_SUSTENTOS` (sobre `*_MTR.dwg`) se pueden crear acotaciones, polilíneas o líneas auxiliares de apoyo al metrado para lograr vínculos VM limpios y rápidos de revisar, tomando siempre como base las capas (`00-MTR`, `00-OBS`) y estilos de **`_LAYSINC`**: `Standard` (texto), `DIM-STL-MTR` / `DIM-STL-MTR-HL` (cotas) y `MLE-STL-MTR` (directrices).
+   - En modalidad **Tradicional** (o en lote sin sesión abierta), usar `accoreconsole` sobre copias. En modalidad **Complementos VM** en vivo, consultar el dibujo vía conector `VMT` (`vmt_capas`, `vmt_clases`, `vmt_objetos`, `vmt_probar`) y/o `AutoCAD-MCP`.
+3b. **Vínculos por criterio (solo en modalidad VM):** definir reglas por criterio (usando el recuadro de `_SUSTENTOS` como `zona`, más capas, clases DXF, filtro por propiedad, bloques, texto cercano, medida y factor; nunca buscando valores parecidos al Excel) mediante `vmt_regla_poner` / `vmt_proponer` (en vivo) o `<excel>.vmt.json` (en lote), dejando las reglas como **`Propuesta`** y observaciones en `vmt_nota`. Solo se escriben celdas con reglas **`Confirmada`**.
 4. **Códigos completos primero:** si falta un elemento del plano, se inserta la fila en el grupo más probable, completa en **verde tenue** `RGB(226,239,218)` y dentro del rango.
 5. **Reconocer el elemento (sección 1.2):** bloque o arreglo; si no, círculos, polilíneas o arcos en capas afines, contados una vez por posición distinta; si no, cálculo.
 6. **Completar (sección 1.1):** dato directo del plano, luego cálculo con lo disponible (por ejemplo `INT(largo / @)`), luego referencia de metrados similares. Una plantilla copiada de otro puente no es referencia. Solo si la información no alcanza, el valor queda sin cambios y en amarillo.
@@ -56,8 +65,9 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 1. El Excel con cambios, colores y comentarios.
 2. Un resumen por puente con los cambios, las celdas marcadas y lo que debe revisarse.
 3. Actualizar las hojas `AVANCE` y `LOG` en `CONTROL_METRADOS.xlsx` (en la carpeta del proyecto, nunca en CoAD).
-4. Opcional: una página en la base Observation de Notion.
-5. Registrar lo aprendido en la directiva (historial y lecciones) y sincronizar las copias.
+4. En modalidad **Complementos VM**: vínculos guardados en el libro (`urn:coad:vinculosmetrado:1` + `.vmx.json`) y/o `<excel>.vmt.json`, más el informe CSV (`vmt_informe`).
+5. Opcional: una página en la base Observation de Notion.
+6. Registrar lo aprendido en la directiva (historial y lecciones) y sincronizar las copias.
 
 ## 6. Lecciones que ya costaron un error
 
