@@ -327,6 +327,27 @@ static class Program
         Ok(new Candidato { Texto = "{\\fArial|b0;2 [] Ø3/8\" 1@0.05,\\PR@0.15}" }.TextoParaFicha() == "2 [] Ø3/8\" 1@0.05, R@0.15", "texto de ficha sin códigos de MText");
         Ok(new Candidato { Propiedades = new Dictionary<string, string> { ["TextoCota"] = "Variable 1,3-5" } }.TextoParaFicha() == "Variable 1,3-5", "texto de ficha desde la cota reemplazada");
 
+        // VMX-08: estado de revisión
+        Ok(Revision.Normalizar("aprobar") == Revision.Aprobado && Revision.Normalizar("Pendiente") == Revision.Pendiente && Revision.Normalizar("ACTUALIZADO") == Revision.Actualizado
+           && Revision.Normalizar("Omitir") == null && Revision.Normalizar("") == null && Revision.Normalizar(null) == null, "estados de revisión normalizados");
+        var fr = new ObjetoVinculado { Handle = "2C", Medida = 1.7 };
+        fr.Marcar("Aprobar", "cad", true);
+        Ok(fr.EstadoRevision == Revision.Aprobado && Cerca(fr.ValorAnterior.Value, 1.7) && fr.FechaRevision != null && fr.OrigenRevision == "cad", "aprobar en AutoCAD guarda la medida anterior");
+        var cr = new CeldaProyecto { Clave = "H!J368.1", Regla = new Regla(), Objetos = new List<ObjetoVinculado> { fr } };
+        cr.ActualizarFichas(new[] { new ObjetoVinculado { Handle = "2C", Clase = "Cota", Capa = "C", Medida = 1.6 } }, new[] { "2C" }, "P.dwg");
+        Ok(fr.EstadoRevision == Revision.Aprobado && Cerca(fr.ValorAnterior.Value, 1.7) && Cerca(fr.Medida.Value, 1.6), "medir de nuevo conserva el estado y el valor anterior");
+        Ok(Revision.Texto(fr).Contains("Aprobado en AutoCAD") && Revision.Texto(fr).Contains("→"), "texto del estado: " + Revision.Texto(fr));
+        fr.Marcar("Aprobado", "cad", true);
+        Ok(Cerca(fr.ValorAnterior.Value, 1.7), "un segundo cambio aprobado no pisa el valor anterior original");
+        var prR = new Proyecto(); prR.Celdas.Add(cr);
+        var frJ = Proyecto.DeJson(prR.AJson()).Celdas[0].Ficha("2C");
+        Ok(frJ.EstadoRevision == Revision.Aprobado && Cerca(frJ.ValorAnterior.Value, 1.7), "estado de revisión en el JSON del libro");
+        fr.Marcar("Actualizado", "ia", false);
+        Ok(fr.EstadoRevision == Revision.Actualizado && Cerca(fr.ValorAnterior.Value, 1.7), "actualizado conserva el valor anterior");
+        fr.Marcar("", "excel", false);
+        Ok(fr.EstadoRevision == null && fr.ValorAnterior == null && Revision.Icono(fr.EstadoRevision) == "", "quitar la marca");
+        Ok(!prR.AJson().Contains("\"EstadoRevision\""), "sin marca no se escribe en el JSON");
+
         // cualquier celda
         var libro = LibroXl.Desde(LibroPrueba());
         var h = libro.Hoja("M. PTE 05");

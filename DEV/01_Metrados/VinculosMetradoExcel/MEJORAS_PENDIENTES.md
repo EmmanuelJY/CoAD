@@ -1,10 +1,10 @@
 # Mejoras y correcciones pendientes — VinculosMetradoExcel (`VMX`) y núcleo `VMT`
 
-Registro vivo de fallos detectados en uso real y mejoras priorizadas para la siguiente iteración (objetivo original **`VMX 0.4.1`**, implementado en **`VMX 0.4.2`** / núcleo compartido en `DEV/01_Metrados/VinculosMetrado/src/Nucleo`).
+Registro vivo de fallos detectados en uso real y mejoras priorizadas para la siguiente iteración (implementado hasta **`VMX 0.4.3` / `VMT 0.2.2`**; siguiente objetivo **`VMX 0.4.4` / `VMT 0.2.3`** / núcleo compartido en `DEV/01_Metrados/VinculosMetrado/src/Nucleo`).
 
 Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems directamente, implementarlos, compilar (`Compilar.ps1`) y verificarlos sin depender del historial previo.
 
-## Estado (VMX 0.4.2, 2026-12-19)
+## Estado (VMX 0.4.4 / VMT 0.2.3, 2026-12-19)
 
 | ID | Estado | Qué se hizo |
 |---|---|---|
@@ -15,6 +15,8 @@ Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems dire
 | `VMX-05` | Pendiente (opcional) | No se implementó. El punto 1 queda cubierto en la práctica por **Solo referencia** (listado a nivel de celda); el punto 2 requiere cambiar el conector de AutoCAD (`Lector.cs`) y reinstalar los conectores 2024–2027. |
 | `VMX-06` | ✔ Resuelto (0.4.3) | `CeldaProyecto.Objetos` (`ObjetoVinculado`: `Handle`, `Clase`, `Capa`, `Medida`, `Texto`, `ValorExtraido`, `Comentario`, `Dwg`, `Leido`) se guarda en el libro y en `.vmx.json`. Se llena al medir con detalle (`LibroVmt.Evaluar`), conservando valor y comentario, y quita las fichas de objetos que ya no son de la celda. Panel: columnas editables **Valor** y **Comentario**, lista con lo guardado sin AutoCAD. MCP: `vmt_objeto`, `objetos[]` en `vmt_regla_poner` y `fichas` en `vmt_celdas`. El conector 0.2.2 envía el texto visible (`Candidato.TextoParaFicha`). |
 | `VMX-07` | ✔ Resuelto (0.4.3) | `Guardar()` ya no sobrescribe `Proyecto.Dwg`. Con otro DWG abierto (`LibroVmt.DwgCoincide = false`) se mide en vivo, pero no se tocan `UltimoValor` ni las fichas. El panel muestra un aviso con **Usar este dibujo** (`UsarDibujoActual`) o **Mantener el original** y el resultado de `ComprobarDibujo()` (hasta 25 handles guardados: existen y coinciden en capa y clase, o no). `ClienteCad.Vivo()` pone al día el dibujo activo antes de guardar fichas. |
+| `VMX-08` | ✔ Resuelto (0.4.4 / 0.2.3) | `ObjetoVinculado` gana `EstadoRevision`, `ValorAnterior`, `FechaRevision` y `OrigenRevision`, más la clase `Revision` en el núcleo. VMX: `CambiosCad.cs` con `indice_vinculos` (handle → celdas, con firma para no repetir) y `marcar_cambio` (marca, guarda y vuelve a medir) en `vmt_desde_cad`. Conector: `Vigilante.cs` (índice cada 8 s, `ObjectModified` + `CommandEnded` + `Idle` → comando `VMTMARCAR` con `[Aprobar/Pendiente/Omitir]`, última opción y modo en `conector.json`), cinta con lista **Con confirmación / Desactivado**, inspector de celda y estado, y `VMTESTADO` / `VMTCAMBIOS`. Panel: columna Estado y menú. MCP: `cambiosAprobados`, `estadoRevision`. **No hecho:** respaldo en XData sin Excel abierto. |
+| `VMX-09` | ✔ Resuelto (0.4.4) | `FilaObjeto.Valor` muestra el valor extraído o, si no hay, la medida (en vivo o la guardada, en gris y cursiva). Escribir la misma medida no fija nada; otro número fija `ValorExtraido` (en negrita); vacío vuelve a la medida. Se quitó la columna `Medida`. Si el objeto no da un número en vivo, se usa la `Medida` guardada. `vmt_objeto` indica no fijar valor en objetos que se miden directo. |
 
 ---
 
@@ -29,6 +31,8 @@ Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems dire
 | `VMX-05` | **Baja** | Mejora | `Reglas.cs`, `Lector.cs`, `PanelVmt.cs` | Soporte opcional de signo por objeto o expresión en regla (para fórmulas con traslapes restados) y lectura directa del límite mínimo en cotas con texto variable (`VAR 4.55-<>`) |
 | `VMX-06` | **Alta** | UX / Datos | `Proyecto.cs`, `LibroVmt.cs`, `PanelVmt.cs`, `HerramientasVmx.cs` | Ficha persistente por objeto en el listado de la celda (`Objeto`, `Capa`, `Valor extraído`/`Medida`, `Texto` y columna editable **`Comentario`** manual/IA), independiente de sub-celdas y visible sin tener el DWG abierto |
 | `VMX-07` | **Media** | Seguridad / UX | `PanelVmt.cs`, `LibroVmt.cs` | Gestión de cambios de nombre/versión de DWG: aviso no bloqueante si difiere `Proyecto.Dwg`, comprobación de handles y opción **Usar este dibujo** sin perder la caché `VMX-06` |
+| `VMX-08` | **Alta** | Flujo / UX CAD↔Excel | `Cinta.cs`, `Plugin.cs`, `Proyecto.cs`, `Escucha.cs`, `HerramientasVmx.cs`, `PanelVmt.cs` | Marca de modificación aprobada desde la pestaña `VMT` de AutoCAD (2 modos: **Con confirmación** en entrada dinámica tipo listado con memoria persistente de la última opción elegida, y **Desactivado**) + visualización en la misma pestaña de la celda vinculada en Excel y su estado (`Aprobado`, `Actualizado`, `Pendiente`, etc.) |
+| `VMX-09` | **Alta** | UX / Claridad | `PanelVmt.cs`, `LibroVmt.cs` | Unificar las columnas **Medida** y **Valor** en una sola columna inteligente **Valor** dentro de **Objetos vinculados**: mostrar en vivo cuando se pueda medir y caer en el mismo campo al último valor recordado/guardado cuando no se pueda obtener la medida |
 
 ---
 
@@ -156,9 +160,85 @@ Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems dire
 
 ---
 
+### `VMX-08` · Marca de modificación aprobada e inspector de vínculo en la pestaña `VMT` de AutoCAD
+
+- **Prioridad:** Alta (objetivo **`VMX 0.4.4`** / **`VMT Conector 0.2.3`**).
+- **Necesidad operativa:**
+  - Durante la inspección de un metrado, el ingeniero corrige directamente en AutoCAD objetos ya vinculados (p. ej. estira una cota auxiliar de `1.70` a `1.60` o ajusta una polilínea de sustento). Hoy ese cambio no deja ninguna marca de aprobación que distinga un objeto **modificado y aprobado por el usuario** de una diferencia pendiente o un ajuste sin revisar, por lo que luego hay que explicar manualmente qué objetos ya fueron validados para que la IA (o el panel de Excel) actualice el metrado.
+  - Además, al seleccionar una entidad en AutoCAD conviene ver **en la misma pestaña de la cinta (`CoAD` → `Vínculos de metrado`)** a qué celda(s) del Excel está vinculada y en qué estado se encuentra, sin tener que ejecutar un comando aparte ni cambiar de ventana.
+- **Comportamiento requerido en la pestaña `CoAD` de AutoCAD (`Cinta.cs` / `Plugin.cs`):**
+  1. **Control de modo de marca de cambios (2 opciones visibles en la cinta):**
+     - **`Con confirmación` (activo):** cuando se detecta una modificación sobre una entidad cuyo `Handle` figure en el listado de vínculos del Excel conectado, al terminar el comando de edición AutoCAD presenta una **entrada dinámica en forma de listado** junto al cursor (`PromptKeywordOptions` con Dynamic Input, p. ej. `Cambio en objeto vinculado <Handle> (<Hoja!Celda>): [Aprobar/Pendiente/Omitir] <ÚltimaElegida>`) para que el usuario elija el estado o descarte la marca en el acto.
+       - **Memoria persistente de la última opción elegida:** cada vez que el usuario selecciona una opción del listado dinámico (`Aprobar`, `Pendiente`, `Omitir`, etc.), esa opción se guarda de forma persistente (en `%APPDATA%\VinculosMetrado\preferencias.json` o `conector.json`) y pasa a ser la **opción por defecto** en la siguiente edición (incluso tras reiniciar AutoCAD), permitiendo confirmar en serie con solo pulsar `Enter` / clic derecho sin reelegir cada vez.
+     - **`Desactivado`:** no se registran marcas al modificar objetos ni se interrumpe con mensajes dinámicos.
+     - Persistir también el modo activo (`Con confirmación` / `Desactivado`) en `%APPDATA%\VinculosMetrado\preferencias.json` (o `conector.json`) para conservarlo entre sesiones de AutoCAD.
+  2. **Información del objeto vinculado en la misma pestaña `CoAD`:**
+     - Al cambiar la selección en AutoCAD (`Document.ImpliedSelectionChanged`), actualizar un bloque informativo compacto dentro del panel `Vínculos de metrado` (o un subpanel adyacente en la pestaña `CoAD`) que muestre para el objeto seleccionado:
+       - **Vínculo en Excel:** identificador exacto (`Hoja!Celda` o `Hoja!Celda.Sub`, p. ej. `M. PTE 05!J368.1`; si pertenece a varias celdas, listar el resumen con conteo, p. ej. `2 celdas: J368.1, F368`; si no está vinculado, `Sin vínculo`).
+       - **Contexto breve (tooltip o segunda línea):** partida y elemento asociados, más último valor guardado vs medido si difieren.
+       - **Estado actual:** `Aprobado`, `Actualizado`, `Pendiente`, `Propuesta`, `Confirmada` (u otro estado extensible que maneje el flujo), con un botón/selector rápido para cambiar o limpiar manualmente el estado del objeto seleccionado cuando haga falta.
+- **Diseño técnico sugerido (sin bloquear AutoCAD ni ensuciar el DWG):**
+  1. **Modelo de estado en el núcleo (`DEV/01_Metrados/VinculosMetrado/src/Nucleo/Proyecto.cs`):**
+     - Ampliar `ObjetoVinculado` con propiedades opcionales serializadas con `WhenWritingNull`:
+       - `EstadoRevision` (`string`, p. ej. `""`, `"Pendiente"`, `"Aprobado"`, `"Actualizado"`, extensible a estados futuros).
+       - `ValorAnterior` (`double?`, valor previo antes del cambio aprobado).
+       - `FechaRevision` (`DateTime?`).
+       - `OrigenRevision` (`string`: `"cad-confirmado"`, `"excel"`, `"ia"`).
+  2. **Caché de vínculos y detección segura en `VMT Conector` (`Plugin.cs`, `Cinta.cs`, clase nueva `VigilanteVinculos.cs`):**
+     - Mantener en el conector una tabla en memoria `Dictionary<string, List<InfoVinculoCad>>` indexada por `Handle` (obtenida desde `VMX :7791` al conectar, al recibir comandos y periódicamente o cuando `VMX` notifique cambios) para que `ImpliedSelectionChanged` y `Database.ObjectModified` operen en **0 ms** sin hacer llamadas HTTP dentro de eventos críticos de AutoCAD.
+     - Respetar el resguardo de DWG (`VMX-07`): solo vigilar y marcar cuando el dibujo activo coincide con `Proyecto.Dwg` del Excel conectado.
+     - **Acumulación en `ObjectModified` + resolución en `CommandEnded`:** en `Database.ObjectModified` solo encolar el `Handle` en un `HashSet<string>` si existe en la tabla de vínculos; al finalizar el comando (`Document.CommandEnded`, o tras soltar grips), leer la nueva medida/texto en una sola transacción limpia:
+       - Ignorar ediciones que no alteraron ni la medida relevante ni el texto visible (p. ej. cambios meramente cosméticos si no modifican el dato) o distinguirlas si corresponde.
+       - En modo **`Con confirmación`**, invocar `Editor.GetKeywords` (con entrada dinámica habilitada, lista de opciones `Aprobar`, `Pendiente`, `Omitir`, fijando `Keywords.Default` con la última opción elegida persistida en preferencias); al responder el usuario, actualizar la última opción persistida y, si no eligió `Omitir`, enviar el estado elegido a `VMX :7791` en segundo plano (`accion = "marcar_cambio"`).
+     - **Opcional para trabajo sin Excel abierto:** contemplar un respaldo ligero (p. ej. `XData` registrada bajo `COAD_VMT` solo en copias de trabajo `*_MTR.dwg` o archivo lateral temporal en `%TEMP%`) para no perder una aprobación si Excel se cerró momentáneamente y sincronizarla al reconectar.
+  3. **Puente `Escucha.cs` + `PanelVmt.cs` + MCP (`HerramientasVmx.cs`):**
+     - En `Escucha.cs` (`vmt_desde_cad` o consulta ligera en `:7791`), soportar:
+       - `accion = "indice_vinculos"`: devuelve el mapa liviano de `Handle → [{ clave, partida, elemento, estadoRegla, estadoRevision, valor }]` y `dwg` del libro activo.
+       - `accion = "marcar_cambio"`: actualiza `ObjetoVinculado` (`EstadoRevision`, `ValorAnterior`, `Medida`, `Texto`, `FechaRevision`, `OrigenRevision`), guarda el libro (`.xlsx` + `.vmx.json`) y refresca `PanelVmt` si esa celda está visible.
+     - En `PanelVmt.cs`: mostrar visualmente el estado de revisión del objeto (p. ej. badge/icono en la fila o tooltip `✔ Aprobado en AutoCAD: 1.7 → 1.6`) y permitir cambiar/limpiar el estado desde el menú contextual.
+     - En `HerramientasVmx.cs`:
+       - `vmt_estado` reporta `cambiosAprobados` (conteo y lista breve de celdas/handles en estado `Aprobado` listos para actualizar en Excel).
+       - `vmt_celdas` incluye `estadoRevision`, `valorAnterior` y `fechaRevision` dentro de `fichas`.
+       - `vmt_objeto` acepta el parámetro opcional `estadoRevision` para que la IA, tras aplicar la actualización en el Excel, pase el objeto de `"Aprobado"` a `"Actualizado"`.
+- **Criterio de verificación:**
+  - **Modo `Con confirmación` y memoria persistente:** seleccionar en AutoCAD una cota vinculada a `J368.1` (`1.70`) —la pestaña `CoAD` muestra `M. PTE 05!J368.1` y su estado actual—, estirarla a `1.60` y verificar que al terminar el comando aparece la entrada dinámica en listado (`[Aprobar/Pendiente/Omitir]`). Elegir `Aprobar` y comprobar que pasa a `Aprobado` en la cinta de AutoCAD, en `PanelVmt` y en `vmt_estado` / `vmt_celdas` por MCP.
+  - **Persistencia de última opción:** modificar una segunda cota vinculada y comprobar que el listado dinámico ofrece `Aprobar` preseleccionado (`<Aprobar>`, aceptable con `Enter`); cambiar a `Pendiente`, cerrar y reabrir AutoCAD, modificar otra cota vinculada y verificar que la opción predeterminada recordada sigue siendo `<Pendiente>`.
+  - **Modo `Desactivado`:** modificar un objeto vinculado y comprobar que no se muestra ningún aviso ni se altera su estado de revisión.
+  - **Objeto no vinculado y selección múltiple:** seleccionar una entidad libre (la cinta muestra `Sin vínculo`) y luego una entidad compartida por varias celdas (la cinta muestra el resumen de celdas vinculadas).
+
+---
+
+### `VMX-09` · Unificar `Medida` y `Valor` en una sola columna inteligente en **Objetos vinculados**
+
+- **Prioridad:** Alta (objetivo **`VMX 0.4.4`**).
+- **Síntoma:**
+  - En `VMX 0.4.3` (`PanelVmt.cs`, líneas ~272–273), la lista **Objetos vinculados** muestra dos columnas numéricas contiguas: **`Medida`** (solo lectura) y **`Valor`** (editable).
+  - En el panel lateral estrecho de Excel eso consume ancho útil (recortando `Handle`, `Comentario` y `Capa`) y genera ambigüedad visual cuando ambas muestran números distintos tras editar el dibujo (p. ej. `Medida = 1.6` al lado de `Valor = 1.7` por haberse guardado previamente un `ValorExtraido`).
+- **Principio de diseño pedido:**
+  - Unificar ambas en **una sola columna editable (`Valor`)**:
+    - Si se puede obtener el **valor medido** en vivo desde AutoCAD con la regla del Excel, mostrar ese valor directamente en la columna.
+    - Si **no se puede obtener el valor medido** (AutoCAD cerrado, DWG distinto, objeto sin medida numérica directa o cota con texto sobreescrito como `Variable 1,3-5`), mostrar **en ese mismo lugar** el **último valor recordado o guardado** (`ValorExtraido` si existe, o la última `Medida` persistida en la ficha).
+- **Solución propuesta (`PanelVmt.cs`, `LibroVmt.cs`, `HerramientasVmx.cs`):**
+  1. **Una sola columna en `gvO` (`PanelVmt.cs`):**
+     - Eliminar la columna separada `Medida` y dejar únicamente `Handle` · `Objeto` · **`Valor`** (editable) · `Comentario` · `Capa` · `Origen`, redistribuyendo el ancho liberado en favor de `Handle` y `Comentario`.
+  2. **Regla clara de resolución del valor mostrado (`FilaObjeto` en `PanelVmt.cs`):**
+     - **Caso A — Objeto con medida en vivo obtenida del CAD (`vivo != null` y `MedidaNum != null`):**
+       - Si no tiene un valor manual/extraído explícito que reemplace una medida no utilizable (es decir, `ficha.ValorExtraido == null`), mostrar `MedidaNum` en vivo (y actualizar `ficha.Medida` cuando `lv.DwgCoincide == true`).
+       - Si existe `ficha.ValorExtraido != null` (p. ej. porque el objeto es una cota sobreescrita como `Variable 1,3-5` o porque el usuario/IA fijó un valor extraído manual), respetar `ValorExtraido` en la columna **o** indicar claramente si la medida geométrica en vivo cambió respecto al valor guardado (p. ej. en el tooltip `fo.Info` y un matiz visual discreto). Al borrar la edición manual (`""` + Enter), vuelve inmediatamente a mostrar `MedidaNum` en vivo.
+     - **Caso B — No se puede obtener la medida en vivo (AutoCAD cerrado, DWG distinto, o entidad no medible directamente):**
+       - Mostrar en esa misma columna `Valor` el respaldo persistido: `ficha.ValorExtraido ?? ficha.Medida` (el último valor recordado/guardado), con estilo sutil (p. ej. texto atenuado o cursiva) y tooltip indicando que proviene de lo guardado en el libro (`Guardado en el libro el ... desde ...`).
+  3. **Criterio limpio al poblar fichas desde MCP (`vmt_objeto` / `vmt_regla_poner`):**
+     - Distinguir en la documentación y comportamiento de `vmt_objeto` entre objetos **medibles directamente** (basta con `Medida` guardada al evaluar + `Comentario`, sin congelar `ValorExtraido` salvo que difiera de la medida CAD) y objetos **de texto/compuestos** (donde `ValorExtraido` sí guarda el número interpretado manualmente o por la IA). Así, al estirar una cota normal en AutoCAD (`1.7 → 1.6`), la columna única refleja `1.6` de inmediato sin conflicto visual.
+- **Criterio de verificación:**
+  - **Con AutoCAD abierto y cota normal:** la lista muestra una sola columna `Valor` (sin columna `Medida` duplicada) con `1.6`; al estirar la cota en AutoCAD y remedir, el mismo campo cambia a `1.6` y el libro recuerda ese último valor.
+  - **Con AutoCAD cerrado (o con otro DWG abierto):** la misma columna `Valor` sigue mostrando `1.6` (el último valor recordado/guardado) con indicación discreta en el tooltip de que está leyendo la caché del libro.
+  - **Con cota de texto sobreescrito (`Variable 1,3-5`) o valor manual:** el usuario/IA escribe `3.15` en `Valor` y pulsa Enter; queda guardado y visible en esa misma columna tanto online como offline, y el tooltip sigue mostrando el texto leído del dibujo (`Texto: Variable 1,3-5`). Borrar el campo y pulsar Enter vuelve a la medida en vivo si existe.
+
+---
+
 ## Flujo recomendado para implementar en una nueva conversación
 
 1. Leer este archivo junto con `DEV/01_Metrados/VinculosMetradoExcel/README.md` y `DEV/01_Metrados/VinculosMetrado/DISENO.md`.
-2. Para la iteración **`VMX 0.4.3`**, implementar **`VMX-06`** (ficha persistente por objeto con `ValorExtraido`, `Texto` y columna editable `Comentario`, sin obligar a sub-celdas) y **`VMX-07`** (gestión no bloqueante de cambios de nombre/versión de DWG y protección de caché), con pruebas unitarias en `DEV/01_Metrados/VinculosMetrado/tests/Pruebas`.
-3. Compilar con `DEV/01_Metrados/VinculosMetrado/Compilar.ps1` y `DEV/01_Metrados/VinculosMetradoExcel/Compilar.ps1`, validar el repositorio con `scripts/Verificar-Repo.ps1` y actualizar `README.md` + `herramientas.json` con la nueva versión (`0.4.3`).
+2. Para la iteración **`VMX 0.4.4` / `VMT Conector 0.2.3`**, implementar **`VMX-09`** (columna única `Valor` con respaldo automático al último valor guardado en `PanelVmt.cs`) y **`VMX-08`** (marca de modificación aprobada con 2 modos —`Con confirmación` por entrada dinámica con memoria persistente de la última opción elegida, y `Desactivado`— e inspector de vínculo/estado en la pestaña `CoAD` de AutoCAD + sincronización con `VMX` y MCP), con pruebas unitarias en `DEV/01_Metrados/VinculosMetrado/tests/Pruebas`.
+3. Compilar con `DEV/01_Metrados/VinculosMetrado/Compilar.ps1` (incluyendo los conectores 2024–2027) y `DEV/01_Metrados/VinculosMetradoExcel/Compilar.ps1`, validar el repositorio con `scripts/Verificar-Repo.ps1` y actualizar `README.md` + `herramientas.json` con las nuevas versiones (`0.4.4` / `0.2.3`).
 4. Marcar cada ítem resuelto en la tabla de **Estado** al inicio de este documento.

@@ -112,7 +112,7 @@ namespace VinculosMetradoExcel
                         arr.Add(new JsonObject
                         {
                             ["name"] = "vmt_desde_cad", ["title"] = "Pedido desde AutoCAD",
-                            ["description"] = "Lo usa la cinta de AutoCAD: accion = celdas | agregar, handles = objetos.",
+                            ["description"] = "Lo usa la cinta de AutoCAD: accion = celdas | agregar | indice_vinculos | marcar_cambio, handles = objetos, estado, origen, desde.",
                             ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["accion"] = new JsonObject { ["type"] = "string" }, ["handles"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } } } },
                         });
                         return Ok(id, new JsonObject { ["tools"] = arr });
@@ -134,7 +134,26 @@ namespace VinculosMetradoExcel
             {
                 var accion = (string)argsNodo["accion"] ?? "celdas";
                 var hs = argsNodo["handles"] is JsonArray a ? a.Select(x => (string)x).Where(x => !string.IsNullOrEmpty(x)).ToList() : new List<string>();
-                if (hs.Count == 0) { texto = "No se recibieron objetos."; error = true; }
+                if (accion == "indice_vinculos")
+                {
+                    // solo lee: no espera a que Excel salga de la edición de una celda
+                    var desde = (string)argsNodo["desde"];
+                    try { texto = await Vmx.EnUiResultado(() => Task.FromResult(CambiosCad.Indice(desde))); }
+                    catch (Exception ex) { texto = ex.Message; error = true; }
+                }
+                else if (accion == "marcar_cambio")
+                {
+                    var estado = (string)argsNodo["estado"] ?? "";
+                    var origen = (string)argsNodo["origen"] ?? "cad";
+                    if (hs.Count == 0) { texto = "No se recibieron objetos."; error = true; }
+                    else
+                    {
+                        // responde enseguida (AutoCAD no espera); la marca se guarda cuando Excel queda libre
+                        _ = Vmx.EnMacro(() => CambiosCad.Marcar(hs, estado, origen));
+                        texto = JsonSerializer.Serialize(new { ok = true, objetos = hs.Count });
+                    }
+                }
+                else if (hs.Count == 0) { texto = "No se recibieron objetos."; error = true; }
                 else
                 {
                     _ = Vmx.EnMacro(() => Complemento.DesdeCad(accion, hs));

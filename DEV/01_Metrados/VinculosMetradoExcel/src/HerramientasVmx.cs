@@ -98,7 +98,7 @@ namespace VinculosMetradoExcel
                 celda = d.Etiqueta, clave = d.Clave, partida = d.Partida?.Codigo, grupo = d.Grupo, elemento = d.Elemento, columna = d.Encabezado, unidad = d.Unidad,
                 excel = d.Valor, formula = d.Formula, medido = r?.Valor, objetos = r?.Objetos, estado = est.Length > 2 ? est.Substring(2) : est,
                 regla = c?.Regla.Resumen(), estadoRegla = c?.Regla.Estado.ToString(), autor = c?.Regla.Autor, nota = lv.Nota(d.Clave)?.Texto, notasEnHistorial = lv.Nota(d.Clave)?.Entradas.Count ?? 0,
-                fichas = c?.Objetos == null || c.Objetos.Count == 0 ? null : c.Objetos.Select(o => new { handle = o.Handle, objeto = o.Clase, capa = o.Capa, medida = o.Medida, texto = o.Texto, valor = o.ValorExtraido, comentario = o.Comentario }).ToList(),
+                fichas = c?.Objetos == null || c.Objetos.Count == 0 ? null : c.Objetos.Select(o => new { handle = o.Handle, objeto = o.Clase, capa = o.Capa, medida = o.Medida, texto = o.Texto, valor = o.ValorExtraido, comentario = o.Comentario, estadoRevision = Revision.Normalizar(o.EstadoRevision), valorAnterior = o.ValorAnterior, fechaRevision = o.FechaRevision }).ToList(),
             };
         }
 
@@ -110,6 +110,7 @@ namespace VinculosMetradoExcel
                 f.ValorExtraido = jv.ValueKind == JsonValueKind.Number ? jv.GetDouble()
                     : jv.ValueKind == JsonValueKind.String && double.TryParse(jv.GetString().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
             if (j.TryGetProperty("comentario", out var jc)) f.Comentario = jc.ValueKind == JsonValueKind.String ? jc.GetString().Trim() : "";
+            if (j.TryGetProperty("estadoRevision", out var je)) f.Marcar(je.ValueKind == JsonValueKind.String ? je.GetString() : null, "ia", false);
         }
 
         static void Refrescar() { try { Vmx.Panel?.Mostrar(); } catch { } }
@@ -119,7 +120,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_estado", Titulo = "Estado", SoloLectura = true,
-                Descripcion = "Libro y hoja de Excel, celda activa, dibujo conectado, configuración (tolerancias, factor de unidades) y resumen de reglas, notas y avisos.",
+                Descripcion = "Libro y hoja de Excel, celda activa, dibujo conectado, configuración (tolerancias, factor de unidades) y resumen de reglas, notas y avisos. cambiosAprobados: objetos que el usuario cambió en AutoCAD y aprobó (anterior → medida), pendientes de pasar al Excel; tras actualizar el metrado márcalos como Actualizado con vmt_objeto.",
                 Ejecutar = async _ =>
                 {
                     var lv = Libro();
@@ -131,6 +132,7 @@ namespace VinculosMetradoExcel
                         libro = lv.Wb.Name, hoja = lv.Hoja, celdaActiva = activa, cad = LibroVmt.Cad.Conectado ? LibroVmt.Cad.Producto + " · " + LibroVmt.Cad.Dibujo : "sin conexión",
                         config = lv.Cfg, partidas = lv.Partidas.Count, reglas = lv.Proyecto.Celdas.Count,
                         confirmadas = lv.Proyecto.Celdas.Count(c => c.Regla.Estado == EstadoRegla.Confirmada), notas = lv.Internos.Notas.Count, avisos = lv.Avisos,
+                        cambiosAprobados = CambiosCad.Aprobados(lv),
                     };
                 },
             },
@@ -296,9 +298,10 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_objeto", Titulo = "Ficha de un objeto",
-                Descripcion = "Deja en la ficha de un objeto vinculado a una celda el valor que sacaste de él y un comentario breve que lo distinga del resto del listado (p. ej. de una cota con texto 'Variable 1,3-5': valor 3.15, comentario 'mín=1.3 máx=5.0 → prom.'). Se guarda en el libro y se ve en el panel aunque AutoCAD esté cerrado. Si el objeto aún no es de la celda, se agrega a mano (la regla queda Propuesta); con una regla confirmada solo se documentan objetos que ya son de la celda.",
+                Descripcion = "Deja en la ficha de un objeto vinculado a una celda el valor que sacaste de él y un comentario breve que lo distinga del resto del listado (p. ej. de una cota con texto 'Variable 1,3-5': valor 3.15, comentario 'mín=1.3 máx=5.0 → prom.'). No fijes valor en objetos que se miden directo (una cota normal, una línea): su medida ya se guarda al medir y sigue al dibujo; valor es para textos o cotas reemplazadas. Se guarda en el libro y se ve en el panel aunque AutoCAD esté cerrado. Si el objeto aún no es de la celda, se agrega a mano (la regla queda Propuesta); con una regla confirmada solo se documentan objetos que ya son de la celda.",
                 Esquema = ObjReq(new[] { "celda", "handle" }, ("celda", "string", "Celda: F31 o F31.2"), ("handle", "string", "Handle del objeto"),
-                                 ("valor", "number", "Valor extraído (omitir: no cambia; null: lo borra)"), ("comentario", "string", "Comentario breve (omitir: no cambia; vacío: lo borra)")),
+                                 ("valor", "number", "Valor extraído (omitir: no cambia; null: lo borra)"), ("comentario", "string", "Comentario breve (omitir: no cambia; vacío: lo borra)"),
+                                 ("estadoRevision", "string", "Aprobado | Pendiente | Actualizado (tras pasar el cambio al Excel) | vacío para quitar la marca")),
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
@@ -326,7 +329,7 @@ namespace VinculosMetradoExcel
                     lv.Guardar();
                     Refrescar();
                     var f = c.Ficha(h);
-                    return new { celda = d.Etiqueta, handle = h, valor = f.ValorExtraido, comentario = f.Comentario, agregado = !deLaCelda };
+                    return new { celda = d.Etiqueta, handle = h, valor = f.ValorExtraido, comentario = f.Comentario, estadoRevision = Revision.Normalizar(f.EstadoRevision), agregado = !deLaCelda };
                 },
             },
             new HerramientaVmx

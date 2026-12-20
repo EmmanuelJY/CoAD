@@ -67,7 +67,49 @@ namespace VinculosMetrado
             col2.Items.Add(Boton("Ayuda", "VMTAYUDA", "Lista de comandos de VinculosMetrado.", Icono("?", Gris), false));
             src.Items.Add(col2);
 
+            // cambios en objetos vinculados (VMX-08): modo y lo que el objeto seleccionado tiene en el Excel
+            src.Items.Add(new RibbonSeparator());
+            var col3 = new RibbonRowPanel();
+            var combo = new RibbonCombo { Width = 205, ShowText = true, Text = "Cambios", Id = "COAD_VMT_MODO" };
+            RibbonButton conConf = null, desact = null;
+            combo.Items.Add(conConf = new RibbonButton { Text = "Con confirmación", ShowText = true, Id = "Confirmacion",
+                ToolTip = "Al editar un objeto vinculado, AutoCAD pregunta junto al cursor si el cambio queda Aprobado, Pendiente u Omitido (Enter repite la última opción)." });
+            combo.Items.Add(desact = new RibbonButton { Text = "Desactivado", ShowText = true, Id = "Desactivado",
+                ToolTip = "No se pregunta ni se marca nada al editar objetos vinculados." });
+            combo.Current = Vigilante.Pref.ConConfirmacion ? conConf : desact;
+            combo.CurrentChanged += (s, e) =>
+            {
+                var id = (combo.Current as RibbonItem)?.Id;
+                if (string.IsNullOrEmpty(id) || id == Vigilante.Pref.ModoCambios) return;
+                Vigilante.Pref.ModoCambios = id;
+                Vigilante.Pref.Guardar();
+                Plugin.Decir("\nCambios en objetos vinculados: " + (Vigilante.Pref.ConConfirmacion ? "con confirmación" : "desactivado") + ".\n");
+            };
+            col3.Items.Add(combo);
+            col3.Items.Add(new RibbonRowBreak());
+            lblCelda = new RibbonLabel { Text = "Selecciona un objeto", Width = 205 };
+            col3.Items.Add(lblCelda);
+            col3.Items.Add(new RibbonRowBreak());
+            lblEstado = new RibbonLabel { Text = "", Width = 205 };
+            col3.Items.Add(lblEstado);
+            src.Items.Add(col3);
+            src.Items.Add(Boton("Estado del\nobjeto", "VMTESTADO", "Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca.", Icono("✔", Verde), true));
+
             tab.Panels.Add(new RibbonPanel { Source = src });
+            Vigilante.RefrescarPronto();
+        }
+
+        static RibbonLabel lblCelda, lblEstado;
+        public static bool HayInspector => lblCelda != null;
+
+        /// <summary>Muestra en la cinta la celda del Excel y el estado del objeto seleccionado.</summary>
+        public static void Inspector(string celda, string estado, string tip)
+        {
+            if (lblCelda == null) return;
+            if (lblCelda.Text != celda) lblCelda.Text = celda;
+            if (lblEstado.Text != estado) lblEstado.Text = estado;
+            var t = string.IsNullOrEmpty(tip) ? null : new RibbonToolTip { Title = celda, Content = tip };
+            lblCelda.ToolTip = t; lblEstado.ToolTip = t;
         }
 
         static RibbonButton Boton(string texto, string comando, string ayuda, ImageSource img, bool grande) => new RibbonButton

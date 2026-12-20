@@ -69,12 +69,34 @@ namespace VinculosMetradoExcel
         public string Info { get; set; } = "";     // tooltip: texto del objeto y de dónde salen los datos
         public Action<FilaObjeto> AlCambiar;
 
-        string valor = "", comentario = "";
-        /// <summary>Valor extraído del objeto (editable): lo que el usuario o Claude leyó, p. ej. 3.15 de "Variable 1,3-5".</summary>
-        public string Valor { get => valor; set { var v = (value ?? "").Trim(); if (v == valor) return; valor = v; AlCambiar?.Invoke(this); } }
+        string valor = "", comentario = "", mostrado = "";
+        /// <summary>
+        /// Columna única Valor (VMX-09): muestra el valor extraído si lo hay; si no, la medida (en vivo o la última guardada).
+        /// Lo que se escribe aquí es el valor extraído; vacío lo borra y vuelve a mostrar la medida.
+        /// </summary>
+        public string Valor
+        {
+            get => valor.Length > 0 ? valor : mostrado;
+            set
+            {
+                var v = (value ?? "").Trim();
+                if (v == mostrado && valor.Length == 0) return;      // salió de la caja sin cambiar la medida mostrada
+                if (v == valor) return;
+                valor = v;
+                AlCambiar?.Invoke(this);
+            }
+        }
+        /// <summary>Valor extraído escrito por el usuario o Claude ("" = no hay).</summary>
+        public string ValorExtraido => valor;
+        public bool TieneExtraido => valor.Length > 0;
+        /// <summary>Lo escrito era la misma medida: no se fija valor y la columna sigue al dibujo.</summary>
+        public void SinExtraido() => valor = "";
         /// <summary>Comentario breve que distingue el objeto en el listado (editable).</summary>
         public string Comentario { get => comentario; set { var v = (value ?? "").Trim(); if (v == comentario) return; comentario = v; AlCambiar?.Invoke(this); } }
-        public void Cargar(double? v, string c) { valor = v?.ToString("0.###", CultureInfo.CurrentCulture) ?? ""; comentario = c ?? ""; }
+        public void Cargar(double? v, string c) { valor = v?.ToString("0.###", CultureInfo.CurrentCulture) ?? ""; comentario = c ?? ""; mostrado = Medida ?? ""; }
+        /// <summary>Texto atenuado: el valor viene de lo guardado en el libro, no de una medida en vivo.</summary>
+        public bool Atenuado => Guardado && valor.Length == 0;
+        public string Estado { get; set; } = "";   // estado de revisión (VMX-08): ✔ aprobado, ↻ actualizado, ⚑ pendiente
     }
 
     public sealed class PanelVmt : UserControl
@@ -267,11 +289,11 @@ namespace VinculosMetradoExcel
             tObjetos.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             so.Children.Add(tObjetos);
             var gvO = new GridView();
-            gvO.Columns.Add(Col("Handle", "Handle", 52));
+            gvO.Columns.Add(Col("", "Estado", 22));
+            gvO.Columns.Add(Col("Handle", "Handle", 58));
             gvO.Columns.Add(Col("Objeto", "Clase", 84));
-            gvO.Columns.Add(Col("Medida", "Medida", 52));
-            gvO.Columns.Add(ColEditable("Valor", "Valor", 56, "Valor que sacas del objeto (p. ej. 3.15 de \"Variable 1,3-5\"). Enter guarda; vacío lo borra."));
-            gvO.Columns.Add(ColEditable("Comentario", "Comentario", 130, "Nota breve que distingue este objeto (gancho izq., mín=1.3 máx=5.0…). Enter guarda."));
+            gvO.Columns.Add(ColEditable("Valor", "Valor", 60, "Medida del objeto (en vivo, o la última guardada en gris). Escribe otro número para fijar el valor que sacas del objeto (p. ej. 3.15 de \"Variable 1,3-5\"); vacío + Enter vuelve a la medida."));
+            gvO.Columns.Add(ColEditable("Comentario", "Comentario", 150, "Nota breve que distingue este objeto (gancho izq., mín=1.3 máx=5.0…). Enter guarda."));
             gvO.Columns.Add(Col("Capa", "Capa", 84));
             gvO.Columns.Add(Col("", "Origen", 48));
             lvObjetos.View = gvO;
@@ -291,6 +313,10 @@ namespace VinculosMetradoExcel
             mo.Items.Add(Item("Ir a los elegidos en AutoCAD", async () => await IrA(lvObjetos.SelectedItems.OfType<FilaObjeto>().Select(o => o.Handle).ToList())));
             mo.Items.Add(Item("Quitar de la celda (solo los elegidos a mano)", async () => { QuitarManuales(); await Task.CompletedTask; }));
             mo.Items.Add(Item("Borrar valor y comentario de los elegidos", async () => { foreach (var o in lvObjetos.SelectedItems.OfType<FilaObjeto>().ToList()) { o.Valor = ""; o.Comentario = ""; } lvObjetos.Items.Refresh(); await Task.CompletedTask; }));
+            var mEst = new MenuItem { Header = "Estado de revisión de los elegidos" };
+            foreach (var (txt, estRev) in new[] { ("✔ Aprobado", Revision.Aprobado), ("⚑ Pendiente", Revision.Pendiente), ("↻ Actualizado (ya está en el Excel)", Revision.Actualizado), ("Quitar la marca", "") })
+                mEst.Items.Add(Item(txt, async () => { MarcarElegidos(estRev); await Task.CompletedTask; }));
+            mo.Items.Add(mEst);
             mo.Items.Add(Item("Copiar handles", async () => { System.Windows.Clipboard.SetText(string.Join(" ", lvObjetos.SelectedItems.OfType<FilaObjeto>().Select(o => o.Handle))); await Task.CompletedTask; }));
             lvObjetos.ContextMenu = mo;
             so.Children.Add(lvObjetos);
@@ -431,6 +457,18 @@ namespace VinculosMetradoExcel
         static GridViewColumn ColEditable(string h, string p, double w, string tip)
         {
             var fe = new FrameworkElementFactory(typeof(TextBox));
+            if (p == "Valor")
+            {   // lo guardado (sin medida en vivo) se ve en gris y cursiva
+                var st = new Style(typeof(TextBox));
+                var dt = new DataTrigger { Binding = new Binding("Atenuado"), Value = true };
+                dt.Setters.Add(new Setter(Control.FontStyleProperty, FontStyles.Italic));
+                dt.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Texto2")));
+                st.Triggers.Add(dt);
+                var dt2 = new DataTrigger { Binding = new Binding("TieneExtraido"), Value = true };
+                dt2.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+                st.Triggers.Add(dt2);
+                fe.SetValue(FrameworkElement.StyleProperty, st);
+            }
             fe.SetBinding(TextBox.TextProperty, new Binding(p) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
             fe.SetValue(FrameworkElement.MinWidthProperty, Math.Max(20, w - 14));
             fe.SetValue(Control.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
@@ -921,6 +959,8 @@ namespace VinculosMetradoExcel
             {
                 var l = LibroVmt.FichaDe(o);
                 fo.Clase = l.Clase; fo.Capa = l.Capa; fo.MedidaNum = l.Medida; fo.TextoLeido = l.Texto;
+                // sin medida numérica en vivo (texto, cota reemplazada): se muestra la última guardada
+                if (fo.MedidaNum == null && ficha?.Medida != null) { fo.MedidaNum = ficha.Medida; fo.Guardado = true; }
             }
             else if (ficha != null && (ficha.Clase.Length > 0 || ficha.Medida != null))
             {
@@ -929,14 +969,40 @@ namespace VinculosMetradoExcel
             else fo.Clase = "(sin medir)";
             fo.Medida = fo.MedidaNum?.ToString("0.###", cul) ?? "";
             fo.Cargar(ficha?.ValorExtraido, ficha?.Comentario);
+            fo.Estado = Revision.Icono(ficha?.EstadoRevision);
             var info = new List<string>();
             if (fo.TextoLeido.Length > 0) info.Add("Texto: " + fo.TextoLeido);
+            if (ficha?.ValorExtraido != null)
+                info.Add("Valor fijado a mano: " + ficha.ValorExtraido.Value.ToString("0.###", cul) +
+                         (fo.MedidaNum != null && Math.Abs(fo.MedidaNum.Value - ficha.ValorExtraido.Value) > 1e-9 ? " · la medida " + (vivo != null ? "en el dibujo" : "guardada") + " es " + fo.Medida : "") +
+                         ". Bórralo (vacío + Enter) para volver a la medida.");
+            if (!string.IsNullOrEmpty(ficha?.EstadoRevision))
+                info.Add(Revision.Texto(ficha));
             if (fo.Guardado) info.Add("Guardado en el libro" + (ficha.Leido != null ? " el " + ficha.Leido.Value.ToString("g", cul) : "") + (ficha.Dwg.Length > 0 ? " desde " + ficha.Dwg : "") + "; se actualiza al medir con el dibujo abierto.");
             else if (vivo != null) info.Add("Leído ahora del dibujo.");
             info.Add("Doble clic: ir al objeto en AutoCAD.");
             fo.Info = string.Join("\n", info);
             fo.AlCambiar = GuardarFicha;
             return fo;
+        }
+
+        /// <summary>Marca a mano el estado de revisión de los objetos elegidos (VMX-08).</summary>
+        void MarcarElegidos(string estado)
+        {
+            var elegidos = lvObjetos.SelectedItems.OfType<FilaObjeto>().ToList();
+            if (elegidos.Count == 0) { Estado("Elige uno o más objetos de la lista."); return; }
+            int n = 0;
+            foreach (var fo in elegidos)
+            {
+                var c = lv?.Proyecto.Celda(fo.Clave);
+                if (c == null) continue;
+                c.Ficha(fo.Handle, true).Marcar(estado, "excel", false);
+                n++;
+            }
+            if (n == 0) { Estado("Guarda primero la regla de la celda para marcar sus objetos."); return; }
+            lv.Guardar();
+            Mostrar();
+            Estado(n + " objeto(s) " + (Revision.Normalizar(estado) is string e ? "marcados " + e.ToLowerInvariant() : "sin marca") + ".");
         }
 
         /// <summary>Guarda en el libro el valor extraído y el comentario de un objeto.</summary>
@@ -947,10 +1013,12 @@ namespace VinculosMetradoExcel
                 var c = lv?.Proyecto.Celda(fo.Clave);
                 if (c == null) { Estado("Guarda primero la regla de la celda (Designar o Guardar propuesta) para comentar sus objetos."); return; }
                 double? v = null;
-                if (fo.Valor.Length > 0)
+                if (fo.ValorExtraido.Length > 0)
                 {
-                    var s = fo.Valor.Replace(',', '.');
-                    if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) { Estado("\"" + fo.Valor + "\" no es un número: el valor no se guardó."); return; }
+                    var s = fo.ValorExtraido.Replace(',', '.');
+                    if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) { Estado("\"" + fo.ValorExtraido + "\" no es un número: el valor no se guardó."); return; }
+                    // escribir la misma medida que ya se ve no fija nada: la columna sigue la medida del dibujo
+                    if (fo.MedidaNum != null && Math.Abs(fo.MedidaNum.Value - x) < 1e-9 && c.Ficha(fo.Handle)?.ValorExtraido == null) { fo.SinExtraido(); return; }
                     v = x;
                 }
                 var f = c.Ficha(fo.Handle, true);
@@ -962,7 +1030,7 @@ namespace VinculosMetradoExcel
                     f.Dwg = lv.DwgCoincide ? System.IO.Path.GetFileName(LibroVmt.Cad.Dibujo ?? "") : f.Dwg;
                 }
                 lv.Guardar();
-                Estado("Ficha de " + fo.Handle + " guardada en el libro" + (v != null ? " (valor " + v.Value.ToString("0.###", CultureInfo.CurrentCulture) + ")" : "") + ".");
+                Estado("Ficha de " + fo.Handle + " guardada en el libro" + (v != null ? " (valor fijado " + v.Value.ToString("0.###", CultureInfo.CurrentCulture) + ")" : fo.Medida.Length > 0 ? " (el valor sigue la medida)" : "") + ".");
             });
         }
 

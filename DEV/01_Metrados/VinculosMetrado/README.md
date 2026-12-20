@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.2.3: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.2 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.3 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -134,6 +134,9 @@ El panel **Vínculos de metrado** está en la pestaña **CoAD**, la misma que us
 | Conector | `VMTCONECTOR` | Estado del conector. |
 | Volcar objetos | `VMTVOLCAR` | Revisión de lo que lee el conector. |
 | Ayuda | `VMTAYUDA` | Lista de comandos. |
+| Cambios (lista) | `VMTCAMBIOS` | **Con confirmación** o **Desactivado**: qué pasa al editar un objeto vinculado (se recuerda entre sesiones). |
+| (dos líneas de texto) | | Celda del Excel del objeto seleccionado (`M. PTE 05!J368.1`, `2 celdas: J368.1, F368` o `Sin vínculo`) y su estado de revisión. El tooltip da partida, elemento y valor guardado. |
+| Estado del objeto | `VMTESTADO` | Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca. |
 
 Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero al Excel con el complemento VinculosMetradoExcel y, si no está abierto, a la aplicación (nunca a los dos). Responde enseguida y hace el trabajo después, así AutoCAD no se queda esperando.
 
@@ -148,6 +151,17 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 
 - Al medir con detalle, el conector envía también el **texto visible** de cada objeto (el texto reemplazado de una cota, aunque tenga `<>`, o el de un MText sin códigos de formato). El complemento de Excel lo guarda en la ficha del objeto (VMX 0.4.3) para verlo sin AutoCAD.
 - La aplicación VMT y el complemento comparten el núcleo: las fichas (`Objetos` de cada celda del proyecto) viajan en el mismo JSON. Un libro guardado con una versión anterior se abre sin fichas.
+
+### Cambios en objetos vinculados (0.2.3)
+
+- Necesita Excel abierto con el complemento VinculosMetradoExcel 0.4.4. Cada 8 segundos el conector le pide un índice liviano de los objetos vinculados (handle → celdas). Solo se transfiere de nuevo si cambió. Los eventos de AutoCAD consultan ese índice en memoria, sin llamadas a Excel.
+- **Con confirmación**: al terminar un comando que editó objetos vinculados (estirar con pinzamientos, MOVE, propiedades…), aparece junto al cursor `Cambio en objeto vinculado 2C4 (M. PTE 05!J368.1) [Aprobar/Pendiente/Omitir] <Aprobar>`.
+  - **Enter** repite la última opción elegida, que se guarda en `%APPDATA%\VinculosMetrado\conector.json` junto con el modo.
+  - **Esc** u **Omitir** no marca nada.
+  - **Aprobar** y **Pendiente** guardan el estado en la ficha del objeto, con la medida anterior. Excel vuelve a medir esas celdas, así la ficha queda con `1.7 → 1.6`.
+- **Desactivado**: no pregunta ni marca.
+- Solo se vigila el dibujo del libro (`Proyecto.Dwg`). UNDO, REDO, guardar y los comandos `VMT…` no cuentan como edición.
+- No escribe nada en el DWG. Si Excel está cerrado, el cambio no se marca; no hay respaldo en el dibujo.
 
 ### Aspecto y modo nocturno
 
@@ -165,6 +179,9 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 | `VMTLIMPIAR` | Quita el resaltado de objetos. |
 | `VMTCONECTOR` | Muestra el estado del conector y lo reinicia si está detenido. |
 | `VMTVOLCAR` | Vuelca a `%TEMP%\VinculosMetrado_objetos.json` los objetos tal como los lee el conector, para revisar medidas, capas y espacios. |
+| `VMTESTADO` | Marca los objetos designados (Aprobado, Pendiente, Actualizado o Limpiar) en el Excel vinculado. |
+| `VMTCAMBIOS` | Modo de los cambios en objetos vinculados: Confirmación o Desactivado. |
+| `VMTMARCAR` | Lo lanza el conector tras una edición en modo Con confirmación (no hace falta escribirlo). |
 | `VMTAYUDA` | Lista los comandos. |
 
 ## Herramientas MCP

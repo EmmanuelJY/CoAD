@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.2.2 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTAYUDA · @datos-dwg (nada)
+﻿// VinculosMetrado.Conector · @version 0.2.3 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.2";
+        public const string Version = "0.2.3";
         internal static ApiServidor Api;
 
         public void Initialize()
@@ -35,6 +35,7 @@ namespace VinculosMetrado
             catch (System.Exception ex) { Log("inicio: " + ex); }
             // la cinta no existe en accoreconsole: se carga aparte para que su ausencia no impida el resto
             try { IniciarCinta(); } catch (System.Exception ex) { Log("cinta: " + ex.Message); }
+            try { Vigilante.Iniciar(); } catch (System.Exception ex) { Log("vigilante: " + ex.Message); }
         }
 
 #if NETFRAMEWORK
@@ -297,7 +298,7 @@ namespace VinculosMetrado
         // un solo cliente para todos los envíos: sin abrir conexiones nuevas cada vez
         static readonly System.Net.Http.HttpClient Http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) };
 
-        static int PuertoExcel()
+        internal static int PuertoExcel()
         {
             try
             {
@@ -340,6 +341,64 @@ namespace VinculosMetrado
             catch (System.Exception ex) { Plugin.Decir("\nVMTVOLCAR: " + ex.Message + "\n"); }
         }
 
+        /// <summary>Lo lanza el conector al terminar un comando que editó objetos vinculados (modo Con confirmación).</summary>
+        [CommandMethod("VMTMARCAR", CommandFlags.Modal | CommandFlags.NoHistory | CommandFlags.NoUndoMarker)]
+        public void Marcar()
+        {
+            var hs = Vigilante.TomarPendientes();
+            var ed = AcCore.DocumentManager.MdiActiveDocument?.Editor;
+            if (hs.Count == 0 || ed == null) return;
+            var celdas = Vigilante.Celdas(hs);
+            var pko = new Autodesk.AutoCAD.EditorInput.PromptKeywordOptions("\nCambio en " + (hs.Count == 1 ? "objeto vinculado " + hs[0] : hs.Count + " objetos vinculados") + (celdas.Length > 0 ? " (" + celdas + ")" : ""))
+            { AllowNone = true, AppendKeywordsToMessage = true };
+            foreach (var k in new[] { "Aprobar", "Pendiente", "Omitir" }) pko.Keywords.Add(k, k, k);
+            var ultima = new[] { "Aprobar", "Pendiente", "Omitir" }.Contains(Vigilante.Pref.UltimaOpcion) ? Vigilante.Pref.UltimaOpcion : "Aprobar";
+            pko.Keywords.Default = ultima;
+            var r = ed.GetKeywords(pko);
+            if (r.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.Cancel || r.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.Error) return;
+            var op = r.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.OK && !string.IsNullOrEmpty(r.StringResult) ? r.StringResult : ultima;
+            if (op != Vigilante.Pref.UltimaOpcion) { Vigilante.Pref.UltimaOpcion = op; Vigilante.Pref.Guardar(); }
+            if (op == "Omitir") return;
+            var error = Vigilante.EnviarMarca(hs, op == "Aprobar" ? Revision.Aprobado : Revision.Pendiente, "cad");
+            Plugin.Decir(error != null ? "\n" + error + " El cambio no quedó marcado.\n" : "\n" + hs.Count + " objeto(s) " + (op == "Aprobar" ? "aprobados" : "pendientes") + " en Excel.\n");
+        }
+
+        /// <summary>Marca a mano el estado de revisión de los objetos designados.</summary>
+        [CommandMethod("VMTESTADO", CommandFlags.Modal | CommandFlags.UsePickSet)]
+        public void EstadoObjeto()
+        {
+            var hs = Designar("\nDesigna los objetos vinculados a marcar: ");
+            var ed = AcCore.DocumentManager.MdiActiveDocument?.Editor;
+            if (hs == null || ed == null) return;
+            var vinc = hs.Where(h => Vigilante.De(h) != null).ToList();
+            if (vinc.Count == 0) { Plugin.Decir("\nNinguno de los objetos está vinculado a una celda del Excel abierto.\n"); return; }
+            var pko = new Autodesk.AutoCAD.EditorInput.PromptKeywordOptions("\nEstado de " + vinc.Count + " objeto(s) (" + Vigilante.Celdas(vinc) + ")") { AllowNone = false, AppendKeywordsToMessage = true };
+            foreach (var k in new[] { "Aprobado", "Pendiente", "Actualizado", "Limpiar" }) pko.Keywords.Add(k, k, k);
+            pko.Keywords.Default = "Aprobado";
+            var r = ed.GetKeywords(pko);
+            if (r.Status != Autodesk.AutoCAD.EditorInput.PromptStatus.OK) return;
+            var error = Vigilante.EnviarMarca(vinc, r.StringResult == "Limpiar" ? "" : r.StringResult, "cad-manual");
+            Plugin.Decir(error != null ? "\n" + error + "\n" : "\n" + vinc.Count + " objeto(s): " + (r.StringResult == "Limpiar" ? "sin marca" : r.StringResult.ToLowerInvariant()) + ".\n");
+        }
+
+        /// <summary>Modo de los cambios en objetos vinculados desde la línea de comandos.</summary>
+        [CommandMethod("VMTCAMBIOS", CommandFlags.Modal)]
+        public void Cambios()
+        {
+            var ed = AcCore.DocumentManager.MdiActiveDocument?.Editor;
+            if (ed == null) return;
+            var pko = new Autodesk.AutoCAD.EditorInput.PromptKeywordOptions("\nCambios en objetos vinculados") { AllowNone = true, AppendKeywordsToMessage = true };
+            pko.Keywords.Add("Confirmacion", "Confirmacion", "Confirmación");
+            pko.Keywords.Add("Desactivado", "Desactivado", "Desactivado");
+            pko.Keywords.Default = Vigilante.Pref.ConConfirmacion ? "Confirmacion" : "Desactivado";
+            var r = ed.GetKeywords(pko);
+            if (r.Status != Autodesk.AutoCAD.EditorInput.PromptStatus.OK) return;
+            Vigilante.Pref.ModoCambios = r.StringResult;
+            Vigilante.Pref.Guardar();
+            try { Cinta.Crear(); } catch { }
+            Plugin.Decir("\nCambios en objetos vinculados: " + (Vigilante.Pref.ConConfirmacion ? "con confirmación" : "desactivado") + ".\n");
+        }
+
         [CommandMethod("VMTAYUDA", CommandFlags.Modal)]
         public void Ayuda() => Plugin.Decir("\n--- VinculosMetrado " + Plugin.Version + " ---" +
             "\nVMT          Abre la aplicación VinculosMetrado" +
@@ -348,6 +407,8 @@ namespace VinculosMetrado
             "\nVMTLIMPIAR   Quita el resaltado de objetos" +
             "\nVMTCONECTOR  Estado del conector (lo reinicia si está detenido)" +
             "\nVMTVOLCAR    Vuelca a %TEMP% los objetos que lee el conector (revisión)" +
+            "\nVMTESTADO    Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel" +
+            "\nVMTCAMBIOS   Al editar objetos vinculados: preguntar (Con confirmación) o no hacer nada (Desactivado)" +
             "\nVMTAYUDA     Esta lista\n");
     }
 }

@@ -74,8 +74,63 @@ namespace VinculosMetrado
         public string Comentario { get; set; } = "";   // nota breve que distingue el objeto en el listado
         public string Dwg { get; set; } = "";          // dibujo del que se leyó
         public DateTime? Leido { get; set; }
+        // revisión (VMX-08): cambio hecho en el dibujo y aprobado (o dejado pendiente) por el usuario
+        public string EstadoRevision { get; set; }     // null/"" = sin marca · Aprobado · Pendiente · Actualizado
+        public double? ValorAnterior { get; set; }     // medida antes del cambio marcado
+        public DateTime? FechaRevision { get; set; }
+        public string OrigenRevision { get; set; }     // cad · excel · ia
 
         public static bool Igual(double? a, double? b) => a == null ? b == null : b != null && Math.Abs(a.Value - b.Value) < 1e-9;
+
+        /// <summary>Marca el estado de revisión. Con guardarAnterior, la medida actual pasa a ser el valor anterior (antes de remedir).</summary>
+        public void Marcar(string estado, string origen, bool guardarAnterior)
+        {
+            estado = Revision.Normalizar(estado);
+            if (estado == null) { EstadoRevision = null; ValorAnterior = null; FechaRevision = null; OrigenRevision = null; return; }
+            if (guardarAnterior && Medida != null && (EstadoRevision == null || EstadoRevision == Revision.Actualizado)) ValorAnterior = Medida;
+            EstadoRevision = estado;
+            FechaRevision = DateTime.Now;
+            OrigenRevision = origen;
+        }
+    }
+
+    /// <summary>Estados de revisión de un objeto vinculado (VMX-08), compartidos por el conector, la aplicación y el complemento.</summary>
+    public static class Revision
+    {
+        public const string Aprobado = "Aprobado", Pendiente = "Pendiente", Actualizado = "Actualizado";
+
+        /// <summary>Nombre canónico del estado; null = sin marca (vacío, Limpiar, Omitir, Ninguno).</summary>
+        public static string Normalizar(string s)
+        {
+            s = (s ?? "").Trim().ToLowerInvariant();
+            if (s.StartsWith("apro")) return Aprobado;
+            if (s.StartsWith("pend")) return Pendiente;
+            if (s.StartsWith("actu")) return Actualizado;
+            return null;
+        }
+
+        public static string Icono(string estado)
+        {
+            switch (Normalizar(estado))
+            {
+                case Aprobado: return "✔";
+                case Pendiente: return "⚑";
+                case Actualizado: return "↻";
+                default: return "";
+            }
+        }
+
+        static string N(double? v) => v == null ? "?" : v.Value.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture);
+
+        /// <summary>Texto para tooltip: "✔ Aprobado en AutoCAD: 1.7 → 1.6 (19/12 21:30)".</summary>
+        public static string Texto(ObjetoVinculado f)
+        {
+            if (f == null || Normalizar(f.EstadoRevision) == null) return "";
+            var origen = (f.OrigenRevision ?? "").StartsWith("cad") ? " en AutoCAD" : f.OrigenRevision == "ia" ? " por Claude" : f.OrigenRevision == "excel" ? " en Excel" : "";
+            var cambio = f.ValorAnterior != null ? ": " + N(f.ValorAnterior) + " → " + N(f.Medida) : "";
+            var fecha = f.FechaRevision != null ? " (" + f.FechaRevision.Value.ToString("dd/MM HH:mm") + ")" : "";
+            return Icono(f.EstadoRevision) + " " + Normalizar(f.EstadoRevision) + origen + cambio + fecha;
+        }
     }
 
     /// <summary>
