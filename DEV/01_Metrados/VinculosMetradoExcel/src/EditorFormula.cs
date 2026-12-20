@@ -23,6 +23,9 @@ namespace VinculosMetradoExcel
         };
         readonly ToggleButton bRef = new ToggleButton { Content = "⌖ Celdas de Excel", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
         readonly TextBlock tAyuda = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
+        readonly TextBlock tSintaxis = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
+        readonly Popup sugerencias = new Popup { Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true };
+        readonly ListBox lbSug = new ListBox { MaxHeight = 180, MinWidth = 220 };
         readonly Tramo bloque = new Tramo(), referencia = new Tramo();
         readonly List<Tramo> tramos;
         bool interno;
@@ -43,6 +46,15 @@ namespace VinculosMetradoExcel
         {
             tramos = new List<Tramo> { bloque, referencia };
             Children.Add(Caja);
+            tSintaxis.SetResourceReference(TextBlock.ForegroundProperty, "Acento");
+            Children.Add(tSintaxis);
+            var bs = new Border { Child = lbSug, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(2) };
+            bs.SetResourceReference(Border.BackgroundProperty, "Superficie");
+            bs.SetResourceReference(Border.BorderBrushProperty, "Borde");
+            lbSug.SetResourceReference(BackgroundProperty, "Superficie");
+            sugerencias.Child = bs;
+            sugerencias.PlacementTarget = Caja;
+            lbSug.MouseDoubleClick += (a, e) => InsertarSugerencia();
             var barra = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             bRef.ToolTip = "Activo: lo que selecciones en Excel entra como referencia en el cursor.";
             bRef.Checked += (a, e) => { referencia.Quitar(); Ayuda(); CambioCaptura?.Invoke(true); };
@@ -57,7 +69,9 @@ namespace VinculosMetradoExcel
             Children.Add(tAyuda);
             Caja.TextChanged += AlCambiar;
             Caja.SelectionChanged += (a, e) => { if (Caja.IsKeyboardFocusWithin) caret = Caja.SelectionStart + Caja.SelectionLength; };
-            Caja.PreviewKeyDown += (a, e) => { if (e.Key == System.Windows.Input.Key.Escape && Capturando) { bRef.IsChecked = false; e.Handled = true; } };
+            Caja.PreviewKeyDown += TeclaCaja;
+            Caja.SelectionChanged += (a, e) => { if (Caja.IsKeyboardFocusWithin && !sugerencias.IsOpen) Sintaxis(); };
+            Caja.LostKeyboardFocus += (a, e) => { if (!lbSug.IsKeyboardFocusWithin) sugerencias.IsOpen = false; };
             Ayuda();
         }
 
@@ -79,6 +93,69 @@ namespace VinculosMetradoExcel
             ? "Elige celdas o rangos en Excel: entran en el cursor. Esc o el botón para terminar."
             : bloque.Vale ? "La parte de los objetos se actualiza sola con las opciones de arriba." : "";
 
+        // ------------------------------------------------------------------ sugerencias de funciones (como en el panel)
+
+        /// <summary>Cierra la lista de sugerencias si estaba abierta (true si lo estaba).</summary>
+        public bool CerrarSugerencias() { if (!sugerencias.IsOpen) return false; sugerencias.IsOpen = false; return true; }
+
+        string Firma(FuncionXl f) => f.Nombre(Espanol) + (f.Sintaxis ?? "").Replace(";", SepLista) + (string.IsNullOrEmpty(f.Ayuda) ? "" : " — " + f.Ayuda);
+
+        void ActualizarSugerencias()
+        {
+            var pal = Formulas.PalabraAntes(Caja.Text, Caja.CaretIndex);
+            var lista = Caja.Text.TrimStart().StartsWith("=") ? Formulas.Sugerencias(pal, Espanol).ToList() : new List<FuncionXl>();
+            lbSug.Items.Clear();
+            foreach (var f in lista) lbSug.Items.Add(new ListBoxItem { Content = Firma(f), Tag = f });
+            if (lista.Count > 0) { lbSug.SelectedIndex = 0; sugerencias.IsOpen = true; tSintaxis.Text = Firma(lista[0]); }
+            else { sugerencias.IsOpen = false; Sintaxis(); }
+        }
+
+        /// <summary>Sintaxis de la función cuyos paréntesis contienen el cursor.</summary>
+        void Sintaxis()
+        {
+            var t = Caja.Text; int nivel = 0; FuncionXl f = null;
+            for (int i = Math.Min(Caja.CaretIndex, t.Length) - 1; i >= 0 && f == null; i--)
+            {
+                if (t[i] == ')') nivel++;
+                else if (t[i] == '(')
+                {
+                    if (nivel > 0) { nivel--; continue; }
+                    int j = i;
+                    while (j > 0 && (char.IsLetter(t[j - 1]) || t[j - 1] == '.')) j--;
+                    var n = t.Substring(j, i - j);
+                    f = Formulas.Catalogo.FirstOrDefault(x => x.Nombre(Espanol).Equals(n, StringComparison.OrdinalIgnoreCase) || x.Ingles.Equals(n, StringComparison.OrdinalIgnoreCase));
+                    if (f == null) break;
+                }
+            }
+            tSintaxis.Text = f == null ? "" : Firma(f);
+        }
+
+        void TeclaCaja(object s, System.Windows.Input.KeyEventArgs e)
+        {
+            var k = e.Key;
+            if (sugerencias.IsOpen && lbSug.Items.Count > 0)
+            {
+                if (k == System.Windows.Input.Key.Down) { lbSug.SelectedIndex = Math.Min(lbSug.Items.Count - 1, lbSug.SelectedIndex + 1); lbSug.ScrollIntoView(lbSug.SelectedItem); e.Handled = true; return; }
+                if (k == System.Windows.Input.Key.Up) { lbSug.SelectedIndex = Math.Max(0, lbSug.SelectedIndex - 1); lbSug.ScrollIntoView(lbSug.SelectedItem); e.Handled = true; return; }
+                if (k == System.Windows.Input.Key.Tab || (k == System.Windows.Input.Key.Enter && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None)) { InsertarSugerencia(); e.Handled = true; return; }
+                if (k == System.Windows.Input.Key.Escape) { sugerencias.IsOpen = false; e.Handled = true; return; }
+            }
+            if (k == System.Windows.Input.Key.Escape && Capturando) { bRef.IsChecked = false; e.Handled = true; }
+        }
+
+        void InsertarSugerencia()
+        {
+            if (!(lbSug.SelectedItem is ListBoxItem it) || !(it.Tag is FuncionXl f)) return;
+            var pal = Formulas.PalabraAntes(Caja.Text, Caja.CaretIndex);
+            int ini = Caja.CaretIndex - pal.Length;
+            Caja.Select(ini, pal.Length);
+            Caja.SelectedText = f.Nombre(Espanol) + "(";      // cambio parcial: los tramos que siguen se corren
+            Caja.Select(ini + f.Nombre(Espanol).Length + 1, 0);
+            sugerencias.IsOpen = false;
+            tSintaxis.Text = Firma(f);
+            Caja.Focus();
+        }
+
         // ------------------------------------------------------------------ seguimiento de tramos
 
         void AlCambiar(object s, TextChangedEventArgs e)
@@ -94,6 +171,7 @@ namespace VinculosMetradoExcel
                 }
             referencia.Quitar();   // al escribir, la próxima celda elegida se agrega en vez de reemplazar
             Ayuda();
+            if (Caja.IsKeyboardFocusWithin) ActualizarSugerencias();
             CambioTexto?.Invoke();
         }
 

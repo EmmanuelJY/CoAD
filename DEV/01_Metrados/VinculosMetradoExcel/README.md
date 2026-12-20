@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.9: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.10: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -94,7 +94,8 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
    - Función envolvente: SUMA, PROMEDIO, MAX, MIN o PRODUCTO, en el idioma de Excel y con su separador de lista.
    - Orden: original, por valor, capa o tipo.
    - El separador decimal es el de Excel.
-4. **Creación rápida y Armado.** Abajo hay dos pestañas, y se inserta la que está a la vista. **Creación rápida** muestra los valores de los objetos con las opciones de arriba, se puede editar y **Llevar al armado** los pasa a la otra pestaña. **Armado** es para fórmulas complejas. Debajo de las herramientas se muestra la suma, con un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
+4. **Tres apartados a la vista a la vez.** **1 · Objetos CAD de la fuente** (tipos y lista), **2 · Procesamiento** (herramientas y la fórmula simple con los objetos, editable; **Llevar al armado ↓** la pasa al cursor del armado) y **3 · Armado** (fórmula compleja). Los botones insertan el apartado en que se escribió por última vez, y lo dice **Inserta:** junto a ellos; el armado vacío nunca se inserta.
+   - El armado sugiere funciones al escribir, como el editor del panel: ↑/↓ eligen, Tab o Enter insertan, Esc cierra la lista. Debajo se ve la sintaxis de la función en la que está el cursor. Debajo de las herramientas se muestra la suma, con un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
    - La parte de los objetos se actualiza sola al cambiar unidad, formato, separador, función, factor u orden. Si se escribe dentro de esa parte, deja de actualizarse.
    - **Fórmula de la celda** parte de lo que ya tiene la celda. **+ Objetos en el cursor** pone los valores donde está el cursor.
    - **⌖ Celdas de Excel:** mientras está activo, lo que se elige en Excel entra como referencia en el cursor (`B3`, `B3:B7`, `'Hoja 2'!B3`; varias áreas con el separador de lista). Elegir otra celda reemplaza la anterior hasta que se escriba algo. Esc o el mismo botón terminan, y Excel vuelve a la celda de origen. El panel no cambia de celda mientras tanto.
@@ -275,6 +276,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.10 | 2026-12-20 | **Procesar objetos en tres apartados a la vista a la vez:** objetos CAD de la fuente, procesamiento con la fórmula simple, y armado de la fórmula compleja con sugerencias de funciones y sintaxis como en el panel. **Inserta:** indica qué apartado se inserta. |
 | 0.4.9 | 2026-12-20 | **Procesar objetos:** trae los objetos de todos los números de la celda (antes solo del primero, y una celda con varios números podía quedar vacía). Destino y **fuente** separados: **Usar celda activa** cambia solo la fuente. Cabecera compacta y **Tipos y medida** plegable. Abajo, pestañas **Creación rápida** y **Armado**. |
 | 0.4.8 | 2026-12-20 | **Fórmula final en Procesar objetos:** abajo se arma la fórmula que se inserta, con la parte de los objetos que se actualiza sola, la fórmula de la celda como punto de partida, botones SUMA, PROMEDIO, REDONDEAR y × n, y celdas o rangos de Excel tomados con el cursor (**⌖ Celdas de Excel**). El panel quita esos botones rápidos y ofrece **Editor avanzado…**. Las ayudas de la ventana y del panel son más cortas y sin ejemplos. |
 | 0.4.7 | 2026-12-20 | **Procesar objetos carga más rápido:** un solo pedido a AutoCAD trae clase, capa y las medidas posibles de cada objeto (antes eran dos pedidos, y cada uno recorría el dibujo). Con el conector 0.2.5 las lecturas no esperan a que AutoCAD quede libre para un comando y el dibujo leído se reutiliza mientras no cambie. Los tiempos de carga quedan en `%TEMP%\VinculosMetradoExcel.log`. Las casillas Valor y Comentario se leen bien en modo nocturno. |

@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.4.9",
+      "version": "0.4.10",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [

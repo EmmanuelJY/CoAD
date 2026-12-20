@@ -161,7 +161,8 @@ namespace VinculosMetradoExcel
         readonly TextBlock tFuente = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         readonly Expander expTipos = new Expander { IsExpanded = false, Margin = new Thickness(0, 0, 0, 6) };
         readonly TextBox edRapida = new TextBox { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 13, TextWrapping = TextWrapping.Wrap, MinHeight = 40, MaxHeight = 90, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        readonly TabControl tabs = new TabControl { Margin = new Thickness(0, 6, 0, 0) };
+        readonly TextBlock tDestinoIns = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5, Margin = new Thickness(0, 0, 10, 0) };
+        int ultimo;     // apartado que se inserta: 0 = fórmula de los objetos, 1 = armado
         FuenteProc fuente;
         readonly TextBlock tSub = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
         readonly ListBox lbGrupos = new ListBox { MinHeight = 44, MaxHeight = 96 };
@@ -182,7 +183,7 @@ namespace VinculosMetradoExcel
         VentanaProcesar(ContextoProcesar c)
         {
             Title = "Procesar objetos vinculados";
-            Width = 780; Height = 800; MinWidth = 600; MinHeight = 520;
+            Width = 820; Height = 900; MinWidth = 640; MinHeight = 640;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = true;
             Tema.Llenar(Resources);
@@ -197,7 +198,7 @@ namespace VinculosMetradoExcel
             // Las teclas valen en toda la ventana salvo mientras se escribe en un cuadro de texto o una lista desplegable.
             PreviewKeyDown += (a, e) =>
             {
-                if (e.Key == Key.Escape) { if (ef.Capturando) ef.TerminarCaptura(); else Close(); e.Handled = true; return; }
+                if (e.Key == Key.Escape) { if (ef.CerrarSugerencias()) { } else if (ef.Capturando) ef.TerminarCaptura(); else Close(); e.Handled = true; return; }
                 var f = Keyboard.FocusedElement as DependencyObject;
                 if (f is TextBox || f is ComboBox || f is ComboBoxItem || f is ButtonBase) return;
                 if (EsDe(f, lbGrupos) && e.Key == Key.Space && Grupo() is GrupoProc g)
@@ -215,7 +216,9 @@ namespace VinculosMetradoExcel
 
         void Construir()
         {
-            var raiz = new DockPanel { Margin = new Thickness(12) };
+            var raiz = new Grid { Margin = new Thickness(12, 10, 12, 10) };
+            foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto })
+                raiz.RowDefinitions.Add(new RowDefinition { Height = h, MinHeight = h.IsStar ? 150 : 0 });
 
             // cabecera
             var cab = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
@@ -229,11 +232,11 @@ namespace VinculosMetradoExcel
             tSub.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             tSub.Margin = new Thickness(0, 2, 0, 0);
             cab.Children.Add(tSub);
-            DockPanel.SetDock(cab, Dock.Top);
+            Grid.SetRow(cab, 0);
             raiz.Children.Add(cab);
 
             // pie: herramientas + resultado + botones
-            var pie = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var pie = new StackPanel();
             var t1 = new WrapPanel();
             foreach (var u in new[] { "m", "cm", "mm" }) cbUnidad.Items.Add(u);
             cbUnidad.SelectedIndex = 0;
@@ -248,27 +251,34 @@ namespace VinculosMetradoExcel
             cbOrden.SelectedIndex = 0;
             t1.Children.Add(Campo("Orden", cbOrden, "Orden de los valores (Alt+↑/↓)"));
             pie.Children.Add(t1);
-            var t2 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
+            var t2 = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
             t2.Children.Add(ckIgual); t2.Children.Add(ckCeros); t2.Children.Add(ckCerrar);
             pie.Children.Add(t2);
+            // fórmula simple con los objetos, y a su lado el paso al armado
+            var gR = new Grid();
+            gR.ColumnDefinitions.Add(new ColumnDefinition());
+            gR.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            gR.Children.Add(edRapida);
+            var bAlArmado = Boton("Llevar al armado ↓", () => { ef.InsertarObjetos(TextoObjetos()); ultimo = 1; MostrarDestinoIns(); ef.Caja.Focus(); return Task.CompletedTask; }, "Pasa esta fórmula al armado, en el cursor");
+            bAlArmado.Margin = new Thickness(6, 0, 0, 0); bAlArmado.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(bAlArmado, 1);
+            gR.Children.Add(bAlArmado);
+            pie.Children.Add(gR);
             pie.Children.Add(tTotal);
-            // dos apartados: creación rápida con los objetos, y armado de una fórmula compleja
-            var pR = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
-            pR.Children.Add(edRapida);
-            var bAlArmado = Boton("Llevar al armado", () => { ef.InsertarObjetos(TextoObjetos()); tabs.SelectedIndex = 1; ef.Caja.Focus(); return Task.CompletedTask; }, "Pasa los valores al armado, en el cursor");
-            bAlArmado.Margin = new Thickness(0, 4, 0, 0); bAlArmado.HorizontalAlignment = HorizontalAlignment.Left;
-            pR.Children.Add(bAlArmado);
-            var pA = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var pA = new StackPanel();
             var cabF = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             cabF.Children.Add(Boton("+ Objetos en el cursor", () => { ef.InsertarObjetos(TextoObjetos()); return Task.CompletedTask; }, "Valores de los objetos donde está el cursor"));
             cabF.Children.Add(Boton("Fórmula de la celda", TraerFormulaCelda, "Parte de lo que ya tiene la celda destino"));
             cabF.Children.Add(Boton("Limpiar", () => { ef.Texto = ""; return Task.CompletedTask; }, null));
             pA.Children.Add(cabF);
             pA.Children.Add(ef);
-            tabs.Items.Add(new TabItem { Header = "Creación rápida", Content = pR });
-            tabs.Items.Add(new TabItem { Header = "Armado", Content = pA });
-            tabs.SelectedIndex = 0;
-            pie.Children.Add(tabs);
+            var secProc = Seccion("2 · Procesamiento: fórmula con los objetos", pie);
+            secProc.Margin = new Thickness(0, 8, 0, 0);
+            Grid.SetRow(secProc, 2); raiz.Children.Add(secProc);
+            var secArm = Seccion("3 · Armado: fórmula compleja", pA);
+            secArm.Margin = new Thickness(0, 8, 0, 0);
+            Grid.SetRow(secArm, 3); raiz.Children.Add(secArm);
+            var fin = new StackPanel();
             var bb = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = false };
             var bIns = Boton("Al panel  (Enter)", Insertar, "Al editor de fórmula del panel", "Primario");
             DockPanel.SetDock(bIns, Dock.Right);
@@ -281,13 +291,18 @@ namespace VinculosMetradoExcel
             var bCop = Boton("Copiar", () => { Clipboard.SetText(TextoFinal()); Estado("Copiado al portapapeles."); return Task.CompletedTask; }, null);
             DockPanel.SetDock(bCop, Dock.Right);
             bb.Children.Add(bCop);
+            DockPanel.SetDock(tDestinoIns, Dock.Right);
+            tDestinoIns.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            bb.Children.Add(tDestinoIns);
             bb.Children.Add(Boton("Ir a AutoCAD", () => IrA(objetos.Where(o => o.Activo).Select(o => o.Handle).ToList()), "Selecciona en AutoCAD los objetos activos"));
-            pie.Children.Add(bb);
+            fin.Children.Add(bb);
             tEstado.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             tEstado.Margin = new Thickness(0, 6, 0, 0);
-            pie.Children.Add(tEstado);
-            DockPanel.SetDock(pie, Dock.Bottom);
-            raiz.Children.Add(pie);
+            fin.Children.Add(tEstado);
+            Grid.SetRow(fin, 4); raiz.Children.Add(fin);
+            edRapida.GotKeyboardFocus += (a, e) => { ultimo = 0; MostrarDestinoIns(); };
+            ef.Caja.GotKeyboardFocus += (a, e) => { ultimo = 1; MostrarDestinoIns(); };
+            ef.CambioTexto += MostrarDestinoIns;
 
             // centro: tipos y objetos
             var centro = new DockPanel();
@@ -309,10 +324,7 @@ namespace VinculosMetradoExcel
             expTipos.Header = "Tipos y medida";
             DockPanel.SetDock(expTipos, Dock.Top);
             centro.Children.Add(expTipos);
-            var lo = Titulo("Objetos");
             lv.ToolTip = "Espacio: activar · Supr: quitar · Alt+↑/↓: ordenar · Doble clic: ir a AutoCAD";
-            DockPanel.SetDock(lo, Dock.Top);
-            centro.Children.Add(lo);
 
             var gv = new GridView();
             var chk = new FrameworkElementFactory(typeof(CheckBox));
@@ -335,8 +347,10 @@ namespace VinculosMetradoExcel
             lv.ItemContainerStyle = est;
             lv.MouseDoubleClick += async (a, e) => { if (lv.SelectedItem is ObjetoProc o) await Accion(() => IrA(new List<string> { o.Handle })); };
             centro.Children.Add(lv);
-            raiz.Children.Add(centro);
+            var secObj = Seccion("1 · Objetos CAD de la fuente", centro);
+            Grid.SetRow(secObj, 1); raiz.Children.Add(secObj);
             Content = raiz;
+            MostrarDestinoIns();
 
             // eventos de las herramientas
             lbGrupos.SelectionChanged += (a, e) => MostrarGrupo();
@@ -372,10 +386,30 @@ namespace VinculosMetradoExcel
             };
             ef.Caja.PreviewKeyDown += async (a, e) =>
             {
+                if (e.Handled) return;   // Enter o Tab ya usados para una sugerencia
                 if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; await Accion(Insertar); }
                 else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; await Accion(InsertarEnCelda); }
             };
         }
+
+        /// <summary>Apartado con borde y título.</summary>
+        static Border Seccion(string titulo, UIElement contenido)
+        {
+            var d = new DockPanel();
+            var t = Titulo(titulo);
+            t.SetResourceReference(TextBlock.ForegroundProperty, "Acento");
+            DockPanel.SetDock(t, Dock.Top);
+            d.Children.Add(t);
+            d.Children.Add(contenido);
+            var b = new Border { Child = d, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 6, 8, 8) };
+            b.SetResourceReference(Border.BorderBrushProperty, "Borde");
+            return b;
+        }
+
+        /// <summary>Lo que insertan los botones: el armado si se está usando y tiene algo; si no, la fórmula de los objetos.</summary>
+        bool UsaArmado() => ultimo == 1 && (ef.Texto ?? "").Trim().Length > 1;
+
+        void MostrarDestinoIns() => tDestinoIns.Text = "Inserta: " + (UsaArmado() ? "3 · Armado" : "2 · Procesamiento");
 
         static TextBlock Titulo(string t)
         {
@@ -818,7 +852,7 @@ namespace VinculosMetradoExcel
         /// <summary>Lo que se inserta: la fórmula final, sin "=" si se desmarcó Anteponer =.</summary>
         string TextoFinal()
         {
-            if (tabs.SelectedIndex == 0) return (edRapida.Text ?? "").Trim();
+            if (!UsaArmado()) return (edRapida.Text ?? "").Trim();
             var t = (ef.Texto ?? "").Trim();
             if (t == "=") t = "";
             return ckIgual.IsChecked == true ? t : t.TrimStart('=');
@@ -830,7 +864,7 @@ namespace VinculosMetradoExcel
             var s = (await ctx.ContenidoCelda() ?? "").Trim();
             if (s.Length == 0) { Estado("La celda está vacía."); return; }
             ef.Texto = s.StartsWith("=") ? s : "=" + s;
-            tabs.SelectedIndex = 1;
+            ultimo = 1; MostrarDestinoIns();
             ef.Caja.Focus(); ef.Caja.CaretIndex = ef.Caja.Text.Length;
             Estado("Fórmula de " + ctx.Celda + " cargada. Usa + Objetos en el cursor para sumar los valores.");
         }
