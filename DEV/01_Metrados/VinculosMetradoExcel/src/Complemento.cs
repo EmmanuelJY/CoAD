@@ -394,29 +394,13 @@ namespace VinculosMetradoExcel
                     try { lv.Analizar(null); Vmx.Panel?.Mostrar(); if (lv.Avisos.Count > 0) Registro.Log("procesar: análisis: " + string.Join(" | ", lv.Avisos)); }
                     catch (Exception ex) { Registro.Log("procesar: análisis: " + ex.Message); }
                 }
-                var d = DatoActivo(lv);
-                if (d != null)
+                var f = FuenteActiva(lv);
+                if (f != null)
                 {
-                    ctx.Celda = d.Etiqueta;
-                    ctx.UnidadCelda = d.Unidad;
-                    var cp = lv.Celda(d);
-                    var hs = new List<string>();
-                    if (lv.Resultados.TryGetValue(d.Clave, out var r)) hs.AddRange(r.Handles);
-                    if (cp?.Regla.Handles != null) hs.AddRange(cp.Regla.Handles);
-                    ctx.Handles = hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                    // regla por criterio aún sin medir: la ventana pide aquí (hilo de Excel) los objetos que cumplen la regla
-                    if (cp != null && r == null)
-                        ctx.ObjetosDeLaRegla = () => Vmx.EnUiResultado(async () =>
-                        {
-                            await LibroVmt.Cad.Buscar_YConectar();
-                            if (!LibroVmt.Cad.Conectado) return new List<string>();
-                            await lv.Evaluar(new[] { d }, true, 60);
-                            var l = new List<string>();
-                            if (lv.Resultados.TryGetValue(d.Clave, out var r2)) l.AddRange(r2.Handles);
-                            if (cp.Regla.Handles != null) l.AddRange(cp.Regla.Handles);
-                            return l.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                        });
+                    ctx.Celda = f.Celda; ctx.UnidadCelda = f.Unidad;
+                    ctx.Fuente = f;
                 }
+                ctx.LeerFuente = () => Vmx.EnUiResultado(() => Task.FromResult(FuenteActiva(lv)));
             }
             // "Insertar en la celda": la celda activa al abrir la ventana, aunque luego se cambie de selección
             try
@@ -459,9 +443,47 @@ namespace VinculosMetradoExcel
             catch (Exception ex) { Registro.Log("procesar: celda activa: " + ex.Message); }
             if (!Vmx.PanelVisible) Vmx.MostrarPanel(true);
             ctx.Insertar = t => { if (!Vmx.PanelVisible) Vmx.MostrarPanel(true); Vmx.Panel?.InsertarEnFormula(t); };
-            Registro.Log("procesar: " + ctx.Celda + " · " + ctx.Handles.Count + " objeto(s)" + (ctx.ObjetosDeLaRegla != null ? " + regla por medir" : ""));
+            Registro.Log("procesar: " + ctx.Celda + " · " + (ctx.Fuente?.Numeros ?? 0) + " número(s) · " + (ctx.Fuente?.Handles.Count ?? 0) + " objeto(s)" + (ctx.Fuente?.Medir != null ? " + regla por medir" : ""));
             VentanaProcesar.Abrir(ctx);
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Objetos de TODA la celda activa: todos sus números (.1, .2…), con lo medido, la regla y las fichas guardadas.
+        /// Si algún número tiene regla y aún no se midió, deja una función para medirlo con la ventana ya abierta.
+        /// </summary>
+        static FuenteProc FuenteActiva(LibroVmt lv)
+        {
+            try
+            {
+                var c = app.ActiveCell;
+                if (c == null || !string.Equals(((Excel.Worksheet)c.Worksheet).Name, lv.Hoja, StringComparison.OrdinalIgnoreCase)) return null;
+                var datos = lv.DatosEn(c.Row, c.Column);
+                var f = new FuenteProc { Celda = RefXl.Ref(c.Row, c.Column), Unidad = datos.FirstOrDefault()?.Unidad ?? "", Numeros = datos.Count };
+                HashSet<string> Handles()
+                {
+                    var hs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var d in datos)
+                    {
+                        var cp = lv.Celda(d);
+                        if (cp != null) hs.UnionWith(CambiosCad.HandlesDe(lv, cp));
+                        else if (lv.Resultados.TryGetValue(d.Clave, out var r) && r.Handles != null) hs.UnionWith(r.Handles);
+                    }
+                    hs.Remove("");
+                    return hs;
+                }
+                f.Handles = Handles().ToList();
+                var sinMedir = datos.Where(d => lv.Celda(d) != null && !lv.Resultados.ContainsKey(d.Clave)).ToList();
+                if (sinMedir.Count > 0)
+                    f.Medir = () => Vmx.EnUiResultado(async () =>
+                    {
+                        await LibroVmt.Cad.Buscar_YConectar();
+                        if (LibroVmt.Cad.Conectado) await lv.Evaluar(sinMedir, true, 60);
+                        return Handles().ToList();
+                    });
+                return f;
+            }
+            catch (Exception ex) { Registro.Log("procesar: fuente: " + ex.Message); return null; }
         }
 
         /// <summary>Dato del metrado en la celda activa, solo si está en la hoja analizada (en otra hoja, la misma fila y columna no es esa celda).</summary>

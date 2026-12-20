@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.4.8",
+      "version": "0.4.9",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
@@ -745,7 +745,7 @@
       "tipo": "plugin-net",
       "area": "06_Exportar",
       "ruta": "DEV/06_Exportar/ExportarDatos",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "estado": "beta",
       "prefijo": "EXD",
       "comandos": [
@@ -772,13 +772,14 @@
         "exd-terminar",
         "exd-valores"
       ],
-      "proposito": "Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; paleta y panel de ejecuciÃ³n rÃ¡pida en la pestaÃ±a CoAD de la cinta.",
+      "proposito": "Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; ventana independiente WPF con vista previa en vivo y panel de ejecución rápida en la pestaña CoAD de la cinta.",
       "archivos": [
         "src/ExportarDatos/Comandos.cs",
         "src/ExportarDatos/Modelo.cs",
         "src/ExportarDatos/Motor.cs",
         "src/ExportarDatos/Propiedades.cs",
-        "src/ExportarDatos/Paleta.cs",
+        "src/ExportarDatos/Ventana.cs",
+        "src/ExportarDatos/VentanaXaml.cs",
         "src/ExportarDatos/Cinta.cs",
         "GUIA_LISP.md",
         "LISP/"
@@ -939,7 +940,7 @@
       "id": "AutoCAD-MCP",
       "tipo": "plugin-net",
       "ruta": "DEV/08_IA/AutoCAD-MCP",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "estado": "estable",
       "prefijo": "MCP",
       "comandos": [

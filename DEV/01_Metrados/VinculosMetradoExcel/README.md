@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.8: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.9: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -79,7 +79,11 @@ Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cu
 
 ### Ventana Procesar objetos
 
-Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección Objetos vinculados o con la macro `VMX.PROCESAR`. Es una ventana aparte que se puede dejar abierta junto a Excel. Trae los objetos de la celda activa, o lo que esté seleccionado en AutoCAD.
+Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección Objetos vinculados o con la macro `VMX.PROCESAR`. Es una ventana aparte que se puede dejar abierta junto a Excel.
+
+- **Destino:** la celda activa al abrir la ventana. Ahí escriben **Insertar en la celda** y **Fórmula de la celda**, aunque luego se cambie de selección.
+- **Fuente:** la celda de la que salen los objetos. Al abrir es la misma que el destino, con los objetos de **todos sus números** (.1, .2…): lo medido, la regla y los objetos guardados. **Usar celda activa** cambia solo la fuente. **Selección de AutoCAD** y **+ selección** traen objetos del dibujo.
+- La sección **Tipos y medida** está plegada para dejar más espacio a la lista; su título resume los tipos.
 
 1. **Tipos de objeto.** Los objetos se agrupan por clase y cada tipo tiene su medida por defecto: las cotas dan su valor, las polilíneas y líneas su longitud, los sombreados su área, los sólidos su volumen y los bloques su conteo. Se puede cambiar la medida, la unidad en que está escrito el valor de cotas y textos, y su dimensión (lineal, área o volumen).
 2. **Unidad común.** Todo se lleva a m, cm o mm, elevado según la dimensión (m² o m³). Longitud, área y volumen ya llegan en metros. Los textos sin unidad y los conteos no se convierten. La unidad por defecto es la de la columna de la celda.
@@ -90,7 +94,7 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
    - Función envolvente: SUMA, PROMEDIO, MAX, MIN o PRODUCTO, en el idioma de Excel y con su separador de lista.
    - Orden: original, por valor, capa o tipo.
    - El separador decimal es el de Excel.
-4. **Fórmula final.** Abajo se arma la fórmula que se insertará. Debajo de las herramientas se muestra la suma, con un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
+4. **Creación rápida y Armado.** Abajo hay dos pestañas, y se inserta la que está a la vista. **Creación rápida** muestra los valores de los objetos con las opciones de arriba, se puede editar y **Llevar al armado** los pasa a la otra pestaña. **Armado** es para fórmulas complejas. Debajo de las herramientas se muestra la suma, con un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
    - La parte de los objetos se actualiza sola al cambiar unidad, formato, separador, función, factor u orden. Si se escribe dentro de esa parte, deja de actualizarse.
    - **Fórmula de la celda** parte de lo que ya tiene la celda. **+ Objetos en el cursor** pone los valores donde está el cursor.
    - **⌖ Celdas de Excel:** mientras está activo, lo que se elige en Excel entra como referencia en el cursor (`B3`, `B3:B7`, `'Hoja 2'!B3`; varias áreas con el separador de lista). Elegir otra celda reemplaza la anterior hasta que se escriba algo. Esc o el mismo botón terminan, y Excel vuelve a la celda de origen. El panel no cambia de celda mientras tanto.
@@ -271,6 +275,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.9 | 2026-12-20 | **Procesar objetos:** trae los objetos de todos los números de la celda (antes solo del primero, y una celda con varios números podía quedar vacía). Destino y **fuente** separados: **Usar celda activa** cambia solo la fuente. Cabecera compacta y **Tipos y medida** plegable. Abajo, pestañas **Creación rápida** y **Armado**. |
 | 0.4.8 | 2026-12-20 | **Fórmula final en Procesar objetos:** abajo se arma la fórmula que se inserta, con la parte de los objetos que se actualiza sola, la fórmula de la celda como punto de partida, botones SUMA, PROMEDIO, REDONDEAR y × n, y celdas o rangos de Excel tomados con el cursor (**⌖ Celdas de Excel**). El panel quita esos botones rápidos y ofrece **Editor avanzado…**. Las ayudas de la ventana y del panel son más cortas y sin ejemplos. |
 | 0.4.7 | 2026-12-20 | **Procesar objetos carga más rápido:** un solo pedido a AutoCAD trae clase, capa y las medidas posibles de cada objeto (antes eran dos pedidos, y cada uno recorría el dibujo). Con el conector 0.2.5 las lecturas no esperan a que AutoCAD quede libre para un comando y el dibujo leído se reutiliza mientras no cambie. Los tiempos de carga quedan en `%TEMP%\VinculosMetradoExcel.log`. Las casillas Valor y Comentario se leen bien en modo nocturno. |
 | 0.4.6 | 2026-12-20 | **Cualquier cliente IA:** el autor de reglas, notas y marcas es el nombre del cliente MCP que se conectó (`clientInfo.name`), no siempre `claude`; las descripciones de las herramientas ya no suponen Claude. README con cómo conectar Claude, Codex, Gemini CLI, Cursor y VS Code. |

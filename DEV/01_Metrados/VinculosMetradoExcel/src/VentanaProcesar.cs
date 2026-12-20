@@ -29,7 +29,10 @@ namespace VinculosMetradoExcel
     {
         public string Celda = "";                 // "F54" o "" si no hay celda del metrado
         public string UnidadCelda = "";           // unidad de la columna (m, m2, m3…)
-        public List<string> Handles = new List<string>();
+        /// <summary>Celda fuente de los objetos (toda la celda: todos sus números). Puede cambiarse luego con "Usar celda activa".</summary>
+        public FuenteProc Fuente;
+        /// <summary>Lee la celda activa de Excel como nueva fuente (en el hilo de Excel).</summary>
+        public Func<Task<FuenteProc>> LeerFuente;
         public Config Cfg = new Config();
         public string SepDecimal = ".";
         public string SepLista = ",";
@@ -39,14 +42,23 @@ namespace VinculosMetradoExcel
         /// <summary>Escribe el texto en la celda de la que se abrió la ventana. Devuelve lo que había antes (o un error) para confirmar.</summary>
         public Func<string, Task<string>> InsertarEnCelda;
         public Func<Task<string>> ContenidoCelda;  // fórmula o valor actual de esa celda
-        /// <summary>Regla por criterio que aún no se midió: devuelve los objetos que la cumplen (se pide ya con la ventana abierta).</summary>
-        public Func<Task<List<string>>> ObjetosDeLaRegla;
+
         /// <summary>Pone la medida (y la propiedad) en las reglas del libro que usan esos objetos. Devuelve el mensaje para el usuario.</summary>
         public Func<Medida, string, List<string>, Task<string>> UsarMedida;
         /// <summary>Hoja de la celda: las referencias de otra hoja llevan su nombre.</summary>
         public string Hoja = "";
         /// <summary>Vuelve a elegir en Excel la celda de origen (al terminar de tomar referencias).</summary>
         public Func<Task> VolverACelda;
+    }
+
+    /// <summary>Objetos de una celda del metrado: los de todos sus números, medidos o guardados.</summary>
+    public sealed class FuenteProc
+    {
+        public string Celda = "", Unidad = "";
+        public int Numeros;
+        public List<string> Handles = new List<string>();
+        /// <summary>Algún número tiene regla sin medir: la mide y devuelve todos los objetos (null si no hace falta).</summary>
+        public Func<Task<List<string>>> Medir;
     }
 
     public sealed class ObjetoProc : INotifyPropertyChanged
@@ -145,9 +157,14 @@ namespace VinculosMetradoExcel
         readonly List<GrupoProc> grupos = new List<GrupoProc>();
         bool cargando;
 
-        readonly TextBlock tTitulo = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold };
+        readonly TextBlock tTitulo = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        readonly TextBlock tFuente = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        readonly Expander expTipos = new Expander { IsExpanded = false, Margin = new Thickness(0, 0, 0, 6) };
+        readonly TextBox edRapida = new TextBox { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 13, TextWrapping = TextWrapping.Wrap, MinHeight = 40, MaxHeight = 90, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        readonly TabControl tabs = new TabControl { Margin = new Thickness(0, 6, 0, 0) };
+        FuenteProc fuente;
         readonly TextBlock tSub = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
-        readonly ListBox lbGrupos = new ListBox { MinHeight = 60, MaxHeight = 130 };
+        readonly ListBox lbGrupos = new ListBox { MinHeight = 44, MaxHeight = 96 };
         readonly ComboBox cbProp = new ComboBox { Width = 210, IsEnabled = false };
         readonly ComboBox cbMedida = new ComboBox { Width = 110 }, cbOrigen = new ComboBox { Width = 84 }, cbDim = new ComboBox { Width = 96 };
         readonly ListView lv = new ListView { SelectionMode = SelectionMode.Extended };
@@ -201,15 +218,17 @@ namespace VinculosMetradoExcel
             var raiz = new DockPanel { Margin = new Thickness(12) };
 
             // cabecera
-            var cab = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-            cab.Children.Add(tTitulo);
-            tSub.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            cab.Children.Add(tSub);
-            var bOrigen = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            bOrigen.Children.Add(Boton("Objetos de la celda", () => { Pedir(); return Task.CompletedTask; }, "Objetos de la celda activa de Excel"));
-            bOrigen.Children.Add(Boton("Traer selección de AutoCAD", TraerSeleccion, "Reemplaza la lista por la selección de AutoCAD"));
-            bOrigen.Children.Add(Boton("+ selección de AutoCAD", () => TraerSeleccion(true), "Agrega la selección de AutoCAD"));
+            var cab = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var bOrigen = new WrapPanel();
+            bOrigen.Children.Add(tTitulo);
+            bOrigen.Children.Add(tFuente);
+            bOrigen.Children.Add(Boton("Usar celda activa", UsarCeldaActiva, "La celda activa de Excel pasa a ser la fuente de los objetos"));
+            bOrigen.Children.Add(Boton("Selección de AutoCAD", TraerSeleccion, "Reemplaza la lista por la selección de AutoCAD"));
+            bOrigen.Children.Add(Boton("+ selección", () => TraerSeleccion(true), "Agrega la selección de AutoCAD"));
             cab.Children.Add(bOrigen);
+            tSub.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            tSub.Margin = new Thickness(0, 2, 0, 0);
+            cab.Children.Add(tSub);
             DockPanel.SetDock(cab, Dock.Top);
             raiz.Children.Add(cab);
 
@@ -233,17 +252,25 @@ namespace VinculosMetradoExcel
             t2.Children.Add(ckIgual); t2.Children.Add(ckCeros); t2.Children.Add(ckCerrar);
             pie.Children.Add(t2);
             pie.Children.Add(tTotal);
-            // fórmula final: se arma aquí y es lo que se inserta
-            var cabF = new DockPanel { Margin = new Thickness(0, 8, 0, 2), LastChildFill = false };
-            cabF.Children.Add(Titulo("Fórmula final"));
-            var bCeldaF = Boton("Fórmula de la celda", TraerFormulaCelda, "Parte de lo que ya tiene la celda");
-            var bObj = Boton("+ Objetos en el cursor", () => { ef.InsertarObjetos(TextoObjetos()); return Task.CompletedTask; }, "Pone los valores de los objetos donde está el cursor");
-            DockPanel.SetDock(bCeldaF, Dock.Right); DockPanel.SetDock(bObj, Dock.Right);
-            cabF.Children.Add(bCeldaF); cabF.Children.Add(bObj);
-            pie.Children.Add(cabF);
-            pie.Children.Add(ef);
+            // dos apartados: creación rápida con los objetos, y armado de una fórmula compleja
+            var pR = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            pR.Children.Add(edRapida);
+            var bAlArmado = Boton("Llevar al armado", () => { ef.InsertarObjetos(TextoObjetos()); tabs.SelectedIndex = 1; ef.Caja.Focus(); return Task.CompletedTask; }, "Pasa los valores al armado, en el cursor");
+            bAlArmado.Margin = new Thickness(0, 4, 0, 0); bAlArmado.HorizontalAlignment = HorizontalAlignment.Left;
+            pR.Children.Add(bAlArmado);
+            var pA = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var cabF = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+            cabF.Children.Add(Boton("+ Objetos en el cursor", () => { ef.InsertarObjetos(TextoObjetos()); return Task.CompletedTask; }, "Valores de los objetos donde está el cursor"));
+            cabF.Children.Add(Boton("Fórmula de la celda", TraerFormulaCelda, "Parte de lo que ya tiene la celda destino"));
+            cabF.Children.Add(Boton("Limpiar", () => { ef.Texto = ""; return Task.CompletedTask; }, null));
+            pA.Children.Add(cabF);
+            pA.Children.Add(ef);
+            tabs.Items.Add(new TabItem { Header = "Creación rápida", Content = pR });
+            tabs.Items.Add(new TabItem { Header = "Armado", Content = pA });
+            tabs.SelectedIndex = 0;
+            pie.Children.Add(tabs);
             var bb = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = false };
-            var bIns = Boton("Insertar en la fórmula  (Enter)", Insertar, "Al editor de fórmula del panel", "Primario");
+            var bIns = Boton("Al panel  (Enter)", Insertar, "Al editor de fórmula del panel", "Primario");
             DockPanel.SetDock(bIns, Dock.Right);
             bb.Children.Add(bIns);
             // el texto y si está activo se ponen en Cargar: la ventana se reutiliza y ctx llega después de construirla
@@ -254,7 +281,7 @@ namespace VinculosMetradoExcel
             var bCop = Boton("Copiar", () => { Clipboard.SetText(TextoFinal()); Estado("Copiado al portapapeles."); return Task.CompletedTask; }, null);
             DockPanel.SetDock(bCop, Dock.Right);
             bb.Children.Add(bCop);
-            bb.Children.Add(Boton("Ir a los activos en AutoCAD", () => IrA(objetos.Where(o => o.Activo).Select(o => o.Handle).ToList()), "Selecciona en AutoCAD los objetos activos"));
+            bb.Children.Add(Boton("Ir a AutoCAD", () => IrA(objetos.Where(o => o.Activo).Select(o => o.Handle).ToList()), "Selecciona en AutoCAD los objetos activos"));
             pie.Children.Add(bb);
             tEstado.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             tEstado.Margin = new Thickness(0, 6, 0, 0);
@@ -264,14 +291,9 @@ namespace VinculosMetradoExcel
 
             // centro: tipos y objetos
             var centro = new DockPanel();
-            var gT = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-            gT.ColumnDefinitions.Add(new ColumnDefinition());
-            gT.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var sT = new StackPanel();
-            sT.Children.Add(Titulo("Tipos de objeto"));
-            sT.Children.Add(lbGrupos);
-            gT.Children.Add(sT);
-            var ed = new StackPanel { Margin = new Thickness(10, 18, 0, 0) };
+            var gT = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            gT.Children.Add(lbGrupos);
+            var ed = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             foreach (var m in new[] { Medida.Valor, Medida.Longitud, Medida.Area, Medida.Volumen, Medida.Conteo, Medida.Propiedad }) cbMedida.Items.Add(new ComboBoxItem { Content = Nombres.De(m), Tag = m });
             foreach (var u in new[] { "m", "cm", "mm", "-" }) cbOrigen.Items.Add(new ComboBoxItem { Content = u == "-" ? "sin unidad" : u, Tag = u });
             foreach (var (d, n) in new[] { (0, "sin dimensión"), (1, "lineal"), (2, "área"), (3, "volumen") }) cbDim.Items.Add(new ComboBoxItem { Content = n, Tag = d });
@@ -279,11 +301,14 @@ namespace VinculosMetradoExcel
             ed.Children.Add(Campo("Unidad del valor", cbOrigen, "Unidad en que está escrito el valor"));
             ed.Children.Add(Campo("Dimensión", cbDim, "Dimensión usada al convertir"));
             ed.Children.Add(Campo("Propiedad usada como medida", cbProp, "Propiedad numérica que se toma como medida"));
-            ed.Children.Add(Boton("Usar esta medida en la regla", UsarEnRegla, "Guarda esta medida en la regla y vuelve a medir"));
-            Grid.SetColumn(ed, 1);
+            var bUsar = Boton("Usar en la regla", UsarEnRegla, "Guarda esta medida en la regla y vuelve a medir");
+            bUsar.VerticalAlignment = VerticalAlignment.Bottom; bUsar.Margin = new Thickness(0, 0, 0, 4);
+            ed.Children.Add(bUsar);
             gT.Children.Add(ed);
-            DockPanel.SetDock(gT, Dock.Top);
-            centro.Children.Add(gT);
+            expTipos.Content = gT;
+            expTipos.Header = "Tipos y medida";
+            DockPanel.SetDock(expTipos, Dock.Top);
+            centro.Children.Add(expTipos);
             var lo = Titulo("Objetos");
             lv.ToolTip = "Espacio: activar · Supr: quitar · Alt+↑/↓: ordenar · Doble clic: ir a AutoCAD";
             DockPanel.SetDock(lo, Dock.Top);
@@ -339,6 +364,11 @@ namespace VinculosMetradoExcel
                 Capturando = on;
                 if (on) Estado("Elige celdas o rangos en Excel. Esc para terminar.");
                 else { Estado(""); if (ctx?.VolverACelda != null) _ = ctx.VolverACelda(); }
+            };
+            edRapida.PreviewKeyDown += async (a, e) =>
+            {
+                if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; await Accion(Insertar); }
+                else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; await Accion(InsertarEnCelda); }
             };
             ef.Caja.PreviewKeyDown += async (a, e) =>
             {
@@ -408,8 +438,10 @@ namespace VinculosMetradoExcel
             var u = (ctx.UnidadCelda ?? "").Trim().ToLowerInvariant().Replace("²", "").Replace("³", "").TrimEnd('2', '3');
             cbUnidad.SelectedItem = u == "cm" || u == "mm" ? u : "m";
             cargando = false;
-            tTitulo.Text = string.IsNullOrEmpty(ctx.Celda) ? "Objetos de AutoCAD" : "Objetos vinculados a " + ctx.Celda;
-            tSub.Text = (string.IsNullOrEmpty(ctx.UnidadCelda) ? "" : "Unidad de la columna: " + ctx.UnidadCelda + " · ") +
+            tTitulo.Text = string.IsNullOrEmpty(ctx.Celda) ? "Objetos de AutoCAD" : "Destino " + ctx.Celda;
+            fuente = c.Fuente;
+            MostrarFuente();
+            tSub.Text = (string.IsNullOrEmpty(ctx.UnidadCelda) ? "" : "Unidad: " + ctx.UnidadCelda + " · ") +
                         "Separadores de Excel: decimal \"" + ctx.SepDecimal + "\", lista \"" + ctx.SepLista + "\"" +
                         (LibroVmt.Cad.Conectado ? " · " + LibroVmt.Cad.Producto : " · sin conexión con AutoCAD");
             var carga = ++cargas;
@@ -422,12 +454,14 @@ namespace VinculosMetradoExcel
         {
             objetos.Clear(); grupos.Clear(); Refrescar();
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var hs = new List<string>(c.Handles);
-            if (c.ObjetosDeLaRegla != null)
+            var f = c.Fuente;
+            if (f == null) { Estado("La celda activa no es del metrado: usa Selección de AutoCAD."); return; }
+            var hs = new List<string>(f.Handles);
+            if (f.Medir != null)
             {
-                Estado("Leyendo en AutoCAD los objetos de la regla de " + c.Celda + "…");
-                hs.AddRange(await c.ObjetosDeLaRegla());
-                Registro.Log("procesar: objetos de la regla en " + sw.ElapsedMilliseconds + " ms");
+                Estado("Midiendo en AutoCAD la regla de " + f.Celda + "…");
+                hs.AddRange(await f.Medir());
+                Registro.Log("procesar: regla medida en " + sw.ElapsedMilliseconds + " ms");
                 if (carga != cargas) return;
             }
             await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga);
@@ -442,10 +476,21 @@ namespace VinculosMetradoExcel
             return LibroVmt.Cad.Conectado;
         }
 
-        /// <summary>Pide al hilo de Excel los objetos de la celda activa y recarga la ventana.</summary>
-        void Pedir()
+        void MostrarFuente() =>
+            tFuente.Text = fuente == null ? "· Fuente: —" : "· Fuente " + fuente.Celda + (fuente.Numeros > 1 ? " (" + fuente.Numeros + " números)" : "");
+
+        /// <summary>La celda activa de Excel pasa a ser la fuente; el destino no cambia.</summary>
+        async Task UsarCeldaActiva()
         {
-            Complemento.Accion("procesar");
+            if (ctx.LeerFuente == null) { Estado("No hay libro analizado."); return; }
+            var f = await ctx.LeerFuente();
+            if (f == null) { Estado("La celda activa no es del metrado analizado."); return; }
+            fuente = f; MostrarFuente();
+            var carga = ++cargas;
+            objetos.Clear(); grupos.Clear(); Refrescar();
+            var hs = new List<string>(f.Handles);
+            if (f.Medir != null) { Estado("Midiendo en AutoCAD la regla de " + f.Celda + "…"); hs.AddRange(await f.Medir()); if (carga != cargas) return; }
+            await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga);
         }
 
         async Task TraerSeleccion() => await TraerSeleccion(false);
@@ -635,6 +680,7 @@ namespace VinculosMetradoExcel
             foreach (var g in grupos) lbGrupos.Items.Add(g);
             lbGrupos.SelectedItem = sel != null && grupos.Contains(sel) ? sel : grupos.FirstOrDefault();
             cargando = false;
+            expTipos.Header = grupos.Count == 0 ? "Tipos y medida" : "Tipos y medida: " + string.Join(" · ", grupos.Take(3).Select(g => g.Nombre + " (" + g.Objetos.Count + ")")) + (grupos.Count > 3 ? " …" : "");
             MostrarGrupo();
             Recalcular();
         }
@@ -755,7 +801,8 @@ namespace VinculosMetradoExcel
             if (fn.Length > 0) cuerpo = fn + "(" + string.Join(ctx.SepLista, nums) + ")";
             else cuerpo = string.Join(SeparadorTexto(), nums);
             textoObjetos = nums.Count == 0 ? "" : cuerpo;
-            ef.PonerObjetos(textoObjetos);
+            edRapida.Text = textoObjetos.Length == 0 ? "" : (ckIgual.IsChecked == true ? "=" : "") + textoObjetos;
+            if (ef.TieneBloque) ef.PonerObjetos(textoObjetos);
             double suma = activos.Sum(o => o.Final.Value);
             var u = dims.Count == 1 && dims.First() > 0 ? " " + destino + GrupoProc.Sup(dims.First()) : dims.Count == 1 && dims.First() == -1 ? " u" : "";
             int nAct = objetos.Count(o => o.Activo);
@@ -771,6 +818,7 @@ namespace VinculosMetradoExcel
         /// <summary>Lo que se inserta: la fórmula final, sin "=" si se desmarcó Anteponer =.</summary>
         string TextoFinal()
         {
+            if (tabs.SelectedIndex == 0) return (edRapida.Text ?? "").Trim();
             var t = (ef.Texto ?? "").Trim();
             if (t == "=") t = "";
             return ckIgual.IsChecked == true ? t : t.TrimStart('=');
@@ -782,6 +830,7 @@ namespace VinculosMetradoExcel
             var s = (await ctx.ContenidoCelda() ?? "").Trim();
             if (s.Length == 0) { Estado("La celda está vacía."); return; }
             ef.Texto = s.StartsWith("=") ? s : "=" + s;
+            tabs.SelectedIndex = 1;
             ef.Caja.Focus(); ef.Caja.CaretIndex = ef.Caja.Text.Length;
             Estado("Fórmula de " + ctx.Celda + " cargada. Usa + Objetos en el cursor para sumar los valores.");
         }
