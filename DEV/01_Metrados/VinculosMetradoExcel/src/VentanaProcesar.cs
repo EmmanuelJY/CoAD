@@ -175,6 +175,7 @@ namespace VinculosMetradoExcel
         readonly TextBox cbSep = new TextBox { Width = 56, Text = "+" };
         readonly CheckBox ckIgual = new CheckBox { Content = "Anteponer =", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         readonly CheckBox ckCeros = new CheckBox { Content = "Quitar ceros finales", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        readonly CheckBox ckParen = new CheckBox { Content = "Entre paréntesis", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Encierra la fórmula entre ( )" };
         readonly CheckBox ckCerrar = new CheckBox { Content = "Cerrar al insertar", VerticalAlignment = VerticalAlignment.Center };
         readonly EditorFormula ef = new EditorFormula();
         readonly TextBlock tTotal = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
@@ -252,14 +253,14 @@ namespace VinculosMetradoExcel
             t1.Children.Add(Campo("Orden", cbOrden, "Orden de los valores (Alt+↑/↓)"));
             pie.Children.Add(t1);
             var t2 = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
-            t2.Children.Add(ckIgual); t2.Children.Add(ckCeros); t2.Children.Add(ckCerrar);
+            t2.Children.Add(ckIgual); t2.Children.Add(ckParen); t2.Children.Add(ckCeros); t2.Children.Add(ckCerrar);
             pie.Children.Add(t2);
             // fórmula simple con los objetos, y a su lado el paso al armado
             var gR = new Grid();
             gR.ColumnDefinitions.Add(new ColumnDefinition());
             gR.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             gR.Children.Add(edRapida);
-            var bAlArmado = Boton("Llevar al armado ↓", () => { ef.InsertarObjetos(TextoObjetos()); ultimo = 1; MostrarDestinoIns(); ef.Caja.Focus(); return Task.CompletedTask; }, "Pasa esta fórmula al armado, en el cursor");
+            var bAlArmado = Boton("Llevar al armado ↓", () => { LlevarAlArmado(); return Task.CompletedTask; }, "Copia esta fórmula, como texto, en el punto del cursor del armado");
             bAlArmado.Margin = new Thickness(6, 0, 0, 0); bAlArmado.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumn(bAlArmado, 1);
             gR.Children.Add(bAlArmado);
@@ -267,7 +268,7 @@ namespace VinculosMetradoExcel
             pie.Children.Add(tTotal);
             var pA = new StackPanel();
             var cabF = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-            cabF.Children.Add(Boton("+ Objetos en el cursor", () => { ef.InsertarObjetos(TextoObjetos()); return Task.CompletedTask; }, "Valores de los objetos donde está el cursor"));
+            cabF.Children.Add(Boton("+ Procesamiento en el cursor", () => { LlevarAlArmado(); return Task.CompletedTask; }, "Copia la fórmula del procesamiento, como texto, en el cursor"));
             cabF.Children.Add(Boton("Fórmula de la celda", TraerFormulaCelda, "Parte de lo que ya tiene la celda destino"));
             cabF.Children.Add(Boton("Limpiar", () => { ef.Texto = ""; return Task.CompletedTask; }, null));
             pA.Children.Add(cabF);
@@ -372,6 +373,7 @@ namespace VinculosMetradoExcel
             edFactor.TextChanged += (a, e) => Recalcular();
             ckIgual.Click += (a, e) => Recalcular();
             ckCeros.Click += (a, e) => Recalcular();
+            ckParen.Click += (a, e) => Recalcular();
             ef.CambioCaptura += on =>
             {
                 HojaCaptura = ctx?.Hoja ?? ""; SepCaptura = ctx?.SepLista ?? ",";
@@ -834,9 +836,10 @@ namespace VinculosMetradoExcel
             var fn = (cbFuncion.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             if (fn.Length > 0) cuerpo = fn + "(" + string.Join(ctx.SepLista, nums) + ")";
             else cuerpo = string.Join(SeparadorTexto(), nums);
+            if (ckParen.IsChecked == true) cuerpo = "(" + cuerpo + ")";
             textoObjetos = nums.Count == 0 ? "" : cuerpo;
             edRapida.Text = textoObjetos.Length == 0 ? "" : (ckIgual.IsChecked == true ? "=" : "") + textoObjetos;
-            if (ef.TieneBloque) ef.PonerObjetos(textoObjetos);
+
             double suma = activos.Sum(o => o.Final.Value);
             var u = dims.Count == 1 && dims.First() > 0 ? " " + destino + GrupoProc.Sup(dims.First()) : dims.Count == 1 && dims.First() == -1 ? " u" : "";
             int nAct = objetos.Count(o => o.Activo);
@@ -844,6 +847,16 @@ namespace VinculosMetradoExcel
                           (dims.Count > 1 ? "   ⚠ se mezclan tipos de medida distintos (longitud, área, conteo…)" : "") +
                           (objetos.Any(o => o.Activo && o.Final == null) ? "   ⚠ hay objetos sin medida" : "");
             tTotal.Foreground = dims.Count > 1 ? new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06)) : (Brush)FindResource("Texto");
+        }
+
+        /// <summary>Copia la fórmula del procesamiento (tal como está, con lo que se editó a mano) al armado, como texto plano.</summary>
+        void LlevarAlArmado()
+        {
+            var t = (edRapida.Text ?? "").Trim().TrimStart('=');
+            if (t.Length == 0) { Estado("El procesamiento no tiene fórmula: activa algún objeto con medida."); return; }
+            ef.InsertarTexto(t);
+            ultimo = 1; MostrarDestinoIns();
+            ef.Caja.Focus();
         }
 
         string textoObjetos = "";

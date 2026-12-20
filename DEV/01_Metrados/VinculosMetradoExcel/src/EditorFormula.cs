@@ -29,7 +29,8 @@ namespace VinculosMetradoExcel
         readonly Tramo bloque = new Tramo(), referencia = new Tramo();
         readonly List<Tramo> tramos;
         bool interno;
-        int caret;   // posición del cursor aunque la caja no tenga el foco (al elegir celdas en Excel)
+        int caret;   // posición del cursor aunque la caja no tenga el foco (al elegir celdas en Excel o pulsar un botón)
+        int selIni, selLen;   // lo elegido en la caja la última vez que tuvo el foco
 
         public bool Espanol;
         public string SepLista = ",";
@@ -68,7 +69,10 @@ namespace VinculosMetradoExcel
             tAyuda.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             Children.Add(tAyuda);
             Caja.TextChanged += AlCambiar;
-            Caja.SelectionChanged += (a, e) => { if (Caja.IsKeyboardFocusWithin) caret = Caja.SelectionStart + Caja.SelectionLength; };
+            Caja.IsInactiveSelectionHighlightEnabled = true;   // lo elegido se sigue viendo al pulsar un botón
+            Caja.SelectionChanged += (a, e) => { if (Caja.IsKeyboardFocusWithin) { selIni = Caja.SelectionStart; selLen = Caja.SelectionLength; caret = selIni + selLen; } };
+            Caja.LostKeyboardFocus += (a, e) => Ayuda();
+            Caja.GotKeyboardFocus += (a, e) => Ayuda();
             Caja.PreviewKeyDown += TeclaCaja;
             Caja.SelectionChanged += (a, e) => { if (Caja.IsKeyboardFocusWithin && !sugerencias.IsOpen) Sintaxis(); };
             Caja.LostKeyboardFocus += (a, e) => { if (!lbSug.IsKeyboardFocusWithin) sugerencias.IsOpen = false; };
@@ -91,7 +95,16 @@ namespace VinculosMetradoExcel
 
         void Ayuda() => tAyuda.Text = Capturando
             ? "Elige celdas o rangos en Excel: entran en el cursor. Esc o el botón para terminar."
-            : bloque.Vale ? "La parte de los objetos se actualiza sola con las opciones de arriba." : "";
+            : !Caja.IsKeyboardFocusWithin && Caja.Text.Length > 1 ? "Se inserta en: " + PuntoInsercion() : "";
+
+        /// <summary>El texto alrededor del punto donde se insertará, con una barra en ese punto.</summary>
+        string PuntoInsercion()
+        {
+            var t = Caja.Text;
+            int i = Math.Max(0, Math.Min(selIni, t.Length)), j = Math.Max(i, Math.Min(selIni + selLen, t.Length));
+            string antes = t.Substring(Math.Max(0, i - 18), i - Math.Max(0, i - 18)), despues = t.Substring(j, Math.Min(18, t.Length - j));
+            return (i > 18 ? "…" : "") + antes + (j > i ? "[" + t.Substring(i, j - i) + "]" : "│") + despues + (t.Length - j > 18 ? "…" : "");
+        }
 
         // ------------------------------------------------------------------ sugerencias de funciones (como en el panel)
 
@@ -192,6 +205,8 @@ namespace VinculosMetradoExcel
             }
             if (propio != null) { propio.Ini = ini; propio.Len = texto.Length; }
             Caja.CaretIndex = caret = ini + texto.Length;
+            selIni = caret; selLen = 0;
+            Ayuda();
             CambioTexto?.Invoke();
             return ini;
         }
@@ -212,18 +227,23 @@ namespace VinculosMetradoExcel
             Ayuda();
         }
 
-        /// <summary>Inserta los objetos en el cursor (o en lugar de lo elegido) y los sigue desde ahí.</summary>
-        public void InsertarObjetos(string texto)
+        /// <summary>
+        /// Inserta texto plano (sin ningún vínculo: luego no cambia aunque cambien los objetos) en el punto donde quedó el cursor
+        /// del armado, o en lugar de lo que estaba elegido, aunque la caja ya no tenga el foco.
+        /// </summary>
+        public void InsertarTexto(string texto)
         {
-            texto = (texto ?? "").TrimStart('=');
+            texto = (texto ?? "").Trim().TrimStart('=');
             if (texto.Length == 0) return;
-            if (!Caja.Text.TrimStart().StartsWith("=")) { var sin = Caja.Text.Trim(); Texto = "=" + sin; caret = Caja.Text.Length; }
-            int ini = Caja.IsKeyboardFocusWithin ? Caja.SelectionStart : Math.Min(caret, Caja.Text.Length);
-            int len = Caja.IsKeyboardFocusWithin ? Caja.SelectionLength : 0;
-            if (ini == 0) ini = Math.Min(1, Caja.Text.Length);
-            bloque.Quitar();
-            Reemplazar(ini, len, texto, bloque);
-            Ayuda();
+            int ini = Caja.IsKeyboardFocusWithin ? Caja.SelectionStart : selIni;
+            int len = Caja.IsKeyboardFocusWithin ? Caja.SelectionLength : selLen;
+            if (!Caja.Text.TrimStart().StartsWith("="))
+            {   // se antepone "=": lo que había se corre un lugar
+                var sin = Caja.Text.TrimStart(); int corte = Caja.Text.Length - sin.Length;
+                Texto = "=" + sin; ini = ini - corte + 1; if (ini < 1) { ini = Caja.Text.Length; len = 0; }
+            }
+            ini = Math.Max(1, Math.Min(ini, Caja.Text.Length)); len = Math.Max(0, Math.Min(len, Caja.Text.Length - ini));
+            Reemplazar(ini, len, texto, null);
         }
 
         // ------------------------------------------------------------------ referencias de Excel
