@@ -50,7 +50,7 @@ namespace VinculosMetradoExcel
                     if (++n > 60000) break;
                     var f = c.Ficha(h);
                     if (!mapa.TryGetValue(h, out var l)) mapa[h] = l = new List<object>();
-                    l.Add(new { c = c.Clave, p, e = Revision.Normalizar(f?.EstadoRevision) ?? "", r = c.Regla.Estado.ToString(), v = f?.ValorExtraido ?? f?.Medida });
+                    l.Add(new { c = c.Clave, p, e = Revision.Normalizar(f?.EstadoRevision) ?? "", r = c.Regla.Estado.ToString(), v = f?.Medida ?? f?.ValorExtraido });
                 }
             }
             var objetos = JsonSerializer.Serialize(mapa);

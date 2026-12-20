@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.2.3 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
+﻿// VinculosMetrado.Conector · @version 0.2.4 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.3";
+        public const string Version = "0.2.4";
         internal static ApiServidor Api;
 
         public void Initialize()
@@ -99,6 +99,16 @@ namespace VinculosMetrado
                 {
                     var l = Lector.Candidatos(Db(), c => (capas == null || capas(c.Capa)) && (tipos.Count == 0 || tipos.Contains(c.Tipo)));
                     return new { total = l.Count, objetos = l.Take(max) };
+                }, 120000);
+            });
+            a.Ruta("/api/propiedades", b =>
+            {
+                // propiedades de unos objetos (para elegir cuál usar como medida)
+                var hs = new HashSet<string>(ApiServidor.Lista(b, "handles"), StringComparer.OrdinalIgnoreCase);
+                return AcadThread.Run(() =>
+                {
+                    var l = Lector.Candidatos(Db(), c => hs.Contains(c.Handle));
+                    return new { objetos = l.Select(c => new { handle = c.Handle, clase = c.Clase, propiedades = c.Propiedades }).ToList() };
                 }, 120000);
             });
             a.Ruta("/api/clases", b =>

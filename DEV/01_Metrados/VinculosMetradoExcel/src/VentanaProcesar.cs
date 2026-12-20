@@ -41,6 +41,8 @@ namespace VinculosMetradoExcel
         public Func<Task<string>> ContenidoCelda;  // fórmula o valor actual de esa celda
         /// <summary>Regla por criterio que aún no se midió: devuelve los objetos que la cumplen (se pide ya con la ventana abierta).</summary>
         public Func<Task<List<string>>> ObjetosDeLaRegla;
+        /// <summary>Pone la medida (y la propiedad) en las reglas del libro que usan esos objetos. Devuelve el mensaje para el usuario.</summary>
+        public Func<Medida, string, List<string>, Task<string>> UsarMedida;
     }
 
     public sealed class ObjetoProc : INotifyPropertyChanged
@@ -71,8 +73,9 @@ namespace VinculosMetradoExcel
         public Medida Medida = Medida.Valor;
         public string Origen = "m";                // m, cm, mm o "-" (sin unidad: no se convierte)
         public int Dim = 1;                        // 0 = sin dimensión, 1 lineal, 2 área, 3 volumen
+        public string Propiedad = "";              // con Medida.Propiedad: nombre de la propiedad
         public List<ObjetoProc> Objetos = new List<ObjetoProc>();
-        public override string ToString() => Nombre + "  (" + Objetos.Count + ")  · " + Nombres.De(Medida) + (Dim == 0 || Medida == Medida.Conteo ? "" : " · " + Origen + Sup(Dim));
+        public override string ToString() => Nombre + "  (" + Objetos.Count + ")  · " + (Medida == Medida.Propiedad && Propiedad.Length > 0 ? Propiedad : Nombres.De(Medida)) + (Dim == 0 || Medida == Medida.Conteo ? "" : " · " + Origen + Sup(Dim));
         public static string Sup(int d) => d == 2 ? "²" : d == 3 ? "³" : "";
     }
 
@@ -129,6 +132,7 @@ namespace VinculosMetradoExcel
         readonly TextBlock tTitulo = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold };
         readonly TextBlock tSub = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
         readonly ListBox lbGrupos = new ListBox { MinHeight = 60, MaxHeight = 130 };
+        readonly ComboBox cbProp = new ComboBox { Width = 210, IsEnabled = false };
         readonly ComboBox cbMedida = new ComboBox { Width = 110 }, cbOrigen = new ComboBox { Width = 84 }, cbDim = new ComboBox { Width = 96 };
         readonly ListView lv = new ListView { SelectionMode = SelectionMode.Extended };
         readonly ComboBox cbUnidad = new ComboBox { Width = 70 }, cbDec = new ComboBox { Width = 116 },
@@ -247,12 +251,14 @@ namespace VinculosMetradoExcel
             sT.Children.Add(lbGrupos);
             gT.Children.Add(sT);
             var ed = new StackPanel { Margin = new Thickness(10, 18, 0, 0) };
-            foreach (var m in new[] { Medida.Valor, Medida.Longitud, Medida.Area, Medida.Volumen, Medida.Conteo }) cbMedida.Items.Add(new ComboBoxItem { Content = Nombres.De(m), Tag = m });
+            foreach (var m in new[] { Medida.Valor, Medida.Longitud, Medida.Area, Medida.Volumen, Medida.Conteo, Medida.Propiedad }) cbMedida.Items.Add(new ComboBoxItem { Content = Nombres.De(m), Tag = m });
             foreach (var u in new[] { "m", "cm", "mm", "-" }) cbOrigen.Items.Add(new ComboBoxItem { Content = u == "-" ? "sin unidad" : u, Tag = u });
             foreach (var (d, n) in new[] { (0, "sin dimensión"), (1, "lineal"), (2, "área"), (3, "volumen") }) cbDim.Items.Add(new ComboBoxItem { Content = n, Tag = d });
             ed.Children.Add(Campo("Medida", cbMedida, "Qué se toma de cada objeto de este tipo: valor de la cota o del texto, longitud, área, volumen o conteo"));
             ed.Children.Add(Campo("Unidad del valor", cbOrigen, "Solo para Valor (cotas y textos): en qué unidad está escrito. Longitud, área y volumen ya llegan en metros."));
             ed.Children.Add(Campo("Dimensión", cbDim, "Para convertir el valor: lineal (m), área (m²) o volumen (m³)"));
+            ed.Children.Add(Campo("Propiedad usada como medida", cbProp, "Con Medida = Propiedad: elige qué propiedad de los objetos se toma como valor (atributos de bloque, propiedades de Civil 3D, texto de la cota…). Solo se listan las que tienen un número."));
+            ed.Children.Add(Boton("Usar esta medida en la regla", UsarEnRegla, "Guarda la medida (y la propiedad) de este tipo en la regla de las celdas que usan estos objetos; la celda se vuelve a medir con ella"));
             Grid.SetColumn(ed, 1);
             gT.Children.Add(ed);
             DockPanel.SetDock(gT, Dock.Top);
@@ -287,7 +293,14 @@ namespace VinculosMetradoExcel
 
             // eventos de las herramientas
             lbGrupos.SelectionChanged += (a, e) => MostrarGrupo();
-            cbMedida.SelectionChanged += async (a, e) => { if (!cargando && Grupo() is GrupoProc g && cbMedida.SelectedItem is ComboBoxItem it) { g.Medida = (Medida)it.Tag; AjustarPorMedida(g); await Accion(() => Medir(new[] { g })); } };
+            cbMedida.SelectionChanged += async (a, e) => { if (!cargando && Grupo() is GrupoProc g && cbMedida.SelectedItem is ComboBoxItem it) { g.Medida = (Medida)it.Tag; AjustarPorMedida(g); MostrarGrupo(); await Accion(() => Medir(new[] { g })); lbGrupos.Items.Refresh(); } };
+            cbProp.SelectionChanged += async (a, e) =>
+            {
+                if (cargando || !(Grupo() is GrupoProc g) || !(cbProp.SelectedItem is ComboBoxItem it)) return;
+                g.Propiedad = (string)it.Tag;
+                await Accion(() => Medir(new[] { g }));
+                lbGrupos.Items.Refresh();
+            };
             cbOrigen.SelectionChanged += (a, e) => { if (!cargando && Grupo() is GrupoProc g && cbOrigen.SelectedItem is ComboBoxItem it) { g.Origen = (string)it.Tag; Recalcular(); } };
             cbDim.SelectionChanged += (a, e) => { if (!cargando && Grupo() is GrupoProc g && cbDim.SelectedItem is ComboBoxItem it) { g.Dim = (int)it.Tag; Recalcular(); } };
             cbUnidad.SelectionChanged += (a, e) => Recalcular();
@@ -486,7 +499,7 @@ namespace VinculosMetradoExcel
         {
             var lista = gs.Where(g => g.Objetos.Count > 0).ToList();
             if (lista.Count == 0) return;
-            var res = await LibroVmt.Cad.Evaluar(lista.Select(g => (g.Clase, new Regla { Handles = g.Objetos.Select(o => o.Handle).ToList(), Medida = g.Medida, SoloVisibles = false }, g.Medida)), ctx.Cfg, true, 60);
+            var res = await LibroVmt.Cad.Evaluar(lista.Select(g => (g.Clase, new Regla { Handles = g.Objetos.Select(o => o.Handle).ToList(), Medida = g.Medida, Propiedad = g.Propiedad ?? "", SoloVisibles = false }, g.Medida)), ctx.Cfg, true, 60);
             foreach (var r in res)
             {
                 var g = lista.FirstOrDefault(x => x.Clase == r.Clave);
@@ -515,7 +528,54 @@ namespace VinculosMetradoExcel
             cbDim.SelectedItem = g == null ? null : cbDim.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == g.Dim);
             bool valor = g != null && (g.Medida == Medida.Valor || g.Medida == Medida.Propiedad);
             cbOrigen.IsEnabled = valor; cbDim.IsEnabled = valor;
+            cbProp.IsEnabled = g != null && g.Medida == Medida.Propiedad;
+            cbProp.SelectedItem = cbProp.Items.OfType<ComboBoxItem>().FirstOrDefault(i => g != null && string.Equals((string)i.Tag, g.Propiedad, StringComparison.OrdinalIgnoreCase));
             cargando = false;
+            if (g != null && g.Medida == Medida.Propiedad) _ = Accion(() => CargarPropiedades(g));
+        }
+
+        GrupoProc propsDe;   // grupo cuyas propiedades están en la lista
+
+        /// <summary>Lista las propiedades con número de los objetos del tipo (conector 0.2.3+).</summary>
+        async Task CargarPropiedades(GrupoProc g)
+        {
+            if (propsDe == g && cbProp.Items.Count > 0) return;
+            if (!await HayCad()) return;
+            JsonElement r;
+            try { r = await LibroVmt.Cad.Post("/api/propiedades", new { handles = g.Objetos.Select(o => o.Handle).ToList() }, 60); }
+            catch (Exception ex) { Estado("No se pudieron leer las propiedades (" + ex.Message + "). Hace falta el conector VinculosMetrado 0.2.3 en AutoCAD."); return; }
+            var props = new Dictionary<string, (int n, string ejemplo)>(StringComparer.OrdinalIgnoreCase);
+            if (r.TryGetProperty("objetos", out var objs) && objs.ValueKind == JsonValueKind.Array)
+                foreach (var o in objs.EnumerateArray())
+                    if (o.TryGetProperty("propiedades", out var ps) && ps.ValueKind == JsonValueKind.Object)
+                        foreach (var p in ps.EnumerateObject())
+                        {
+                            var s = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : p.Value.ToString();
+                            if (Motor.NumeroEnTexto(s) == null) continue;
+                            props.TryGetValue(p.Name, out var x);
+                            props[p.Name] = (x.n + 1, x.ejemplo ?? s);
+                        }
+            cargando = true;
+            cbProp.Items.Clear();
+            foreach (var kv in props.OrderByDescending(k => k.Value.n).ThenBy(k => k.Key))
+            {
+                var ej = kv.Value.ejemplo.Length > 24 ? kv.Value.ejemplo.Substring(0, 24) + "…" : kv.Value.ejemplo;
+                cbProp.Items.Add(new ComboBoxItem { Content = kv.Key + "   (" + ej + (kv.Value.n < g.Objetos.Count ? " · " + kv.Value.n + "/" + g.Objetos.Count : "") + ")", Tag = kv.Key });
+            }
+            propsDe = g;
+            cbProp.SelectedItem = cbProp.Items.OfType<ComboBoxItem>().FirstOrDefault(i => string.Equals((string)i.Tag, g.Propiedad, StringComparison.OrdinalIgnoreCase));
+            cargando = false;
+            Estado(props.Count == 0 ? "Ninguna propiedad de estos objetos tiene un número." : props.Count + " propiedad(es) con número. Elige una para usarla como medida.");
+        }
+
+        /// <summary>La medida elegida para el tipo seleccionado pasa a la regla de las celdas que usan esos objetos.</summary>
+        async Task UsarEnRegla()
+        {
+            var g = Grupo();
+            if (g == null) { Estado("Elige un tipo de objeto."); return; }
+            if (g.Medida == Medida.Propiedad && string.IsNullOrEmpty(g.Propiedad)) { Estado("Elige primero la propiedad."); return; }
+            if (ctx.UsarMedida == null) { Estado("La ventana no se abrió desde una celda con regla."); return; }
+            Estado(await ctx.UsarMedida(g.Medida, g.Propiedad, g.Objetos.Select(o => o.Handle).ToList()));
         }
 
         void Refrescar()

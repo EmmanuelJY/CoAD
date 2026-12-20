@@ -76,9 +76,10 @@ namespace VinculosMetradoExcel
         /// </summary>
         public string Valor
         {
-            get => valor.Length > 0 ? valor : mostrado;
+            get => Editable && valor.Length > 0 ? valor : mostrado;
             set
             {
+                if (!Editable) return;                                // la medida sale de una propiedad del objeto
                 var v = (value ?? "").Trim();
                 if (v == mostrado && valor.Length == 0) return;      // salió de la caja sin cambiar la medida mostrada
                 if (v == valor) return;
@@ -88,7 +89,10 @@ namespace VinculosMetradoExcel
         }
         /// <summary>Valor extraído escrito por el usuario o Claude ("" = no hay).</summary>
         public string ValorExtraido => valor;
-        public bool TieneExtraido => valor.Length > 0;
+        public bool TieneExtraido => Editable && valor.Length > 0;
+        /// <summary>Solo se escribe un valor en objetos sin medida numérica (textos, cotas con texto); el resto muestra su medida.</summary>
+        public bool Editable => MedidaNum == null;
+        public bool SoloLectura => !Editable;
         /// <summary>Lo escrito era la misma medida: no se fija valor y la columna sigue al dibujo.</summary>
         public void SinExtraido() => valor = "";
         /// <summary>Comentario breve que distingue el objeto en el listado (editable).</summary>
@@ -467,6 +471,12 @@ namespace VinculosMetradoExcel
                 var dt2 = new DataTrigger { Binding = new Binding("TieneExtraido"), Value = true };
                 dt2.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
                 st.Triggers.Add(dt2);
+                var dt3 = new DataTrigger { Binding = new Binding("SoloLectura"), Value = true };   // medida de una propiedad: sin caja de edición
+                dt3.Setters.Add(new Setter(TextBoxBase.IsReadOnlyProperty, true));
+                dt3.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+                dt3.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+                dt3.Setters.Add(new Setter(UIElement.FocusableProperty, false));
+                st.Triggers.Add(dt3);
                 fe.SetValue(FrameworkElement.StyleProperty, st);
             }
             fe.SetBinding(TextBox.TextProperty, new Binding(p) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
@@ -972,7 +982,9 @@ namespace VinculosMetradoExcel
             fo.Estado = Revision.Icono(ficha?.EstadoRevision);
             var info = new List<string>();
             if (fo.TextoLeido.Length > 0) info.Add("Texto: " + fo.TextoLeido);
-            if (ficha?.ValorExtraido != null)
+            if (ficha?.ValorExtraido != null && fo.MedidaNum != null)
+                info.Add("Tenía un valor escrito a mano (" + ficha.ValorExtraido.Value.ToString("0.###", cul) + ") que ya no se usa: el valor sale de la medida del objeto. Para tomar otra propiedad usa Procesar… → Medida: Propiedad.");
+            else if (ficha?.ValorExtraido != null)
                 info.Add("Valor fijado a mano: " + ficha.ValorExtraido.Value.ToString("0.###", cul) +
                          (fo.MedidaNum != null && Math.Abs(fo.MedidaNum.Value - ficha.ValorExtraido.Value) > 1e-9 ? " · la medida " + (vivo != null ? "en el dibujo" : "guardada") + " es " + fo.Medida : "") +
                          ". Bórralo (vacío + Enter) para volver a la medida.");

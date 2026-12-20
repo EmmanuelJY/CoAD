@@ -353,6 +353,24 @@ namespace VinculosMetradoExcel
             if (lv != null)
             {
                 ctx.Cfg = lv.Cfg;
+                ctx.UsarMedida = (m, prop, hs) => Vmx.EnUiResultado(async () =>
+                {
+                    var pedidos = new HashSet<string>(hs, StringComparer.OrdinalIgnoreCase);
+                    var celdas = lv.Proyecto.Celdas.Where(c => CambiosCad.HandlesDe(lv, c).Overlaps(pedidos)).ToList();
+                    if (celdas.Count == 0) return "Ninguna regla del libro usa estos objetos: guarda primero la regla de la celda.";
+                    foreach (var c in celdas)
+                    {
+                        c.Regla.Medida = m;
+                        c.Regla.Propiedad = m == Medida.Propiedad ? prop ?? "" : c.Regla.Propiedad;
+                        lv.Resultados.Remove(c.Clave);
+                    }
+                    lv.Guardar();
+                    var datos = celdas.Select(c => lv.Datos.TryGetValue(c.Clave, out var x) ? x : null).Where(x => x != null).ToList();
+                    if (LibroVmt.Cad.Conectado && datos.Count > 0) { try { await lv.Evaluar(datos, true, 60); } catch (Exception ex) { Registro.Log("usar medida: " + ex.Message); } }
+                    try { Vmx.Panel?.Mostrar(); } catch { }
+                    var nombre = m == Medida.Propiedad ? "la propiedad " + prop : Nombres.De(m).ToLowerInvariant();
+                    return "Medida de " + string.Join(", ", celdas.Select(c => c.Clave.Substring(c.Clave.LastIndexOf('!') + 1)).Take(6)) + (celdas.Count > 6 ? "…" : "") + ": " + nombre + ". Se volvió a medir.";
+                });
                 if (!lv.Analizado)
                 {   // sin mensajes que tapen la ventana: los avisos del análisis quedan en el registro
                     try { lv.Analizar(null); Vmx.Panel?.Mostrar(); if (lv.Avisos.Count > 0) Registro.Log("procesar: análisis: " + string.Join(" | ", lv.Avisos)); }

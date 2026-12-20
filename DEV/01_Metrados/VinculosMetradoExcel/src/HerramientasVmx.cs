@@ -106,7 +106,9 @@ namespace VinculosMetradoExcel
         static void PonerFicha(CeldaProyecto c, string handle, JsonElement j)
         {
             var f = c.Ficha(handle, true);
-            if (j.TryGetProperty("valor", out var jv))
+            if (j.TryGetProperty("valor", out var jv) && jv.ValueKind != JsonValueKind.Null && f.Medida != null)
+                throw new InvalidOperationException("El objeto " + handle + " tiene medida (" + f.Medida.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + ") tomada de su propiedad: su valor no se escribe a mano. Para usar otra propiedad cambia Medida/Propiedad de la regla con vmt_regla_poner.");
+            if (j.TryGetProperty("valor", out jv))
                 f.ValorExtraido = jv.ValueKind == JsonValueKind.Number ? jv.GetDouble()
                     : jv.ValueKind == JsonValueKind.String && double.TryParse(jv.GetString().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
             if (j.TryGetProperty("comentario", out var jc)) f.Comentario = jc.ValueKind == JsonValueKind.String ? jc.GetString().Trim() : "";
@@ -298,7 +300,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_objeto", Titulo = "Ficha de un objeto",
-                Descripcion = "Deja en la ficha de un objeto vinculado a una celda el valor que sacaste de él y un comentario breve que lo distinga del resto del listado (p. ej. de una cota con texto 'Variable 1,3-5': valor 3.15, comentario 'mín=1.3 máx=5.0 → prom.'). No fijes valor en objetos que se miden directo (una cota normal, una línea): su medida ya se guarda al medir y sigue al dibujo; valor es para textos o cotas reemplazadas. Se guarda en el libro y se ve en el panel aunque AutoCAD esté cerrado. Si el objeto aún no es de la celda, se agrega a mano (la regla queda Propuesta); con una regla confirmada solo se documentan objetos que ya son de la celda.",
+                Descripcion = "Deja en la ficha de un objeto vinculado a una celda el valor que sacaste de él y un comentario breve que lo distinga del resto del listado (p. ej. de una cota con texto 'Variable 1,3-5': valor 3.15, comentario 'mín=1.3 máx=5.0 → prom.'). valor solo se acepta en objetos sin medida numérica (textos): los que tienen medida la toman de su propiedad y no se editan; para medir con otra propiedad cambia Medida=Propiedad y Propiedad en la regla. Se guarda en el libro y se ve en el panel aunque AutoCAD esté cerrado. Si el objeto aún no es de la celda, se agrega a mano (la regla queda Propuesta); con una regla confirmada solo se documentan objetos que ya son de la celda.",
                 Esquema = ObjReq(new[] { "celda", "handle" }, ("celda", "string", "Celda: F31 o F31.2"), ("handle", "string", "Handle del objeto"),
                                  ("valor", "number", "Valor extraído (omitir: no cambia; null: lo borra)"), ("comentario", "string", "Comentario breve (omitir: no cambia; vacío: lo borra)"),
                                  ("estadoRevision", "string", "Aprobado | Pendiente | Actualizado (tras pasar el cambio al Excel) | vacío para quitar la marca")),

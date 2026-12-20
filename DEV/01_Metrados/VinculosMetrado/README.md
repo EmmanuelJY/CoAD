@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2.3: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.2.4: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.3 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.4 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -162,6 +162,10 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 - **Desactivado**: no pregunta ni marca.
 - Solo se vigila el dibujo del libro (`Proyecto.Dwg`). UNDO, REDO, guardar y los comandos `VMT…` no cuentan como edición.
 - No escribe nada en el DWG. Si Excel está cerrado, el cambio no se marca; no hay respaldo en el dibujo.
+
+### Propiedades de los objetos (0.2.4)
+
+- Ruta `/api/propiedades` (`handles`): devuelve las propiedades de esos objetos. La usa la ventana **Procesar objetos** del complemento de Excel (0.4.5) para elegir qué propiedad se toma como medida.
 
 ### Aspecto y modo nocturno
 
