@@ -117,7 +117,13 @@ namespace VinculosMetrado
         public async Task<bool> Vivo()
         {
             if (!Conectado) return false;
-            try { await Get("/api/estado", 5); return true; }
+            try
+            {
+                var j = await Get("/api/estado", 5);
+                var dib = Str(j, "dibujo");
+                if (dib != null) Dibujo = dib;      // el usuario pudo cambiar de dibujo en AutoCAD
+                return true;
+            }
             catch (TimeoutException) { return true; }
             catch { return Conectado; }
         }

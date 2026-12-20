@@ -36,7 +36,7 @@ namespace VinculosMetrado
 
     public static class App
     {
-        public const string Version = "0.2.1";
+        public const string Version = "0.2.2";
 
         public static void Log(string s)
         {

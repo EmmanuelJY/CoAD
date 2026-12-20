@@ -98,7 +98,18 @@ namespace VinculosMetradoExcel
                 celda = d.Etiqueta, clave = d.Clave, partida = d.Partida?.Codigo, grupo = d.Grupo, elemento = d.Elemento, columna = d.Encabezado, unidad = d.Unidad,
                 excel = d.Valor, formula = d.Formula, medido = r?.Valor, objetos = r?.Objetos, estado = est.Length > 2 ? est.Substring(2) : est,
                 regla = c?.Regla.Resumen(), estadoRegla = c?.Regla.Estado.ToString(), autor = c?.Regla.Autor, nota = lv.Nota(d.Clave)?.Texto, notasEnHistorial = lv.Nota(d.Clave)?.Entradas.Count ?? 0,
+                fichas = c?.Objetos == null || c.Objetos.Count == 0 ? null : c.Objetos.Select(o => new { handle = o.Handle, objeto = o.Clase, capa = o.Capa, medida = o.Medida, texto = o.Texto, valor = o.ValorExtraido, comentario = o.Comentario }).ToList(),
             };
+        }
+
+        /// <summary>Pone valor extraído y comentario en la ficha de un objeto (solo los campos presentes en j).</summary>
+        static void PonerFicha(CeldaProyecto c, string handle, JsonElement j)
+        {
+            var f = c.Ficha(handle, true);
+            if (j.TryGetProperty("valor", out var jv))
+                f.ValorExtraido = jv.ValueKind == JsonValueKind.Number ? jv.GetDouble()
+                    : jv.ValueKind == JsonValueKind.String && double.TryParse(jv.GetString().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
+            if (j.TryGetProperty("comentario", out var jc)) f.Comentario = jc.ValueKind == JsonValueKind.String ? jc.GetString().Trim() : "";
         }
 
         static void Refrescar() { try { Vmx.Panel?.Mostrar(); } catch { } }
@@ -181,8 +192,8 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_regla_poner", Titulo = "Proponer regla",
-                Descripcion = "Crea o reemplaza la regla de una o varias celdas, siempre como 'Propuesta' con autor claude (el usuario la confirma en el panel). Campos de la regla: capas, objetos[] (clases DXF; ver vmt_clases), filtro (NOMBRE=patrón; Prop>n), tipos[], bloques, espacio (Model|layout|*), zona [[x,y]...], zonaNombre, textoCerca, radioTexto, soloVisibles, handles[] (objetos fijos), medida, agregacion (Suma|Promedio|Conteo|Maximo), propiedad, factor, decimales, motivo, referencia (true = solo listado de objetos de sustento de la celda entera, para fórmulas complejas: no se compara ni se escribe; úsalo con la celda sin .n). En una celda con fórmula de varios números, F31.2 es el 2.º número y F31 la celda entera. No reemplaza reglas confirmadas salvo reemplazarConfirmada=true.",
-                Esquema = ObjReq(new[] { "regla" }, ("celda", "string", "Celda"), ("celdas", "string[]", "Varias celdas con la misma regla"), ("regla", "object", "La regla (los campos que no pongas quedan por defecto)"), ("reemplazarConfirmada", "boolean", "Reemplazar aunque esté confirmada (solo si el usuario lo pidió)")),
+                Descripcion = "Crea o reemplaza la regla de una o varias celdas, siempre como 'Propuesta' con autor claude (el usuario la confirma en el panel). Campos de la regla: capas, objetos[] (clases DXF; ver vmt_clases), filtro (NOMBRE=patrón; Prop>n), tipos[], bloques, espacio (Model|layout|*), zona [[x,y]...], zonaNombre, textoCerca, radioTexto, soloVisibles, handles[] (objetos fijos), medida, agregacion (Suma|Promedio|Conteo|Maximo), propiedad, factor, decimales, motivo, referencia (true = solo listado de objetos de sustento de la celda entera, para fórmulas complejas: no se compara ni se escribe; úsalo con la celda sin .n). En una celda con fórmula de varios números, F31.2 es el 2.º número y F31 la celda entera. Con objetos[] ({handle, valor, comentario}) se agregan esos objetos a mano y se documenta en su ficha qué valor sacaste de cada uno. No reemplaza reglas confirmadas salvo reemplazarConfirmada=true.",
+                Esquema = ObjReq(new[] { "regla" }, ("celda", "string", "Celda"), ("celdas", "string[]", "Varias celdas con la misma regla"), ("regla", "object", "La regla (los campos que no pongas quedan por defecto)"), ("objetos", "object[]", "Fichas de objetos: [{handle, valor, comentario}] (valor extraído del objeto y comentario breve)"), ("reemplazarConfirmada", "boolean", "Reemplazar aunque esté confirmada (solo si el usuario lo pidió)")),
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
@@ -196,6 +207,14 @@ namespace VinculosMetradoExcel
                         var r = a.GetProperty("regla").Deserialize<Regla>(ClienteCad.Json);
                         r.Autor = "claude"; r.Sub = d.Sub; r.Estado = EstadoRegla.Propuesta;
                         if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
+                        var fichas = a.TryGetProperty("objetos", out var jo) && jo.ValueKind == JsonValueKind.Array
+                            ? jo.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && x.TryGetProperty("handle", out var jh) && jh.ValueKind == JsonValueKind.String).ToList()
+                            : new List<JsonElement>();
+                        if (r.Handles == null) r.Handles = new List<string>();
+                        foreach (var x in fichas) { var h = x.GetProperty("handle").GetString().Trim(); if (h.Length > 0 && !r.Handles.Contains(h, StringComparer.OrdinalIgnoreCase)) r.Handles.Add(h); }
+                        if (!lv.Datos.ContainsKey(d.Clave)) lv.Datos[d.Clave] = d;
+                        var cp = lv.Proyecto.Poner(d, r);
+                        foreach (var x in fichas) PonerFicha(cp, x.GetProperty("handle").GetString().Trim(), x);
                         lv.PonerRegla(d, r);
                         res.Add(new { celda = d.Etiqueta, regla = r.Resumen() });
                     }
@@ -273,6 +292,42 @@ namespace VinculosMetradoExcel
                 Descripcion = "Marca reglas como confirmadas. Úsalo SOLO cuando el usuario lo pida expresamente; lo normal es que el usuario confirme en el panel.",
                 Esquema = Obj(("partida", "string", "Código de partida"), ("celdas", "string[]", "Celdas")),
                 Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; int n = lv.Confirmar(Seleccion(lv, a, false)); Refrescar(); return n + " regla(s) confirmadas"; },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_objeto", Titulo = "Ficha de un objeto",
+                Descripcion = "Deja en la ficha de un objeto vinculado a una celda el valor que sacaste de él y un comentario breve que lo distinga del resto del listado (p. ej. de una cota con texto 'Variable 1,3-5': valor 3.15, comentario 'mín=1.3 máx=5.0 → prom.'). Se guarda en el libro y se ve en el panel aunque AutoCAD esté cerrado. Si el objeto aún no es de la celda, se agrega a mano (la regla queda Propuesta); con una regla confirmada solo se documentan objetos que ya son de la celda.",
+                Esquema = ObjReq(new[] { "celda", "handle" }, ("celda", "string", "Celda: F31 o F31.2"), ("handle", "string", "Handle del objeto"),
+                                 ("valor", "number", "Valor extraído (omitir: no cambia; null: lo borra)"), ("comentario", "string", "Comentario breve (omitir: no cambia; vacío: lo borra)")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro(); await Task.CompletedTask;
+                    var d = lv.DatoPorClave(S(a, "celda"), false) ?? throw new ArgumentException("Celda no válida.");
+                    var h = (S(a, "handle") ?? "").Trim();
+                    if (h.Length == 0) throw new ArgumentException("Falta el handle.");
+                    var c = lv.Celda(d);
+                    bool deLaCelda = c != null && ((c.Regla.Handles ?? new List<string>()).Contains(h, StringComparer.OrdinalIgnoreCase) || c.Ficha(h) != null
+                                     || (lv.Resultados.TryGetValue(d.Clave, out var res) && res.Handles.Contains(h, StringComparer.OrdinalIgnoreCase)));
+                    if (c == null)
+                    {
+                        if (!lv.Datos.ContainsKey(d.Clave)) lv.Datos[d.Clave] = d;
+                        c = lv.Proyecto.Poner(d, new Regla { PorCriterio = false, Handles = new List<string> { h }, Autor = "claude", Estado = EstadoRegla.Propuesta, Medida = d.MedidaSugerida, Fecha = DateTime.Now });
+                        lv.Resultados.Remove(d.Clave);
+                    }
+                    else if (!deLaCelda)
+                    {
+                        if (c.Regla.Estado == EstadoRegla.Confirmada) throw new InvalidOperationException("La regla de " + d.Etiqueta + " está confirmada y el objeto " + h + " no es de la celda; pide al usuario que lo agregue en el panel.");
+                        if (c.Regla.Handles == null) c.Regla.Handles = new List<string>();
+                        c.Regla.Handles.Add(h);
+                        c.Regla.Autor = "claude";
+                        lv.Resultados.Remove(d.Clave);
+                    }
+                    PonerFicha(c, h, a);
+                    lv.Guardar();
+                    Refrescar();
+                    var f = c.Ficha(h);
+                    return new { celda = d.Etiqueta, handle = h, valor = f.ValorExtraido, comentario = f.Comentario, agregado = !deLaCelda };
+                },
             },
             new HerramientaVmx
             {

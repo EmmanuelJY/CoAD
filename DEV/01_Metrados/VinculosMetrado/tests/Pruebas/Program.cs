@@ -311,6 +311,22 @@ static class Program
         Ok(movY.Count == 0 && uY[cY] == dC && cY.Clave == dC.Clave && cY.Huella == dC.Huella, "misma celda y mismo contenido: la regla se queda");
         Ok(Comparar.Estado(10, 3, new Regla { Estado = EstadoRegla.Confirmada, Referencia = true }, new Config()) == EstadoDato.Ok, "solo referencia no difiere");
 
+        // VMX-06: fichas por objeto
+        var cf = new CeldaProyecto { Clave = "H!F10", Regla = new Regla() };
+        bool ch = cf.ActualizarFichas(new[] { new ObjetoVinculado { Handle = "1A", Clase = "Cota", Capa = "COTAS", Medida = 4.75, Texto = "VAR 4.55-<>" },
+                                              new ObjetoVinculado { Handle = "1B", Clase = "Línea", Capa = "ACERO", Medida = 2 } }, new[] { "1A", "1B" }, "Plano.dwg");
+        Ok(ch && cf.Objetos.Count == 2 && cf.Ficha("1a")?.Texto == "VAR 4.55-<>" && cf.Ficha("1A").Dwg == "Plano.dwg", "fichas nuevas al medir");
+        var f1 = cf.Ficha("1A"); f1.ValorExtraido = 4.55; f1.Comentario = "mín de la barra variable";
+        Ok(!cf.ActualizarFichas(new[] { new ObjetoVinculado { Handle = "1A", Clase = "Cota", Capa = "COTAS", Medida = 4.75, Texto = "VAR 4.55-<>" } }, null, "Plano.dwg"), "sin cambios no se guarda");
+        cf.ActualizarFichas(new[] { new ObjetoVinculado { Handle = "1A", Clase = "Cota", Capa = "COTAS-2", Medida = 4.8 } }, new[] { "1A" }, "Plano.dwg");
+        Ok(cf.Objetos.Count == 1 && f1.Capa == "COTAS-2" && Cerca(f1.Medida.Value, 4.8) && Cerca(f1.ValorExtraido.Value, 4.55) && f1.Comentario == "mín de la barra variable", "medir actualiza lo leído y conserva valor y comentario; quita los que ya no son de la celda");
+        var prF = new Proyecto(); prF.Celdas.Add(cf);
+        var cf2 = Proyecto.DeJson(prF.AJson()).Celdas[0];
+        Ok(cf2.Objetos.Count == 1 && cf2.Ficha("1A").Comentario == "mín de la barra variable" && Cerca(cf2.Ficha("1A").ValorExtraido.Value, 4.55), "fichas en el JSON del libro");
+        Ok(Proyecto.DeJson("{\"Celdas\":[{\"Clave\":\"H!A1\"}]}").Celdas[0].Ficha("X") == null, "libro anterior sin fichas");
+        Ok(new Candidato { Texto = "{\\fArial|b0;2 [] Ø3/8\" 1@0.05,\\PR@0.15}" }.TextoParaFicha() == "2 [] Ø3/8\" 1@0.05, R@0.15", "texto de ficha sin códigos de MText");
+        Ok(new Candidato { Propiedades = new Dictionary<string, string> { ["TextoCota"] = "Variable 1,3-5" } }.TextoParaFicha() == "Variable 1,3-5", "texto de ficha desde la cota reemplazada");
+
         // cualquier celda
         var libro = LibroXl.Desde(LibroPrueba());
         var h = libro.Hoja("M. PTE 05");

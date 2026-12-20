@@ -11,7 +11,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Product>VinculosMetrado</Product>
     <PlatformTarget>x64</PlatformTarget>
     <OutputPath>$(MSBuildThisFileDirectory)..\..\build\bin\app\</OutputPath>

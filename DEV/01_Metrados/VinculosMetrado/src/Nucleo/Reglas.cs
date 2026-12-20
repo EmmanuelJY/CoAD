@@ -179,6 +179,15 @@ namespace VinculosMetrado
         public string Texto { get; set; } = "";            // contenido si es texto (para "texto cercano")
         public Dictionary<string, string> Propiedades { get; set; }   // atributos de bloque y propiedades leídas
 
+        /// <summary>Texto que se ve en el objeto (el reemplazado de una cota, aunque tenga &lt;&gt;), sin códigos de MText y corto, para su ficha.</summary>
+        public string TextoParaFicha(int largo = 160)
+        {
+            var t = !string.IsNullOrEmpty(Texto) ? Texto : Propiedades != null && Propiedades.TryGetValue("TextoCota", out var tc) ? tc : "";
+            if (string.IsNullOrEmpty(t)) return "";
+            t = Regex.Replace(Regex.Replace(t, @"\\[A-Za-z][^;\\{}]*;|\\P|[{}]", " "), @"\s+", " ").Trim();
+            return t.Length > largo ? t.Substring(0, largo) + "…" : t;
+        }
+
         public double? Medir(Medida m, string propiedad, double factor)
         {
             switch (m)

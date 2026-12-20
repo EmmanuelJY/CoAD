@@ -176,7 +176,8 @@ namespace VinculosMetradoExcel
         /// <summary>Guarda reglas, avance y notas dentro del libro.</summary>
         public void Guardar()
         {
-            if (Cad.Conectado && Cad.Dibujo.Length > 0) Proyecto.Dwg = Path.GetFileName(Cad.Dibujo);
+            // el DWG del proyecto solo se fija la primera vez; si después hay otro abierto, lo decide el usuario (UsarDibujoActual)
+            if (Cad.Conectado && Cad.Dibujo.Length > 0 && string.IsNullOrEmpty(Proyecto.Dwg)) Proyecto.Dwg = Path.GetFileName(Cad.Dibujo);
             try { Anclas.Sincronizar(this); } catch (Exception ex) { Registro.Log("anclas: " + ex.Message); }
             Almacen.Escribir(Wb, Internos);
             Origen = "libro";
@@ -428,14 +429,95 @@ namespace VinculosMetradoExcel
             if (!Cad.Conectado) throw new InvalidOperationException("No hay conexión con AutoCAD / Civil 3D. Pulsa Conectar en la cinta.");
             var lista = datos.Select(d => (d, c: Celda(d))).Where(x => x.c != null).ToList();
             if (lista.Count == 0) return 0;
+            if (detalle) await Cad.Vivo();          // dibujo activo al día antes de guardar fichas
             var res = await Cad.Evaluar(lista.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), Cfg, detalle, segundos);
+            // con otro DWG abierto se mide en vivo, pero lo guardado (último valor y fichas) no se toca (VMX-07)
+            bool mismo = DwgCoincide;
+            var dwg = Path.GetFileName(Cad.Dibujo ?? "");
+            bool cambio = false;
             foreach (var r in res)
             {
                 Resultados[r.Clave] = r;
                 var c = Proyecto.Celda(r.Clave);
-                if (c != null) c.UltimoValor = r.Valor;
+                if (c == null || !mismo) continue;
+                c.UltimoValor = r.Valor;
+                if (r.Detalle != null)
+                    cambio |= c.ActualizarFichas(r.Detalle.Select(FichaDe), r.Handles.Concat(c.Regla.Handles ?? new List<string>()).ToList(), dwg);
             }
+            if (cambio) { try { Guardar(); } catch (Exception ex) { Registro.Log("guardar fichas: " + ex.Message); } }
             return res.Count;
+        }
+
+        /// <summary>Ficha de un objeto a partir del detalle que devuelve el conector.</summary>
+        public static ObjetoVinculado FichaDe(JsonElement o)
+        {
+            string S(string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+            var clase = S("Clase");
+            return new ObjetoVinculado
+            {
+                Handle = S("Handle"),
+                Clase = string.IsNullOrEmpty(clase) ? S("Tipo") : ClasesCad.Nombre(clase) ?? clase,
+                Capa = S("Capa"),
+                Medida = o.TryGetProperty("medida", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetDouble() : (double?)null,
+                Texto = S("Texto"),
+            };
+        }
+
+        // ======================================================= dibujo vinculado (VMX-07)
+
+        /// <summary>El DWG abierto en AutoCAD es el de los vínculos del libro (o el libro aún no tiene uno).</summary>
+        public bool DwgCoincide =>
+            !Cad.Conectado || string.IsNullOrEmpty(Cad.Dibujo) || string.IsNullOrEmpty(Proyecto.Dwg) ||
+            string.Equals(Proyecto.Dwg, Path.GetFileName(Cad.Dibujo), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Dibujo que el usuario eligió no usar en esta sesión (solo ver lo guardado).</summary>
+        public string DwgIgnorado = "";
+
+        /// <summary>El dibujo abierto pasa a ser el de los vínculos (renombrado o nueva versión: los handles siguen valiendo).</summary>
+        public void UsarDibujoActual()
+        {
+            if (!Cad.Conectado || string.IsNullOrEmpty(Cad.Dibujo)) return;
+            Proyecto.Dwg = Path.GetFileName(Cad.Dibujo);
+            DwgIgnorado = "";
+            Resultados.Clear();
+            Guardar();
+        }
+
+        /// <summary>Resultado de comprobar handles en el dibujo abierto (texto para el aviso) y para qué dibujo se hizo.</summary>
+        public string ComprobacionDwg, ComprobadoPara;
+
+        /// <summary>
+        /// Mira si una muestra de los objetos guardados existe en el dibujo abierto y con la misma capa y clase:
+        /// si coinciden, probablemente es una versión renombrada del mismo archivo; si no existe ninguno, es otro archivo.
+        /// </summary>
+        public async Task<string> ComprobarDibujo()
+        {
+            var abierto = Path.GetFileName(Cad.Dibujo ?? "");
+            var fichas = Proyecto.Celdas.SelectMany(c => c.Objetos ?? new List<ObjetoVinculado>())
+                                 .GroupBy(o => o.Handle, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).Take(25).ToList();
+            var muestra = fichas.Select(o => o.Handle).ToList();
+            if (muestra.Count == 0)
+                muestra = Proyecto.Celdas.SelectMany(c => c.Regla.Handles ?? new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase).Take(25).ToList();
+            string texto;
+            if (muestra.Count == 0) texto = "";
+            else
+            {
+                var r = new Regla { PorCriterio = false, SoloVisibles = false, Handles = muestra, Medida = Medida.Conteo };
+                var res = await Cad.Evaluar(new[] { ("__vmt_comprobar", r, Medida.Conteo) }, Cfg, true, 20);
+                var vivos = (res.FirstOrDefault()?.Detalle ?? new List<JsonElement>()).Select(FichaDe).ToList();
+                int existen = vivos.Count;
+                int iguales = vivos.Count(v => fichas.Any(f => string.Equals(f.Handle, v.Handle, StringComparison.OrdinalIgnoreCase)
+                                                             && string.Equals(f.Capa, v.Capa, StringComparison.OrdinalIgnoreCase) && f.Clase == v.Clase));
+                if (existen == 0) texto = "Ninguno de los " + muestra.Count + " objetos guardados existe en este dibujo: parece otro archivo.";
+                else if (fichas.Count > 0 && iguales >= Math.Max(1, (int)Math.Ceiling(0.8 * fichas.Count)))
+                    texto = iguales + " de " + fichas.Count + " objetos guardados existen aquí con la misma capa y clase: parece una versión del mismo archivo.";
+                else if (fichas.Count > 0)
+                    texto = existen + " de " + muestra.Count + " objetos existen, pero solo " + iguales + " con la misma capa y clase: revisa si es el mismo archivo.";
+                else texto = existen + " de " + muestra.Count + " objetos elegidos a mano existen en este dibujo.";
+            }
+            ComprobacionDwg = texto;
+            ComprobadoPara = abierto;
+            return texto;
         }
 
         public async Task<int> Proponer(IEnumerable<DatoXl> datos, bool reemplazar = false)

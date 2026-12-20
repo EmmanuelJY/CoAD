@@ -60,8 +60,21 @@ namespace VinculosMetradoExcel
         public string Clase { get; set; } = "";
         public string Capa { get; set; } = "";
         public string Medida { get; set; } = "";
-        public string Origen { get; set; } = "";   // "a mano" o "criterio"
+        public string Origen { get; set; } = "";   // "a mano", "criterio", ".2" o "celda"
         public bool AMano;
+        public string Clave = "";                  // celda (o sub-celda) a la que pertenece la ficha
+        public double? MedidaNum;
+        public string TextoLeido = "";
+        public bool Guardado;                      // datos de la ficha guardada en el libro (no leídos ahora del dibujo)
+        public string Info { get; set; } = "";     // tooltip: texto del objeto y de dónde salen los datos
+        public Action<FilaObjeto> AlCambiar;
+
+        string valor = "", comentario = "";
+        /// <summary>Valor extraído del objeto (editable): lo que el usuario o Claude leyó, p. ej. 3.15 de "Variable 1,3-5".</summary>
+        public string Valor { get => valor; set { var v = (value ?? "").Trim(); if (v == valor) return; valor = v; AlCambiar?.Invoke(this); } }
+        /// <summary>Comentario breve que distingue el objeto en el listado (editable).</summary>
+        public string Comentario { get => comentario; set { var v = (value ?? "").Trim(); if (v == comentario) return; comentario = v; AlCambiar?.Invoke(this); } }
+        public void Cargar(double? v, string c) { valor = v?.ToString("0.###", CultureInfo.CurrentCulture) ?? ""; comentario = c ?? ""; }
     }
 
     public sealed class PanelVmt : UserControl
@@ -92,6 +105,9 @@ namespace VinculosMetradoExcel
         readonly ComboBox cbSub = new ComboBox { Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed, ToolTip = "La fórmula tiene varios números: elige cuál vincular" };
         readonly Border aviso = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
         readonly TextBlock tAviso = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        readonly Border avisoDwg = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1) };
+        readonly TextBlock tAvisoDwg = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        bool comprobandoDwg;
         readonly Button bAviso = new Button { Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         readonly System.Windows.Shapes.Ellipse punto = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         readonly ComboBox cbCad = new ComboBox { MinWidth = 160 };
@@ -176,6 +192,28 @@ namespace VinculosMetradoExcel
             cbCad.SelectionChanged += async (a, b) => { if (!cargando && cbCad.SelectedItem is ComboBoxItem it && it.Tag is int p && p != LibroVmt.Cad.Puerto) await Conectar(p); };
             cuerpo.Children.Add(con);
 
+            // ---- aviso de dibujo distinto (VMX-07): no bloquea, solo protege lo guardado
+            var ad = new StackPanel();
+            ad.Children.Add(tAvisoDwg);
+            var adb = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            adb.Children.Add(Boton("Usar este dibujo", async () =>
+            {
+                await Task.CompletedTask;
+                Probar(() => { lv?.UsarDibujoActual(); Estado("Los vínculos del libro pasan a \"" + lv?.Proyecto.Dwg + "\"."); Mostrar(); });
+            }, "Es el mismo dibujo renombrado o una nueva versión (Guardar como): los handles siguen valiendo y se actualizan las fichas", "Primario"));
+            adb.Children.Add(Boton("Mantener el original", async () =>
+            {
+                await Task.CompletedTask;
+                if (lv != null) lv.DwgIgnorado = System.IO.Path.GetFileName(LibroVmt.Cad.Dibujo ?? "");
+                avisoDwg.Visibility = Visibility.Collapsed;
+                Estado("Se mide en vivo, pero la información guardada de los objetos no se cambia mientras esté abierto este dibujo.");
+            }, "Está abierto otro proyecto: solo ver lo guardado, sin sobrescribirlo"));
+            ad.Children.Add(adb);
+            avisoDwg.Child = ad;
+            avisoDwg.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
+            avisoDwg.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06));
+            cuerpo.Children.Add(avisoDwg);
+
             // ---- cabecera de la celda
             var cab = Tarjeta();
             var sc = new StackPanel();
@@ -229,24 +267,30 @@ namespace VinculosMetradoExcel
             tObjetos.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             so.Children.Add(tObjetos);
             var gvO = new GridView();
-            gvO.Columns.Add(Col("Handle", "Handle", 56));
-            gvO.Columns.Add(Col("Objeto", "Clase", 88));
-            gvO.Columns.Add(Col("Capa", "Capa", 92));
-            gvO.Columns.Add(Col("Medida", "Medida", 56));
-            gvO.Columns.Add(Col("", "Origen", 52));
+            gvO.Columns.Add(Col("Handle", "Handle", 52));
+            gvO.Columns.Add(Col("Objeto", "Clase", 84));
+            gvO.Columns.Add(Col("Medida", "Medida", 52));
+            gvO.Columns.Add(ColEditable("Valor", "Valor", 56, "Valor que sacas del objeto (p. ej. 3.15 de \"Variable 1,3-5\"). Enter guarda; vacío lo borra."));
+            gvO.Columns.Add(ColEditable("Comentario", "Comentario", 130, "Nota breve que distingue este objeto (gancho izq., mín=1.3 máx=5.0…). Enter guarda."));
+            gvO.Columns.Add(Col("Capa", "Capa", 84));
+            gvO.Columns.Add(Col("", "Origen", 48));
             lvObjetos.View = gvO;
             lvObjetos.ItemsSource = objetos;
             lvObjetos.SelectionMode = SelectionMode.Extended;
-            lvObjetos.ToolTip = "Doble clic: seleccionar y encuadrar el objeto en AutoCAD · Supr: quitar los elegidos a mano";
-            lvObjetos.MouseDoubleClick += async (a, b) => { if (lvObjetos.SelectedItem is FilaObjeto o) await IrA(new List<string> { o.Handle }); };
+            var estO = new Style(typeof(ListViewItem), (Style)Resources[typeof(ListViewItem)] ?? (Style)Vmx.Recursos[typeof(ListViewItem)]);
+            estO.Setters.Add(new Setter(ToolTipProperty, new Binding("Info")));
+            lvObjetos.ItemContainerStyle = estO;
+            lvObjetos.MouseDoubleClick += async (a, b) => { if (EnCaja(b.OriginalSource)) return; if (lvObjetos.SelectedItem is FilaObjeto o) await IrA(new List<string> { o.Handle }); };
             lvObjetos.KeyDown += async (a, b) =>
             {
+                if (EnCaja(b.OriginalSource)) return;     // escribiendo un valor o comentario
                 if (b.Key == Key.Enter && lvObjetos.SelectedItems.Count > 0) await IrA(lvObjetos.SelectedItems.OfType<FilaObjeto>().Select(o => o.Handle).ToList());
                 if (b.Key == Key.Delete) QuitarManuales();
             };
             var mo = new ContextMenu();
             mo.Items.Add(Item("Ir a los elegidos en AutoCAD", async () => await IrA(lvObjetos.SelectedItems.OfType<FilaObjeto>().Select(o => o.Handle).ToList())));
             mo.Items.Add(Item("Quitar de la celda (solo los elegidos a mano)", async () => { QuitarManuales(); await Task.CompletedTask; }));
+            mo.Items.Add(Item("Borrar valor y comentario de los elegidos", async () => { foreach (var o in lvObjetos.SelectedItems.OfType<FilaObjeto>().ToList()) { o.Valor = ""; o.Comentario = ""; } lvObjetos.Items.Refresh(); await Task.CompletedTask; }));
             mo.Items.Add(Item("Copiar handles", async () => { System.Windows.Clipboard.SetText(string.Join(" ", lvObjetos.SelectedItems.OfType<FilaObjeto>().Select(o => o.Handle))); await Task.CompletedTask; }));
             lvObjetos.ContextMenu = mo;
             so.Children.Add(lvObjetos);
@@ -383,6 +427,36 @@ namespace VinculosMetradoExcel
 
         static GridViewColumn Col(string h, string p, double w) => new GridViewColumn { Header = h, DisplayMemberBinding = new Binding(p), Width = w };
 
+        /// <summary>Columna con una caja de texto: se guarda al pulsar Enter o al salir de la caja.</summary>
+        static GridViewColumn ColEditable(string h, string p, double w, string tip)
+        {
+            var fe = new FrameworkElementFactory(typeof(TextBox));
+            fe.SetBinding(TextBox.TextProperty, new Binding(p) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
+            fe.SetValue(FrameworkElement.MinWidthProperty, Math.Max(20, w - 14));
+            fe.SetValue(Control.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
+            fe.SetValue(Control.BackgroundProperty, Brushes.Transparent);
+            fe.SetValue(Control.PaddingProperty, new Thickness(1, 0, 1, 0));
+            fe.SetValue(FrameworkElement.ToolTipProperty, tip);
+            fe.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) =>
+            {
+                if (e.Key != Key.Enter || !(s is TextBox tb)) return;
+                tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+                e.Handled = true;
+            }));
+            return new GridViewColumn { Header = h, Width = w, CellTemplate = new DataTemplate { VisualTree = fe } };
+        }
+
+        /// <summary>El evento viene de una caja de texto de la lista (escribiendo valor o comentario).</summary>
+        static bool EnCaja(object origen)
+        {
+            for (var d = origen as DependencyObject; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            {
+                if (d is TextBox) return true;
+                if (d is ListViewItem || d is ListView) return false;
+            }
+            return false;
+        }
+
         static FrameworkElement Campo(string t, Control c, string tip)
         {
             var sp = new StackPanel { Margin = new Thickness(0, 0, 6, 4) };
@@ -517,6 +591,33 @@ namespace VinculosMetradoExcel
             MostrarDato();
             CargarFormula(celda);
             CargarNotas();
+            MostrarAvisoDwg();
+        }
+
+        /// <summary>Si AutoCAD tiene abierto otro DWG que el de los vínculos del libro, lo dice y comprueba unos handles.</summary>
+        void MostrarAvisoDwg()
+        {
+            var abierto = System.IO.Path.GetFileName(LibroVmt.Cad.Dibujo ?? "");
+            if (lv == null || !LibroVmt.Cad.Conectado || lv.DwgCoincide || string.Equals(lv.DwgIgnorado, abierto, StringComparison.OrdinalIgnoreCase))
+            {
+                avisoDwg.Visibility = Visibility.Collapsed;
+                return;
+            }
+            bool comprobado = string.Equals(lv.ComprobadoPara, abierto, StringComparison.OrdinalIgnoreCase);
+            tAvisoDwg.Text = "AutoCAD tiene abierto \"" + abierto + "\", pero los vínculos de este libro son de \"" + lv.Proyecto.Dwg + "\". " +
+                             "Se mide en vivo, pero la información guardada de los objetos no se cambia hasta que elijas." +
+                             (comprobado ? (string.IsNullOrEmpty(lv.ComprobacionDwg) ? "" : "\n" + lv.ComprobacionDwg) : "\nComprobando objetos…");
+            avisoDwg.Visibility = Visibility.Visible;
+            if (!comprobado && !comprobandoDwg) _ = ComprobarDwg();
+        }
+
+        async Task ComprobarDwg()
+        {
+            comprobandoDwg = true;
+            try { await lv.ComprobarDibujo(); }
+            catch (Exception ex) { lv.ComprobacionDwg = ""; lv.ComprobadoPara = System.IO.Path.GetFileName(LibroVmt.Cad.Dibujo ?? ""); Registro.Log("comprobar dibujo: " + ex.Message); }
+            finally { comprobandoDwg = false; }
+            MostrarAvisoDwg();
         }
 
         /// <summary>Sub-celdas de una fórmula que mezcla números escritos con referencias (sin crearlas en el libro hasta que tengan regla).</summary>
@@ -738,33 +839,35 @@ namespace VinculosMetradoExcel
             if (consolidado) { ObjetosConsolidados(); return; }
             lv.Resultados.TryGetValue(dato.Clave, out var r);
             var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var cul = CultureInfo.CurrentCulture;
+            var celdaP = lv.Celda(dato);
             if (r?.Detalle != null)
                 foreach (var o in r.Detalle)
                 {
                     var h = S(o, "Handle");
                     if (!vistos.Add(h)) continue;
-                    double? m = o.TryGetProperty("medida", out var jm) && jm.ValueKind == JsonValueKind.Number ? jm.GetDouble() : (double?)null;
-                    var clase = S(o, "Clase");
-                    objetos.Add(new FilaObjeto
-                    {
-                        Handle = h, Clase = string.IsNullOrEmpty(clase) ? S(o, "Tipo") : ClasesCad.Nombre(clase) ?? clase, Capa = S(o, "Capa"),
-                        Medida = m?.ToString("0.###", cul) ?? "", AMano = manuales.Contains(h, StringComparer.OrdinalIgnoreCase),
-                    });
+                    objetos.Add(Fila(dato, h, o, manuales.Contains(h, StringComparer.OrdinalIgnoreCase)));
                 }
-            foreach (var h in manuales.Where(h => !vistos.Contains(h)))
-                objetos.Add(new FilaObjeto { Handle = h, Clase = "(sin medir)", AMano = true });
+            else if (celdaP?.Objetos != null)          // sin medir ahora: lo guardado en el libro
+                foreach (var f in celdaP.Objetos)
+                    if (vistos.Add(f.Handle)) objetos.Add(Fila(dato, f.Handle, null, manuales.Contains(f.Handle, StringComparer.OrdinalIgnoreCase)));
+            foreach (var h in manuales.Where(h => !vistos.Contains(h)).ToList())
+            {
+                vistos.Add(h);
+                objetos.Add(Fila(dato, h, null, true));
+            }
             foreach (var o in objetos) o.Origen = o.AMano ? "a mano" : "criterio";
-            int nMano = objetos.Count(o => o.AMano);
+            int nMano = objetos.Count(o => o.AMano), nGuardados = objetos.Count(o => o.Guardado);
             tObjetos.Text = r == null
-                ? (lv.Celda(dato) == null ? (manuales.Count > 0 ? manuales.Count + " objeto(s) elegidos a mano, sin guardar." : "Sin regla. Designa los objetos en AutoCAD o escribe un criterio.") : (LibroVmt.Cad.Conectado ? "Midiendo…" : "Conecta AutoCAD para ver los objetos."))
-                : r.Objetos + " objeto(s)" + (nMano > 0 ? " · " + nMano + " a mano" : "") + (r.Objetos > objetos.Count ? " · se muestran " + objetos.Count : "") + ". Doble clic: ir al objeto en AutoCAD.";
+                ? (celdaP == null ? (manuales.Count > 0 ? manuales.Count + " objeto(s) elegidos a mano, sin guardar." : "Sin regla. Designa los objetos en AutoCAD o escribe un criterio.")
+                   : objetos.Count > 0 ? objetos.Count + " objeto(s)" + (nGuardados > 0 ? ", con lo guardado en el libro" + (LibroVmt.Cad.Conectado ? " (midiendo…)" : " (sin AutoCAD)") : "") + ". Valor y Comentario se editan aquí."
+                   : (LibroVmt.Cad.Conectado ? "Midiendo…" : "Conecta AutoCAD para ver los objetos."))
+                : r.Objetos + " objeto(s)" + (nMano > 0 ? " · " + nMano + " a mano" : "") + (r.Objetos > objetos.Count ? " · se muestran " + objetos.Count : "") +
+                  (lv.DwgCoincide ? "" : " · otro dibujo: lo guardado no se cambia") + ". Doble clic: ir al objeto en AutoCAD.";
         }
 
         /// <summary>Toda la celda: un solo listado con los objetos de cada número (columna de origen: .1, .2… o "celda").</summary>
         void ObjetosConsolidados()
         {
-            var cul = CultureInfo.CurrentCulture;
             var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool faltan = false;
             foreach (var d in DatosVista)
@@ -772,26 +875,30 @@ namespace VinculosMetradoExcel
                 var c = lv.Celda(d);
                 if (c == null) continue;
                 var origen = d.Sub > 0 ? "." + d.Sub : "celda";
+                var aMano = d == dato ? manuales : c.Regla.Handles ?? new List<string>();
                 if (lv.Resultados.TryGetValue(d.Clave, out var r) && r.Detalle != null)
                 {
                     foreach (var o in r.Detalle)
                     {
                         var h = S(o, "Handle");
                         if (!vistos.Add(h)) continue;
-                        double? m = o.TryGetProperty("medida", out var jm) && jm.ValueKind == JsonValueKind.Number ? jm.GetDouble() : (double?)null;
-                        var clase = S(o, "Clase");
-                        objetos.Add(new FilaObjeto
-                        {
-                            Handle = h, Clase = string.IsNullOrEmpty(clase) ? S(o, "Tipo") : ClasesCad.Nombre(clase) ?? clase, Capa = S(o, "Capa"),
-                            Medida = m?.ToString("0.###", cul) ?? "", Origen = origen, AMano = d == dato && manuales.Contains(h, StringComparer.OrdinalIgnoreCase),
-                        });
+                        var fo = Fila(d, h, o, d == dato && aMano.Contains(h, StringComparer.OrdinalIgnoreCase));
+                        fo.Origen = origen;
+                        objetos.Add(fo);
                     }
                 }
-                else faltan = true;
-                foreach (var h in (d == dato ? manuales : c.Regla.Handles ?? new List<string>()).Where(h => !vistos.Contains(h)).ToList())
+                else
+                {
+                    faltan = true;
+                    foreach (var f in c.Objetos ?? new List<ObjetoVinculado>())
+                        if (vistos.Add(f.Handle)) { var fo = Fila(d, f.Handle, null, d == dato && aMano.Contains(f.Handle, StringComparer.OrdinalIgnoreCase)); fo.Origen = origen; objetos.Add(fo); }
+                }
+                foreach (var h in aMano.Where(h => !vistos.Contains(h)).ToList())
                 {
                     vistos.Add(h);
-                    objetos.Add(new FilaObjeto { Handle = h, Clase = "(sin medir)", Origen = origen, AMano = d == dato });
+                    var fo = Fila(d, h, null, d == dato);
+                    fo.Origen = origen;
+                    objetos.Add(fo);
                 }
             }
             int nums = SubCeldas.Count(d => lv.Celda(d) != null);
@@ -803,6 +910,61 @@ namespace VinculosMetradoExcel
         }
 
         static string S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+
+        /// <summary>Fila de un objeto: lo leído ahora del dibujo si lo hay; si no, la ficha guardada en el libro. Valor y comentario, siempre de la ficha.</summary>
+        FilaObjeto Fila(DatoXl d, string h, JsonElement? vivo, bool aMano)
+        {
+            var cul = CultureInfo.CurrentCulture;
+            var ficha = lv.Celda(d)?.Ficha(h);
+            var fo = new FilaObjeto { Handle = h, AMano = aMano, Clave = d.Clave };
+            if (vivo is JsonElement o)
+            {
+                var l = LibroVmt.FichaDe(o);
+                fo.Clase = l.Clase; fo.Capa = l.Capa; fo.MedidaNum = l.Medida; fo.TextoLeido = l.Texto;
+            }
+            else if (ficha != null && (ficha.Clase.Length > 0 || ficha.Medida != null))
+            {
+                fo.Clase = ficha.Clase; fo.Capa = ficha.Capa; fo.MedidaNum = ficha.Medida; fo.TextoLeido = ficha.Texto; fo.Guardado = true;
+            }
+            else fo.Clase = "(sin medir)";
+            fo.Medida = fo.MedidaNum?.ToString("0.###", cul) ?? "";
+            fo.Cargar(ficha?.ValorExtraido, ficha?.Comentario);
+            var info = new List<string>();
+            if (fo.TextoLeido.Length > 0) info.Add("Texto: " + fo.TextoLeido);
+            if (fo.Guardado) info.Add("Guardado en el libro" + (ficha.Leido != null ? " el " + ficha.Leido.Value.ToString("g", cul) : "") + (ficha.Dwg.Length > 0 ? " desde " + ficha.Dwg : "") + "; se actualiza al medir con el dibujo abierto.");
+            else if (vivo != null) info.Add("Leído ahora del dibujo.");
+            info.Add("Doble clic: ir al objeto en AutoCAD.");
+            fo.Info = string.Join("\n", info);
+            fo.AlCambiar = GuardarFicha;
+            return fo;
+        }
+
+        /// <summary>Guarda en el libro el valor extraído y el comentario de un objeto.</summary>
+        void GuardarFicha(FilaObjeto fo)
+        {
+            Probar(() =>
+            {
+                var c = lv?.Proyecto.Celda(fo.Clave);
+                if (c == null) { Estado("Guarda primero la regla de la celda (Designar o Guardar propuesta) para comentar sus objetos."); return; }
+                double? v = null;
+                if (fo.Valor.Length > 0)
+                {
+                    var s = fo.Valor.Replace(',', '.');
+                    if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) { Estado("\"" + fo.Valor + "\" no es un número: el valor no se guardó."); return; }
+                    v = x;
+                }
+                var f = c.Ficha(fo.Handle, true);
+                f.ValorExtraido = v;
+                f.Comentario = fo.Comentario;
+                if (string.IsNullOrEmpty(f.Clase) && fo.Clase != "(sin medir)")
+                {
+                    f.Clase = fo.Clase; f.Capa = fo.Capa; f.Medida = fo.MedidaNum; f.Texto = fo.TextoLeido;
+                    f.Dwg = lv.DwgCoincide ? System.IO.Path.GetFileName(LibroVmt.Cad.Dibujo ?? "") : f.Dwg;
+                }
+                lv.Guardar();
+                Estado("Ficha de " + fo.Handle + " guardada en el libro" + (v != null ? " (valor " + v.Value.ToString("0.###", CultureInfo.CurrentCulture) + ")" : "") + ".");
+            });
+        }
 
         async Task MedirCelda(bool forzar)
         {
@@ -816,6 +978,7 @@ namespace VinculosMetradoExcel
             if (v != version || sel != dato) return;   // el usuario ya está en otra celda
             MostrarCabecera();
             MostrarObjetos();
+            MostrarAvisoDwg();                         // Evaluar pudo ver que en AutoCAD hay otro dibujo
             await ResaltarActual(HandlesVista());
             if (Vmx.Pref.IrAlSeleccionar && forzar == false) await IrA(null, false);   // seguir la celda sin quitarle el foco a Excel
         }
@@ -873,6 +1036,7 @@ namespace VinculosMetradoExcel
             if (sel.Count == 0) { Estado("Solo se pueden quitar los objetos elegidos a mano; los del criterio se cambian en el criterio."); return; }
             manuales.RemoveAll(h => sel.Contains(h, StringComparer.OrdinalIgnoreCase));
             var c = lv.Celda(dato);
+            c?.Objetos?.RemoveAll(o => sel.Contains(o.Handle, StringComparer.OrdinalIgnoreCase));
             GuardarRegla(c?.Regla.Estado ?? EstadoRegla.Propuesta);
         }
 

@@ -13,7 +13,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Product>VinculosMetrado</Product>
     <NoWarn>$(NoWarn);CA1416;NU1701</NoWarn>
   </PropertyGroup>

@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2.1: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.2.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.0 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.2 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -143,6 +143,11 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 - **A AutoCAD**: con **Ir a objetos**, doble clic en un objeto, **Designar** o **Zona**, AutoCAD pasa a ser la ventana activa, la vista se centra en los objetos, quedan seleccionados y el cursor va al centro de la ventana.
 - "Encuadrar en AutoCAD al elegir una celda" encuadra sin quitarle el foco a la ventana en la que se trabaja. Las herramientas MCP tampoco cambian de ventana.
 - Windows solo deja traer una ventana al frente al programa que el usuario está usando. Por eso cada destino devuelve su ventana (`hwnd` en `/api/estado`, `/api/ir` y en la respuesta de `vmt_desde_cad`) y la activa quien hizo el pedido.
+
+### Fichas de objetos (0.2.2)
+
+- Al medir con detalle, el conector envía también el **texto visible** de cada objeto (el texto reemplazado de una cota, aunque tenga `<>`, o el de un MText sin códigos de formato). El complemento de Excel lo guarda en la ficha del objeto (VMX 0.4.3) para verlo sin AutoCAD.
+- La aplicación VMT y el complemento comparten el núcleo: las fichas (`Objetos` de cada celda del proyecto) viajan en el mismo JSON. Un libro guardado con una versión anterior se abre sin fichas.
 
 ### Aspecto y modo nocturno
 

@@ -13,6 +13,8 @@ Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems dire
 | `VMX-03` | ✔ Resuelto | La huella de una celda libre hereda el n.º de ocurrencia de su fila; `Proyecto.Unir()` no mueve reglas por una huella repetida y deja la regla en su clave si la celda conserva partida, elemento, encabezado y sub. Pruebas unitarias nuevas. |
 | `VMX-04` | ✔ Resuelto | `Analizador.Literales(formula, conReferencias: true)` salta referencias (`C405`, `$A$1`, rangos, `'Hoja x'!B2`, nombres). El análisis automático sigue tratando esas fórmulas como cálculo; el panel las ofrece como sub-celdas al seleccionarlas. `Analizador.ReemplazarLiteral` (compartido por VMT y VMX) cambia el número por su posición exacta. Pruebas unitarias nuevas. |
 | `VMX-05` | Pendiente (opcional) | No se implementó. El punto 1 queda cubierto en la práctica por **Solo referencia** (listado a nivel de celda); el punto 2 requiere cambiar el conector de AutoCAD (`Lector.cs`) y reinstalar los conectores 2024–2027. |
+| `VMX-06` | ✔ Resuelto (0.4.3) | `CeldaProyecto.Objetos` (`ObjetoVinculado`: `Handle`, `Clase`, `Capa`, `Medida`, `Texto`, `ValorExtraido`, `Comentario`, `Dwg`, `Leido`) se guarda en el libro y en `.vmx.json`. Se llena al medir con detalle (`LibroVmt.Evaluar`), conservando valor y comentario, y quita las fichas de objetos que ya no son de la celda. Panel: columnas editables **Valor** y **Comentario**, lista con lo guardado sin AutoCAD. MCP: `vmt_objeto`, `objetos[]` en `vmt_regla_poner` y `fichas` en `vmt_celdas`. El conector 0.2.2 envía el texto visible (`Candidato.TextoParaFicha`). |
+| `VMX-07` | ✔ Resuelto (0.4.3) | `Guardar()` ya no sobrescribe `Proyecto.Dwg`. Con otro DWG abierto (`LibroVmt.DwgCoincide = false`) se mide en vivo, pero no se tocan `UltimoValor` ni las fichas. El panel muestra un aviso con **Usar este dibujo** (`UsarDibujoActual`) o **Mantener el original** y el resultado de `ComprobarDibujo()` (hasta 25 handles guardados: existen y coinciden en capa y clase, o no). `ClienteCad.Vivo()` pone al día el dibujo activo antes de guardar fichas. |
 
 ---
 
@@ -25,6 +27,8 @@ Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems dire
 | `VMX-03` | **Media** | Bug | `Metrado.cs`, `Proyecto.cs` | Colisión de `Huella` entre grupos repetidos (p. ej. estribo izquierdo vs derecho) al reanalizar la hoja |
 | `VMX-04` | **Media** | Mejora | `Metrado.cs` | `Analizador.Literales()` devuelve `null` cuando una fórmula mezcla literales con referencias de celda (`=18.89-0.05*2+2*C405`, `=ROUNDUP((18.89-2*0.05)/K408,0)-1`) |
 | `VMX-05` | **Baja** | Mejora | `Reglas.cs`, `Lector.cs`, `PanelVmt.cs` | Soporte opcional de signo por objeto o expresión en regla (para fórmulas con traslapes restados) y lectura directa del límite mínimo en cotas con texto variable (`VAR 4.55-<>`) |
+| `VMX-06` | **Alta** | UX / Datos | `Proyecto.cs`, `LibroVmt.cs`, `PanelVmt.cs`, `HerramientasVmx.cs` | Ficha persistente por objeto en el listado de la celda (`Objeto`, `Capa`, `Valor extraído`/`Medida`, `Texto` y columna editable **`Comentario`** manual/IA), independiente de sub-celdas y visible sin tener el DWG abierto |
+| `VMX-07` | **Media** | Seguridad / UX | `PanelVmt.cs`, `LibroVmt.cs` | Gestión de cambios de nombre/versión de DWG: aviso no bloqueante si difiere `Proyecto.Dwg`, comprobación de handles y opción **Usar este dibujo** sin perder la caché `VMX-06` |
 
 ---
 
@@ -106,9 +110,55 @@ Diseñado para que cualquier sesión futura pueda tomar uno o varios ítems dire
 
 ---
 
+### `VMX-06` · Información de salida persistente y comentario editable por objeto (sin estructura rígida de sub-celdas)
+
+- **Prioridad:** Alta (objetivo `VMX 0.4.3`).
+- **Síntoma:**
+  1. Antes de medir con detalle (o con AutoCAD cerrado), la tabla **Objetos vinculados** muestra `(sin medir)` con `Capa` y `Medida` vacías, obligando a abrir el DWG solo para saber qué dato aportó cada objeto.
+  2. Hay objetos con información que no se presta a un cálculo numérico automático directo —por ejemplo una cota con texto reemplazado como `Variable 1,3-5` o `VAR 4.55-<>`, o una anotación con varios datos (`2 [] Ø3/8" 1@0.05, R@0.15`)— donde forzar un cálculo rígido o una estructura fija de sub-celdas añade complejidad innecesaria.
+- **Principio de diseño pedido:**
+  - **Sin estructura rígida de sub-celdas:** no hace falta guardar ni forzar cómo se organiza una sub-celda asociada a cada objeto; lo importante es conservar de forma simple **qué información/valor se extrajo de cada objeto** junto con **un comentario breve en columna** que guíe y diferencie un objeto de otro dentro del listado de la celda.
+  - **Sin forzar cálculo automático en textos complejos:** en cotas modificadas (`Variable 1,3-5`) o textos mixtos, el usuario o la IA interpreta el texto, lleva el valor a la celda y deja registrado en la fila del objeto el **valor extraído** y un **comentario orientador** (p. ej. `mín=1.3, máx=5.0 → prom. 3.15` o `gancho izq.`).
+  - **Autonomía sin DWG abierto:** la **información de salida** de cada objeto vinculado (`Valor`/`Medida` extraída, `Comentario`, `Objeto`, `Capa`, `Texto` breve) debe quedar **guardada dentro del libro** (`.xlsx` + `.vmx.json`) para revisar sin depender de tener AutoCAD abierto; el resto (geometría completa, resaltado, encuadre) se recupera al vuelo cuando el DWG esté abierto.
+- **Causa raíz:**
+  - `CeldaProyecto` (`DEV/01_Metrados/VinculosMetrado/src/Nucleo/Proyecto.cs`) guarda solo `UltimoValor` (un escalar para toda la regla), sin ficha por objeto ni campo `Comentario` por handle.
+  - En `PanelVmt.cs` (`MostrarObjetos` y `ObjetosConsolidados`, líneas ~755 y ~791), sin `r?.Detalle` en vivo todo cae a `Clase = "(sin medir)"` con `Medida` vacía.
+- **Solución propuesta:**
+  1. **Modelo persistente por objeto (`Proyecto.cs`):** añadir en `CeldaProyecto` (o `Regla`) una lista `List<ObjetoVinculado>` (`Handle`, `Clase`, `Capa`, `Medida`, `Texto`, `ValorExtraido`, `Comentario`, y opcionalmente `X`, `Y` como huella espacial de respaldo) serializada dentro de la parte XML del libro y `.vmx.json`.
+  2. **Columna `Comentario` editable en `PanelVmt.cs` y soporte MCP (`HerramientasVmx.cs`):**
+     - Mostrar en la lista **Objetos vinculados** las columnas: `Handle` · `Objeto` · `Valor / Medida` · `Comentario` · `Capa` (permitiendo editar el `Comentario` y opcionalmente el `ValorExtraido` de cada objeto en el panel, así como pasarlos desde `vmt_regla_poner` por MCP para que la IA deje documentado qué dato extrajo de cada handle).
+     - En cotas/textos modificados (`Variable 1,3-5`), si no se fuerza cálculo automático, mostrar el `Texto` leído y/o el `ValorExtraido` + `Comentario` sin marcar error ni falso `Difiere`.
+  3. **Poblado automático al vincular y lectura offline (`LibroVmt.cs`, `PanelVmt.cs`):**
+     - Al vincular objetos (`Designar`, `+ selección`, `VMTAGREGAR`, `vmt_regla_poner` con CAD conectado), leer inmediatamente `Objeto`, `Capa`, `Medida` y `Texto` (`detalle: true`) y guardarlos en el libro junto al `Comentario` que haya puesto el usuario o la IA.
+     - Al abrir el libro sin AutoCAD (o antes de remedir), mostrar inmediatamente los valores y comentarios guardados (con indicador discreto `guardado` vs `en vivo`), y al hacer doble clic en un renglón con CAD conectado, rastrear y encuadrar ese objeto exacto en AutoCAD.
+- **Criterio de verificación:**
+  - Vincular objetos simples y una cota con texto sobreescrito (`Variable 1,3-5`) a una celda como listado simple (sin sub-celdas), asignar `Comentario` y valor extraído a cada objeto, guardar el libro y cerrar AutoCAD.
+  - Al reabrir Excel sin AutoCAD, la celda muestra al instante cada objeto con su `Valor / Medida`, `Comentario`, `Objeto` y `Capa`. Al abrir el DWG y hacer doble clic en cualquier fila, AutoCAD encuadra ese objeto exacto.
+
+---
+
+### `VMX-07` · Gestión de cambios de nombre/versión de DWG y persistencia de identificadores (`Handles`)
+
+- **Prioridad:** Media (objetivo `VMX 0.4.3`).
+- **Comportamiento de los `Handles` en AutoCAD (contexto técnico):**
+  - Los `Handles` de AutoCAD son identificadores hexadecimales permanentes por entidad dentro de un DWG: **se conservan intactos** al renombrar el archivo, al hacer `Guardar como` (`SAVEAS`) o al editar/agregar/borrar otras zonas del dibujo.
+  - **Solo cambian** si el objeto en cuestión se borra y vuelve a dibujar, o si se copia a un **archivo nuevo en blanco** mediante `COPYCLIP`/`PASTECLIP`, `WBLOCK` o `INSERT` + `EXPLODE`.
+- **Síntoma actual:**
+  - `Proyecto.Dwg` guarda solo el nombre del archivo (`Path.GetFileName`), pero `PanelVmt` y `LibroVmt` no advierten cuando el DWG abierto en AutoCAD es otro diferente (p. ej. otro puente de la misma serie). Eso hace que los handles aparezcan como `(sin medir)` sin explicación o que un doble clic salte a un objeto homónimo del dibujo equivocado.
+- **Solución propuesta:**
+  1. **Detección no bloqueante de DWG distinto (`PanelVmt.cs`):** al conectar AutoCAD, comparar `lv.Proyecto.Dwg` con `Path.GetFileName(LibroVmt.Cad.Dibujo)`. Si difieren, mostrar un aviso claro en la parte superior del panel con dos acciones rápidas:
+     - **Es una nueva versión de este dibujo (actualizar nombre):** útil cuando se renombró el DWG o se hizo `SAVEAS` (los handles siguen siendo válidos; actualiza `Proyecto.Dwg` y mide con normalidad).
+     - **Mantener vínculo original (solo ver caché):** útil cuando simplemente está abierto otro proyecto en AutoCAD; **protege `VMX-06`** para no pisar la información guardada con vacíos.
+  2. **Indicador de coincidencia de handles (opcional):** al detectar otro nombre de DWG, comprobar rápidamente si una muestra de handles del libro existen en el dibujo abierto (si existen y coinciden en capa/tipo, sugerir que probablemente es una versión renombrada del mismo archivo; si no existen, advertir que parece otro archivo distinto).
+- **Criterio de verificación:**
+  - **Caso 1 (renombrado / nueva versión del mismo DWG):** renombrar `Plano_v1.dwg` → `Plano_v2.dwg` con ediciones en otra zona; al abrirlo, el panel avisa del cambio de nombre, el usuario pulsa **Usar este dibujo** y todos los handles se miden y encuadran correctamente.
+  - **Caso 2 (DWG de otro elemento):** abrir `Plano_06.dwg` con el Excel del `05`; el panel avisa que es otro archivo y conserva intacta la información guardada (`VMX-06`) sin sobrescribirla.
+
+---
+
 ## Flujo recomendado para implementar en una nueva conversación
 
 1. Leer este archivo junto con `DEV/01_Metrados/VinculosMetradoExcel/README.md` y `DEV/01_Metrados/VinculosMetrado/DISENO.md`.
-2. Comenzar por **`VMX-01`** y **`VMX-02`** (máximo impacto inmediato en usabilidad), seguidos de **`VMX-03`** y **`VMX-04`** con pruebas unitarias en `DEV/01_Metrados/VinculosMetrado/tests/Pruebas`.
-3. Compilar con `DEV/01_Metrados/VinculosMetrado/Compilar.ps1` y `DEV/01_Metrados/VinculosMetradoExcel/Compilar.ps1`, validar el repositorio con `scripts/Verificar-Repo.ps1` y actualizar `README.md` + `herramientas.json` con la nueva versión (`0.4.1`).
-4. Marcar cada ítem resuelto en este documento (o moverlo al historial de `README.md`).
+2. Para la iteración **`VMX 0.4.3`**, implementar **`VMX-06`** (ficha persistente por objeto con `ValorExtraido`, `Texto` y columna editable `Comentario`, sin obligar a sub-celdas) y **`VMX-07`** (gestión no bloqueante de cambios de nombre/versión de DWG y protección de caché), con pruebas unitarias en `DEV/01_Metrados/VinculosMetrado/tests/Pruebas`.
+3. Compilar con `DEV/01_Metrados/VinculosMetrado/Compilar.ps1` y `DEV/01_Metrados/VinculosMetradoExcel/Compilar.ps1`, validar el repositorio con `scripts/Verificar-Repo.ps1` y actualizar `README.md` + `herramientas.json` con la nueva versión (`0.4.3`).
+4. Marcar cada ítem resuelto en la tabla de **Estado** al inicio de este documento.

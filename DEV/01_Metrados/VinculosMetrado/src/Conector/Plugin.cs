@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.2.1 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTAYUDA · @datos-dwg (nada)
+﻿// VinculosMetrado.Conector · @version 0.2.2 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTAYUDA · @datos-dwg (nada)
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.1";
+        public const string Version = "0.2.2";
         internal static ApiServidor Api;
 
         public void Initialize()
@@ -179,7 +179,7 @@ namespace VinculosMetrado
                     clave, valor = e.Valor, medida = e.Medida, objetos = e.Objetos.Count, posiciones = e.Posiciones, avisos = e.Avisos,
                     handles = e.Objetos.Select(o => o.Handle).Distinct().ToList(),
                     capas = e.Objetos.Select(o => o.Capa).Distinct().Take(10).ToList(),
-                    detalle = detalle ? e.Objetos.Take(200).Select(o => new { o.Handle, o.Tipo, o.Clase, o.Capa, o.Bloque, o.Espacio, medida = o.Medir(e.Medida, r.Propiedad, cfg.Factor) }) : null,
+                    detalle = detalle ? e.Objetos.Take(200).Select(o => new { o.Handle, o.Tipo, o.Clase, o.Capa, o.Bloque, o.Espacio, medida = o.Medir(e.Medida, r.Propiedad, cfg.Factor), Texto = o.TextoParaFicha() }) : null,
                 });
             }
             return new { resultados = res, objetosDibujo = todos.Count };

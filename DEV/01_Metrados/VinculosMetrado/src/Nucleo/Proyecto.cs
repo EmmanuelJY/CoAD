@@ -20,6 +20,62 @@ namespace VinculosMetrado
         public Regla Regla { get; set; } = new Regla();
         public double? UltimoValor { get; set; }       // último valor medido
         public DateTime? Escrito { get; set; }         // última vez que se escribió en el Excel
+        /// <summary>Ficha de cada objeto vinculado: lo leído del dibujo y el comentario del usuario o de Claude (se ve sin AutoCAD).</summary>
+        public List<ObjetoVinculado> Objetos { get; set; } = new List<ObjetoVinculado>();
+
+        public ObjetoVinculado Ficha(string handle, bool crear = false)
+        {
+            if (string.IsNullOrEmpty(handle)) return null;
+            if (Objetos == null) Objetos = new List<ObjetoVinculado>();
+            var f = Objetos.FirstOrDefault(o => string.Equals(o.Handle, handle, StringComparison.OrdinalIgnoreCase));
+            if (f == null && crear) { f = new ObjetoVinculado { Handle = handle }; Objetos.Add(f); }
+            return f;
+        }
+
+        /// <summary>
+        /// Pone al día las fichas con lo leído en vivo del dibujo, sin tocar el valor extraído ni el comentario.
+        /// vigentes: todos los objetos que hoy son de la celda (null = no quitar ninguno); las fichas de los demás se quitan.
+        /// Devuelve true si algo cambió (para guardar el libro solo entonces).
+        /// </summary>
+        public bool ActualizarFichas(IEnumerable<ObjetoVinculado> leidos, ICollection<string> vigentes, string dwg)
+        {
+            if (Objetos == null) Objetos = new List<ObjetoVinculado>();
+            bool cambio = false;
+            foreach (var l in leidos ?? Enumerable.Empty<ObjetoVinculado>())
+            {
+                if (string.IsNullOrEmpty(l?.Handle)) continue;
+                var f = Ficha(l.Handle);
+                if (f == null) { f = new ObjetoVinculado { Handle = l.Handle }; Objetos.Add(f); cambio = true; }
+                if (f.Clase != (l.Clase ?? "") || f.Capa != (l.Capa ?? "") || !ObjetoVinculado.Igual(f.Medida, l.Medida) || f.Texto != (l.Texto ?? "") || f.Dwg != (dwg ?? ""))
+                {
+                    f.Clase = l.Clase ?? ""; f.Capa = l.Capa ?? ""; f.Medida = l.Medida; f.Texto = l.Texto ?? ""; f.Dwg = dwg ?? "";
+                    f.Leido = DateTime.Now;
+                    cambio = true;
+                }
+            }
+            if (vigentes != null)
+            {
+                var set = new HashSet<string>(vigentes, StringComparer.OrdinalIgnoreCase);
+                if (Objetos.RemoveAll(o => !set.Contains(o.Handle)) > 0) cambio = true;
+            }
+            return cambio;
+        }
+    }
+
+    /// <summary>Lo que se sabe de un objeto vinculado a una celda, guardado en el libro (VMX-06).</summary>
+    public sealed class ObjetoVinculado
+    {
+        public string Handle { get; set; } = "";
+        public string Clase { get; set; } = "";        // nombre legible (Cota alineada, Polilínea…)
+        public string Capa { get; set; } = "";
+        public double? Medida { get; set; }            // medida leída con la regla de la celda
+        public string Texto { get; set; } = "";        // texto visible (cota reemplazada, MText…), corto
+        public double? ValorExtraido { get; set; }     // valor que el usuario o Claude sacó del objeto (p. ej. de "VAR 4.55-<>")
+        public string Comentario { get; set; } = "";   // nota breve que distingue el objeto en el listado
+        public string Dwg { get; set; } = "";          // dibujo del que se leyó
+        public DateTime? Leido { get; set; }
+
+        public static bool Igual(double? a, double? b) => a == null ? b == null : b != null && Math.Abs(a.Value - b.Value) < 1e-9;
     }
 
     /// <summary>
