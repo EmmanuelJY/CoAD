@@ -296,7 +296,7 @@ namespace VinculosMetradoExcel
             gvO.Columns.Add(Col("", "Estado", 22));
             gvO.Columns.Add(Col("Handle", "Handle", 58));
             gvO.Columns.Add(Col("Objeto", "Clase", 84));
-            gvO.Columns.Add(ColEditable("Valor", "Valor", 60, "Medida del objeto (en vivo, o la última guardada en gris). Escribe otro número para fijar el valor que sacas del objeto (p. ej. 3.15 de \"Variable 1,3-5\"); vacío + Enter vuelve a la medida."));
+            gvO.Columns.Add(ColEditable("Valor", "Valor", 60, "Medida del objeto. Si no sale de una propiedad, puedes escribir otro valor; vacío + Enter lo quita."));
             gvO.Columns.Add(ColEditable("Comentario", "Comentario", 150, "Nota breve que distingue este objeto (gancho izq., mín=1.3 máx=5.0…). Enter guarda."));
             gvO.Columns.Add(Col("Capa", "Capa", 84));
             gvO.Columns.Add(Col("", "Origen", 48));
@@ -328,7 +328,7 @@ namespace VinculosMetradoExcel
             bo.Children.Add(Boton("Designar en AutoCAD…", async () => await Designar(), "Elige en AutoCAD los objetos fuente de esta celda (se guardan sus marcas)", "Primario"));
             bo.Children.Add(Boton("+ selección", async () => await AgregarSeleccion(), "Agrega lo que ya está seleccionado en AutoCAD"));
             bo.Children.Add(Boton("Ir a todos", async () => await IrA(null), null));
-            bo.Children.Add(Boton("Procesar…", async () => { Complemento.Accion("procesar"); await Task.CompletedTask; }, "Ventana aparte: unidad común, concatenar con + u otro signo, formato e insertar en la fórmula"));
+            bo.Children.Add(Boton("Procesar…", async () => { Complemento.Accion("procesar"); await Task.CompletedTask; }, "Valores de los objetos y fórmula final"));
             so.Children.Add(bo);
             expObjetos = Seccion("Objetos vinculados", so, true);
             expObjetos.Expanded += async (a, b) => await MedirCelda(false);
@@ -368,7 +368,7 @@ namespace VinculosMetradoExcel
 
             // ---- fórmula con asistencia
             var sf = new StackPanel();
-            var ayudaF = new TextBlock { Text = "Escribe como en Excel. Mientras escribes se sugieren funciones (Tab o Enter para insertar) y abajo se explica cada referencia.", TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
+            var ayudaF = new TextBlock { Text = "Escribe como en Excel. Tab o Enter insertan la función sugerida.", TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
             ayudaF.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             sf.Children.Add(ayudaF);
             sf.Children.Add(edFormula);
@@ -383,15 +383,7 @@ namespace VinculosMetradoExcel
             edFormula.PreviewKeyDown += TeclaFormula;
             tSintaxis.SetResourceReference(TextBlock.ForegroundProperty, "Acento");
             sf.Children.Add(tSintaxis);
-            var bf = new WrapPanel();
-            bool es = false;
-            try { es = Formulas.EnEspanol(Vmx.App); } catch { }
-            bf.Children.Add(Boton(es ? "SUMA" : "SUM", async () => { Insertar((es ? "SUMA" : "SUM") + "("); await Task.CompletedTask; }, "Suma"));
-            bf.Children.Add(Boton(es ? "PROMEDIO" : "AVERAGE", async () => { Insertar((es ? "PROMEDIO" : "AVERAGE") + "("); await Task.CompletedTask; }, "Promedio"));
-            bf.Children.Add(Boton(es ? "REDONDEAR" : "ROUND", async () => { Envolver(es ? "REDONDEAR" : "ROUND", "2"); await Task.CompletedTask; }, "Redondear toda la fórmula a 2 decimales"));
-            bf.Children.Add(Boton("× n", async () => { var t = edFormula.Text.Trim(); if (t.StartsWith("=")) edFormula.Text = "=(" + t.Substring(1) + ")*2"; edFormula.Focus(); edFormula.Select(edFormula.Text.Length - 1, 1); await Task.CompletedTask; }, "Multiplicar toda la fórmula (N° de veces)"));
-            bf.Children.Add(Boton("= medido", async () => { await Task.CompletedTask; UsarMedido(); }, "Reemplaza por el valor medido en el dibujo"));
-            sf.Children.Add(bf);
+
             var gvE = new GridView();
             gvE.Columns.Add(Col("Ref.", "Ref", 52));
             gvE.Columns.Add(Col("Valor", "Valor", 62));
@@ -406,6 +398,7 @@ namespace VinculosMetradoExcel
             sf.Children.Add(lvExplicacion);
             var bfa = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             bfa.Children.Add(Boton("Aplicar en la celda", async () => await AplicarFormula(), "Escribe la fórmula en la celda (Excel la valida)", "Primario"));
+            bfa.Children.Add(Boton("Editor avanzado…", async () => { Complemento.Accion("procesar"); await Task.CompletedTask; }, "Funciones, objetos y celdas de Excel en la ventana Procesar"));
             bfa.Children.Add(Boton("Deshacer cambios", async () => { cargando = true; edFormula.Text = formulaOriginal; cargando = false; ExplicarFormula(); await Task.CompletedTask; }, null));
             sf.Children.Add(bfa);
             expFormula = Seccion("Fórmula con asistencia", sf, true);
@@ -987,7 +980,7 @@ namespace VinculosMetradoExcel
             var info = new List<string>();
             if (fo.TextoLeido.Length > 0) info.Add("Texto: " + fo.TextoLeido);
             if (ficha?.ValorExtraido != null && fo.MedidaNum != null)
-                info.Add("Tenía un valor escrito a mano (" + ficha.ValorExtraido.Value.ToString("0.###", cul) + ") que ya no se usa: el valor sale de la medida del objeto. Para tomar otra propiedad usa Procesar… → Medida: Propiedad.");
+                info.Add("Valor a mano anterior (" + ficha.ValorExtraido.Value.ToString("0.###", cul) + ") sin uso: manda la medida del objeto.");
             else if (ficha?.ValorExtraido != null)
                 info.Add("Valor fijado a mano: " + ficha.ValorExtraido.Value.ToString("0.###", cul) +
                          (fo.MedidaNum != null && Math.Abs(fo.MedidaNum.Value - ficha.ValorExtraido.Value) > 1e-9 ? " · la medida " + (vivo != null ? "en el dibujo" : "guardada") + " es " + fo.Medida : "") +

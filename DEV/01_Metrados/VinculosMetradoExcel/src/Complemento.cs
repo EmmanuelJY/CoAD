@@ -47,8 +47,26 @@ namespace VinculosMetradoExcel
 
         static void AlCambiarSeleccion(object hoja, Excel.Range rango)
         {
+            if (VentanaProcesar.Capturando)
+            {   // la fórmula de Procesar toma la referencia; el panel se queda en su celda
+                try { VentanaProcesar.Referencia(RefDe(rango, VentanaProcesar.HojaCaptura, VentanaProcesar.SepCaptura)); }
+                catch (Exception ex) { Registro.Log("referencia: " + ex.Message); }
+                return;
+            }
             RevisarNombreHoja(hoja as Excel.Worksheet);
             Vmx.Panel?.AlSeleccionar();
+        }
+
+        /// <summary>Referencia A1 relativa de lo elegido ("B3", "B3:B7"); con el nombre de la hoja si no es la de la celda; varias áreas separadas por el separador de lista.</summary>
+        internal static string RefDe(Excel.Range r, string hojaCelda, string sepLista)
+        {
+            var ws = (Excel.Worksheet)r.Worksheet;
+            string pre = "";
+            if (!string.Equals(ws.Name, hojaCelda, StringComparison.OrdinalIgnoreCase))
+                pre = (System.Text.RegularExpressions.Regex.IsMatch(ws.Name, @"^[A-Za-z_][A-Za-z0-9_.]*$") ? ws.Name : "'" + ws.Name.Replace("'", "''") + "'") + "!";
+            var partes = new List<string>();
+            foreach (Excel.Range a in r.Areas) partes.Add(pre + (string)a.get_Address(false, false, Excel.XlReferenceStyle.xlA1));
+            return string.Join(sepLista, partes);
         }
 
         // ============================================================ conservación: análisis automático, anclas, espejo
@@ -409,6 +427,7 @@ namespace VinculosMetradoExcel
                     var ws0 = (Excel.Worksheet)c0.Worksheet;
                     var wb0 = (Excel.Workbook)ws0.Parent;
                     string hoja0 = ws0.Name; int f0 = c0.Row, k0 = c0.Column;
+                    ctx.Hoja = hoja0;
                     if (string.IsNullOrEmpty(ctx.Celda)) ctx.Celda = RefXl.Ref(f0, k0);
                     Excel.Range Celda0() => (Excel.Range)((Excel.Worksheet)wb0.Worksheets[hoja0]).Cells[f0, k0];
                     ctx.ContenidoCelda = async () =>
@@ -417,6 +436,10 @@ namespace VinculosMetradoExcel
                         await Vmx.EnMacro(() => { try { s = Celda0().FormulaLocal as string ?? ""; } catch { } });
                         return s;
                     };
+                    ctx.VolverACelda = () => Vmx.EnMacro(() =>
+                    {
+                        try { ((Excel.Worksheet)wb0.Worksheets[hoja0]).Activate(); Celda0().Select(); } catch { }
+                    });
                     ctx.InsertarEnCelda = async t =>
                     {
                         string error = null;

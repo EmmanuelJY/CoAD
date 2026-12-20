@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.7: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.8: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -51,7 +51,7 @@ La pestaña **Celda** tiene secciones desplegables:
 | Partida y avance | Datos de la partida, cuántos tienen regla, cuántos están confirmados y cuántos coinciden con el dibujo. Estado de avance (Pendiente, En proceso, Completa, Revisada) y acceso al **Índice**. |
 | Objetos vinculados | Estado (✔ aprobado, ⚑ pendiente, ↻ actualizado), handle, objeto, **Valor**, **Comentario**, capa y origen (criterio o a mano). **Valor** muestra la medida del objeto (en vivo, o la última guardada en gris y cursiva) y no se edita, porque sale de una propiedad. Solo los objetos sin medida numérica (textos) aceptan un valor escrito. Para medir con otra propiedad: **Procesar…** → Medida **Propiedad**. Doble clic: ir en AutoCAD. Menú: copiar handles, quitar, borrar valor y comentario, estado de revisión. |
 | Criterio de la regla | Capas, clases DXF (DIMENSION, MULTILEADER, INSERT…), filtro por propiedad, bloques, texto cercano, medida, factor y propiedad. Guardar propuesta / Confirmar / Quitar. |
-| Fórmula con asistencia | Editor de la fórmula en el idioma de Excel. Sugiere funciones mientras escribes (Tab o Enter) y muestra su sintaxis. Cada referencia muestra su valor, qué dato es (columna y unidad), si está vinculada y avisos: celda vacía, texto, error, otra partida, difiere del dibujo, `#REF!`. Botones rápidos: SUMA, PROMEDIO, REDONDEAR, × n y = medido. |
+| Fórmula con asistencia | Editor de la fórmula en el idioma de Excel. Sugiere funciones mientras escribes (Tab o Enter) y muestra su sintaxis. Cada referencia muestra su valor, qué dato es (columna y unidad), si está vinculada y avisos: celda vacía, texto, error, otra partida, difiere del dibujo, `#REF!`. **Editor avanzado…** abre la ventana Procesar, donde están las funciones rápidas, los objetos y las celdas de Excel. |
 | Notas de VMT | Resumen de las notas de la celda (cuántas, pendientes y la última) con los botones **Ver notas** y **+ Nueva nota**. |
 
 #### Pestaña Notas
@@ -86,12 +86,16 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 3. **Herramientas.**
    - Separador entre números: `+` por defecto, o cualquier carácter.
    - Mismo número de decimales para todos, con opción de quitar ceros finales.
-   - Factor, por ejemplo 2 caras.
+   - Factor que multiplica cada valor.
    - Función envolvente: SUMA, PROMEDIO, MAX, MIN o PRODUCTO, en el idioma de Excel y con su separador de lista.
    - Orden: original, por valor, capa o tipo.
    - El separador decimal es el de Excel.
-4. **Resultado.** Se ve antes de insertar y se puede editar. Debajo se muestra la suma. Hay un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
-5. **Insertar.** Pone el texto en el editor de fórmula del panel. Si el editor está vacío, lo reemplaza. Si ya tiene una fórmula, lo inserta en el cursor sin repetir el `=`. La celda no cambia hasta pulsar **Aplicar en la celda**.
+4. **Fórmula final.** Abajo se arma la fórmula que se insertará. Debajo de las herramientas se muestra la suma, con un aviso si se mezclan longitudes, áreas o conteos, o si hay objetos sin medida.
+   - La parte de los objetos se actualiza sola al cambiar unidad, formato, separador, función, factor u orden. Si se escribe dentro de esa parte, deja de actualizarse.
+   - **Fórmula de la celda** parte de lo que ya tiene la celda. **+ Objetos en el cursor** pone los valores donde está el cursor.
+   - **⌖ Celdas de Excel:** mientras está activo, lo que se elige en Excel entra como referencia en el cursor (`B3`, `B3:B7`, `'Hoja 2'!B3`; varias áreas con el separador de lista). Elegir otra celda reemplaza la anterior hasta que se escriba algo. Esc o el mismo botón terminan, y Excel vuelve a la celda de origen. El panel no cambia de celda mientras tanto.
+   - Botones SUMA, PROMEDIO, REDONDEAR y × n: envuelven lo elegido en la fórmula; sin nada elegido, SUMA y PROMEDIO se insertan en el cursor y REDONDEAR y × n toman toda la fórmula.
+5. **Insertar.** Pone la fórmula final en el editor de fórmula del panel. Si el editor está vacío, lo reemplaza. Si ya tiene una fórmula, lo inserta en el cursor sin repetir el `=`. La celda no cambia hasta pulsar **Aplicar en la celda**.
 6. **Insertar en la celda** (Ctrl+Enter). Escribe el resultado directamente en la celda desde la que se abrió la ventana, sin pasar por el editor. Si es una operación y le falta el `=`, se lo pone. Si la celda ya tenía otra cosa, muestra lo que había y lo nuevo y pide confirmación.
 
 | Tecla | Qué hace |
@@ -253,6 +257,7 @@ No probado todavía:
 | `src/Almacen.cs` | Lectura y escritura de los datos de VMT dentro del libro. |
 | `src/Formulas.cs` | Asistente de fórmulas: referencias, explicación, avisos y sugerencias. |
 | `src/VentanaProcesar.cs` | Ventana Procesar objetos: tipos, unidad común, concatenar y formato. |
+| `src/EditorFormula.cs` | Editor de la fórmula final: funciones rápidas, parte de objetos que se actualiza sola y referencias tomadas en Excel. |
 | `src/Anclas.cs` | Nombres ocultos que hacen que reglas, notas y avance sigan a su celda. |
 | `src/HerramientasVmx.cs` | Herramientas MCP para Claude sobre el libro abierto. |
 | `src/Funciones.cs` | Funciones de hoja `VMT.*` y macros `VMX.*`. |
@@ -266,6 +271,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.8 | 2026-12-20 | **Fórmula final en Procesar objetos:** abajo se arma la fórmula que se inserta, con la parte de los objetos que se actualiza sola, la fórmula de la celda como punto de partida, botones SUMA, PROMEDIO, REDONDEAR y × n, y celdas o rangos de Excel tomados con el cursor (**⌖ Celdas de Excel**). El panel quita esos botones rápidos y ofrece **Editor avanzado…**. Las ayudas de la ventana y del panel son más cortas y sin ejemplos. |
 | 0.4.7 | 2026-12-20 | **Procesar objetos carga más rápido:** un solo pedido a AutoCAD trae clase, capa y las medidas posibles de cada objeto (antes eran dos pedidos, y cada uno recorría el dibujo). Con el conector 0.2.5 las lecturas no esperan a que AutoCAD quede libre para un comando y el dibujo leído se reutiliza mientras no cambie. Los tiempos de carga quedan en `%TEMP%\VinculosMetradoExcel.log`. Las casillas Valor y Comentario se leen bien en modo nocturno. |
 | 0.4.6 | 2026-12-20 | **Cualquier cliente IA:** el autor de reglas, notas y marcas es el nombre del cliente MCP que se conectó (`clientInfo.name`), no siempre `claude`; las descripciones de las herramientas ya no suponen Claude. README con cómo conectar Claude, Codex, Gemini CLI, Cursor y VS Code. |
 | 0.4.5 | 2026-12-20 | **Corrección:** la columna Valor seguía mostrando un valor escrito antes a mano (p. ej. 1.7) aunque Medir trajera otra medida. Ahora, si el objeto tiene medida, Valor la muestra siempre y no se edita; un valor viejo queda solo en el tooltip. `vmt_objeto` rechaza `valor` en objetos con medida. **Procesar objetos:** nueva Medida **Propiedad** con una lista de las propiedades que tienen número (con un ejemplo de valor) y el botón **Usar esta medida en la regla**, que la guarda en las reglas que usan esos objetos y vuelve a medir. Requiere el conector VinculosMetrado 0.2.4 (`/api/propiedades`). |

@@ -38,7 +38,7 @@ namespace VinculosMetradoExcel
         public static readonly List<FuncionXl> Catalogo = new List<FuncionXl>
         {
             new FuncionXl { Ingles = "SUM", Espanol = "SUMA", Sintaxis = "(número1; número2; …)", Ayuda = "Suma números o rangos." },
-            new FuncionXl { Ingles = "AVERAGE", Espanol = "PROMEDIO", Sintaxis = "(número1; número2; …)", Ayuda = "Promedio, por ejemplo de alturas o anchos medidos en varias secciones." },
+            new FuncionXl { Ingles = "AVERAGE", Espanol = "PROMEDIO", Sintaxis = "(número1; número2; …)", Ayuda = "Promedio de números o rangos." },
             new FuncionXl { Ingles = "PRODUCT", Espanol = "PRODUCTO", Sintaxis = "(número1; número2; …)", Ayuda = "Multiplica todos los valores (largo × ancho × alto)." },
             new FuncionXl { Ingles = "SUMPRODUCT", Espanol = "SUMAPRODUCTO", Sintaxis = "(matriz1; matriz2)", Ayuda = "Suma de productos fila a fila (cantidad × longitud)." },
             new FuncionXl { Ingles = "ROUND", Espanol = "REDONDEAR", Sintaxis = "(número; decimales)", Ayuda = "Redondea al número de decimales indicado." },
