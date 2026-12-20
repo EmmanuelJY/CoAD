@@ -461,9 +461,13 @@ namespace VinculosMetradoExcel
         static GridViewColumn ColEditable(string h, string p, double w, string tip)
         {
             var fe = new FrameworkElementFactory(typeof(TextBox));
+            // estilo propio: los colores salen del tema (en modo nocturno el texto por defecto de un TextBox es negro y no se veía)
+            var st = new Style(typeof(TextBox));
+            st.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Texto")));
+            st.Setters.Add(new Setter(TextBoxBase.CaretBrushProperty, new DynamicResourceExtension("Texto")));
+            st.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension("Borde")));
             if (p == "Valor")
             {   // lo guardado (sin medida en vivo) se ve en gris y cursiva
-                var st = new Style(typeof(TextBox));
                 var dt = new DataTrigger { Binding = new Binding("Atenuado"), Value = true };
                 dt.Setters.Add(new Setter(Control.FontStyleProperty, FontStyles.Italic));
                 dt.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Texto2")));
@@ -477,8 +481,8 @@ namespace VinculosMetradoExcel
                 dt3.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
                 dt3.Setters.Add(new Setter(UIElement.FocusableProperty, false));
                 st.Triggers.Add(dt3);
-                fe.SetValue(FrameworkElement.StyleProperty, st);
             }
+            fe.SetValue(FrameworkElement.StyleProperty, st);
             fe.SetBinding(TextBox.TextProperty, new Binding(p) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
             fe.SetValue(FrameworkElement.MinWidthProperty, Math.Max(20, w - 14));
             fe.SetValue(Control.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
