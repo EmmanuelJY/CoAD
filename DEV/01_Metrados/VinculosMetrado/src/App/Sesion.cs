@@ -243,7 +243,7 @@ namespace VinculosMetrado
             foreach (var d in datos)
             {
                 var c = Celda(d);
-                if (c == null || c.Regla.Estado != EstadoRegla.Confirmada) continue;
+                if (c == null || c.Regla.Estado != EstadoRegla.Confirmada || c.Regla.Referencia) continue;   // solo referencia: no se escribe
                 if (!Resultados.TryGetValue(d.Clave, out var r) || r.Valor == null) continue;
                 if (Math.Abs(r.Valor.Value - d.Valor) < 1e-9) continue;
                 plan.Add(new Escritura { Dato = d, Nuevo = r.Valor.Value, Pintar = pintar, Comentario = ExcelCom.TextoComentario(d, c.Regla, r, Cad.Dibujo, d.Valor) });

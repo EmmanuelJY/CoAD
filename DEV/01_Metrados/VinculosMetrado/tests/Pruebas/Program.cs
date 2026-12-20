@@ -96,6 +96,21 @@ static class Program
         l = Analizador.Literales("=PROMEDIO(1;0,7)".Replace("0,7", "0.7"));
         Ok(l != null && l.Count == 2, "separador punto y coma");
         Ok(Analizador.Literales("=SUM(Datos)") == null, "nombre definido");
+        // VMX-04: con referencias se saltan las celdas y quedan los números escritos
+        l = Analizador.Literales("=18.89-0.05*2+2*C405", true);
+        Ok(l != null && l.Count == 4 && Cerca(l[0], 18.89) && Cerca(l[1], 0.05) && Cerca(l[3], 2), "literales saltando una referencia");
+        l = Analizador.Literales("=ROUNDUP((18.89-2*0.05)/K408,0)-1", true);
+        Ok(l != null && l.Count == 4 && Cerca(l[0], 18.89) && Cerca(l[3], 1), "literales con ROUNDUP y referencia (sin el 0 de decimales)");
+        l = Analizador.Literales("='RES. PTE 05'!B15*2.5+$A$1+SUM(F3:F9)+Hoja1!C2", true);
+        Ok(l != null && l.Count == 1 && Cerca(l[0], 2.5), "literales con hoja, absolutas y rangos");
+        l = Analizador.Literales("=1.5E-3*A1+2", true);
+        Ok(l != null && l.Count == 2 && Cerca(l[0], 0.0015), "literal científico junto a una referencia");
+        Ok(Analizador.Literales("=18.89-0.05*2+2*C405") == null, "sin el modo con referencias sigue siendo cálculo");
+        Ok(Analizador.ReemplazarLiteral("=18.89-0.05*2+2*C405", 1, 19.2) == "=18.89-0.05*2+2*C405".Replace("18.89", "19.2"), "reemplazar literal sin tocar C405");
+        Ok(Analizador.ReemplazarLiteral("=ROUNDUP((18.89-2*0.05)/K408,0)-1", 1, 19.2) == "=ROUNDUP((19.2-2*0.05)/K408,0)-1", "reemplazar literal sin tocar K408");
+        Ok(Analizador.ReemplazarLiteral("=ROUND(2*2.5,2)+A2", 1, 3) == "=ROUND(3*2.5,2)+A2", "reemplazar el primer 2 y no el de decimales");
+        Ok(Analizador.ReemplazarLiteral("=AVERAGE(7.36,6.94)", 2, 7.02) == "=AVERAGE(7.36,7.02)", "reemplazar literal en AVERAGE");
+        Ok(Analizador.ReemplazarLiteral("=C405*2", 1, 3) == "=C405*3", "reemplazar no toca los dígitos de la referencia");
         Ok(Motor.NumeroEnTexto("L=7.36 m") == 7.36, "número en texto");
         Ok(Motor.NumeroEnTexto("{\\fArial|b0;ÁREA = 50,54 m2}") == 50.54, "número en MText con coma");
         Ok(Motor.NumeroEnTexto("sin número") == null, "texto sin número");
@@ -281,12 +296,29 @@ static class Program
         Ok(union.ContainsKey(c2) && union[c2] == d && movidos.Count == 1 && c2.Clave == d.Clave, "reubicación por huella");
         Ok(huerfanos.Count == 1 && huerfanos[0] == c3, "regla huérfana");
 
+        // VMX-03: una huella que tienen dos datos no mueve reglas; una regla en su misma celda y con el mismo contenido se queda
+        var dA = new DatoXl { Hoja = "H", Fila = 10, Col = 10, Huella = "p|g|estribo|enc|1|0", Elemento = "Estribo" };
+        var dB = new DatoXl { Hoja = "H", Fila = 20, Col = 10, Huella = "p|g|estribo|enc|1|0", Elemento = "Estribo" };
+        var cX = new CeldaProyecto { Clave = "H!J5", Huella = "p|g|estribo|enc|1|0", Regla = new Regla() };
+        var prX = new Proyecto(); prX.Celdas.Add(cX);
+        var (_, movX, huX) = prX.Unir(new[] { dA, dB });
+        Ok(movX.Count == 0 && huX.Count == 1 && cX.Clave == "H!J5", "huella repetida no mueve la regla");
+        var dC = new DatoXl { Hoja = "H", Fila = 30, Col = 10, Huella = "p|g|estribo|enc|2|0", Elemento = "Estribo" };
+        var dD = new DatoXl { Hoja = "H", Fila = 40, Col = 10, Huella = "p|g|estribo|enc|1|0", Elemento = "Estribo" };
+        var cY = new CeldaProyecto { Clave = dC.Clave, Huella = "p|g|estribo|enc|1|0", Elemento = "Estribo", Regla = new Regla() };
+        var prY = new Proyecto(); prY.Celdas.Add(cY);
+        var (uY, movY, _) = prY.Unir(new[] { dC, dD });
+        Ok(movY.Count == 0 && uY[cY] == dC && cY.Clave == dC.Clave && cY.Huella == dC.Huella, "misma celda y mismo contenido: la regla se queda");
+        Ok(Comparar.Estado(10, 3, new Regla { Estado = EstadoRegla.Confirmada, Referencia = true }, new Config()) == EstadoDato.Ok, "solo referencia no difiere");
+
         // cualquier celda
         var libro = LibroXl.Desde(LibroPrueba());
         var h = libro.Hoja("M. PTE 05");
         var libre = Analizador.DatoLibre(h, 19, 9, partidas);
         Ok(libre.Partida?.Codigo == "501.E" && libre.Elemento == "Eje del puente" && libre.Clave == "M. PTE 05!I19" && libre.Huella.Contains("libre"), "celda libre (fuera de columnas de medida)");
         Ok(Analizador.DatoLibre(h, 19, 6, partidas) == datos.First(x => x.Etiqueta == "F19"), "celda libre que ya es dato");
+        var f19 = datos.First(x => x.Etiqueta == "F19");
+        Ok(libre.Huella.StartsWith(f19.Huella.Substring(0, f19.Huella.LastIndexOf('|')) + "|libre:"), "celda libre hereda la ocurrencia de su fila");
 
         var csv = Informe.Csv(datos.Select(x => new FilaInforme { Dato = x, Estado = EstadoDato.SinRegla }), "libro.xlsx", "plano.dwg");
         Ok(csv.Split('\n').Length >= datos.Count + 2 && csv.Contains("Valor Excel"), "informe CSV");

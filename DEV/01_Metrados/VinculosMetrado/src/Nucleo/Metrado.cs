@@ -300,10 +300,22 @@ namespace VinculosMetrado
         /// rangos, nombres u otras hojas (entonces es un cálculo, no un dato). Se omite el número de
         /// decimales de ROUND y similares.
         /// </summary>
-        public static List<double> Literales(string formula)
+        public static List<double> Literales(string formula) => Literales(formula, false);
+
+        /// <summary>
+        /// Con conReferencias=true las referencias (C405, $A$1, A1:B2, Hoja!B2, 'Hoja x'!B2, nombres) se saltan en vez de
+        /// devolver null: quedan solo los números escritos (=18.89-0.05*2+2*C405 → 18.89, 0.05, 2, 2). Se usa cuando el usuario
+        /// elige una sub-celda de una fórmula con referencias; el análisis automático sigue tratando esas fórmulas como cálculo.
+        /// </summary>
+        public static List<double> Literales(string formula, bool conReferencias) => Literales(formula, conReferencias, null);
+
+        /// <summary>Igual que Literales, y en pos deja dónde está cada número en la fórmula (inicio y largo).</summary>
+        public static List<double> Literales(string formula, bool conReferencias, List<(int ini, int largo)> pos)
         {
             if (formula == null) return null;
+            if (conReferencias) formula = QuitarReferencias(formula);   // mismo largo: las posiciones siguen valiendo
             var s = formula.TrimStart('=', '+', ' ');
+            int desplazado = formula.Length - s.Length;
             var res = new List<double>();
             var pila = new Stack<(string func, int arg)>();
             int i = 0;
@@ -331,7 +343,7 @@ namespace VinculosMetrado
                         i = k + 1; previo = '('; continue;
                     }
                     var u = id.ToUpperInvariant();
-                    if (u == "TRUE" || u == "FALSE" || u == "VERDADERO" || u == "FALSO") { i = j; previo = 'a'; continue; }
+                    if (u == "TRUE" || u == "FALSE" || u == "VERDADERO" || u == "FALSO" || (conReferencias && u.Trim('_').Length == 0)) { i = j; previo = 'a'; continue; }
                     return null;                     // referencia a celda o nombre definido
                 }
                 if (char.IsDigit(ch) || (ch == '.' && i + 1 < s.Length && char.IsDigit(s[i + 1])))
@@ -348,7 +360,7 @@ namespace VinculosMetrado
                     bool negativo = i > 0 && NegativoUnario(s, i);
                     if (negativo) v = -v;
                     bool esDigitos = pila.Count > 0 && FuncDigitos.Contains(pila.Peek().func) && pila.Peek().arg >= 1;
-                    if (!esDigitos) res.Add(v);
+                    if (!esDigitos) { res.Add(v); pos?.Add((i + desplazado, j - i)); }
                     i = j; previo = '0'; continue;
                 }
                 if (ch == '(') { pila.Push(("", 0)); i++; previo = '('; continue; }
@@ -361,6 +373,81 @@ namespace VinculosMetrado
                 i++; previo = ch;
             }
             return res;
+        }
+
+        /// <summary>
+        /// Cambia cada referencia de la fórmula por guiones bajos del mismo largo, sin tocar números escritos ni funciones:
+        /// 'Hoja x'!B2, Hoja!B2, $A$1, A1:B10, 1:1, A:A, [Tabla] y nombres definidos. Lo que queda solo tiene literales.
+        /// </summary>
+        static string QuitarReferencias(string f)
+        {
+            var sb = new StringBuilder(f.Length);
+            int i = 0;
+            while (i < f.Length)
+            {
+                char ch = f[i];
+                if (ch == '"')
+                {   // texto entre comillas: se copia tal cual
+                    int j = f.IndexOf('"', i + 1);
+                    j = j < 0 ? f.Length : j + 1;
+                    sb.Append(f, i, j - i); i = j; continue;
+                }
+                if (ch == '\'' || ch == '[' || ch == '$' || char.IsLetter(ch) || ch == '_' || char.IsDigit(ch) || ch == '.')
+                {
+                    // un "token" de referencia: letras, dígitos, $, !, :, ., hojas entre comillas y [..]
+                    int j = i;
+                    bool letras = false, hoja = false, dosPuntos = false, dolar = false;
+                    while (j < f.Length)
+                    {
+                        char c = f[j];
+                        if (c == '\'') { int q = f.IndexOf('\'', j + 1); while (q >= 0 && q + 1 < f.Length && f[q + 1] == '\'') q = f.IndexOf('\'', q + 2); j = q < 0 ? f.Length : q + 1; hoja = true; continue; }
+                        if (c == '[') { int q = f.IndexOf(']', j + 1); j = q < 0 ? f.Length : q + 1; letras = true; continue; }
+                        if (char.IsLetter(c) || c == '_') { letras = true; j++; continue; }
+                        if (char.IsDigit(c) || c == '.') { j++; continue; }
+                        if (c == '$') { dolar = true; j++; continue; }
+                        if (c == '!') { hoja = true; j++; continue; }
+                        if (c == ':') { dosPuntos = true; j++; continue; }
+                        break;
+                    }
+                    // 1.5E-3: el signo del exponente cortó el token
+                    if (j < f.Length && (f[j] == '+' || f[j] == '-') && Regex.IsMatch(f.Substring(i, j - i), @"^\d+(\.\d+)?[eE]$"))
+                    {
+                        j++;
+                        while (j < f.Length && char.IsDigit(f[j])) j++;
+                        sb.Append(f, i, j - i); i = j; continue;
+                    }
+                    var tok = f.Substring(i, j - i);
+                    int k = j;
+                    while (k < f.Length && char.IsWhiteSpace(f[k])) k++;
+                    bool funcion = k < f.Length && f[k] == '(' && !hoja && !dolar && !dosPuntos;
+                    bool numero = !letras && !hoja && !dolar && !dosPuntos;
+                    if (funcion || numero || EsLiteralCientifico(tok)) sb.Append(tok);
+                    else
+                    {
+                        var u = tok.ToUpperInvariant();
+                        sb.Append(u == "TRUE" || u == "FALSE" || u == "VERDADERO" || u == "FALSO" ? tok : new string('_', tok.Length));   // referencia → "___" (sin números, mismo largo)
+                    }
+                    i = j; continue;
+                }
+                sb.Append(ch); i++;
+            }
+            return sb.ToString();
+        }
+
+        static bool EsLiteralCientifico(string t) =>
+            Regex.IsMatch(t, @"^\d+(\.\d+)?[eE]\d+$");
+
+        /// <summary>
+        /// Cambia el n-ésimo número escrito de una fórmula (=AVERAGE(7.36,6.94) → =AVERAGE(7.36,7.02)), también en fórmulas con
+        /// referencias: usa la posición exacta del número, así no toca C405, 'PTE 05'!B2 ni los decimales de ROUND.
+        /// </summary>
+        public static string ReemplazarLiteral(string formula, int n, double valor)
+        {
+            var pos = new List<(int ini, int largo)>();
+            var lits = Literales(formula, true, pos);
+            if (lits == null || n < 1 || n > pos.Count) return formula;
+            var (ini, largo) = pos[n - 1];
+            return formula.Substring(0, ini) + Math.Abs(valor).ToString("0.####", CultureInfo.InvariantCulture) + formula.Substring(ini + largo);
         }
 
         /// <summary>El "-" antes de la posición i es un signo (no una resta).</summary>
@@ -396,10 +483,13 @@ namespace VinculosMetrado
                 for (int k = 1; k < Math.Min(col, 6); k++) { var t = h.Texto(fila, k); if (t.Length > 0 && h.Get(fila, k)?.Numero == null) { d.Elemento = t; break; } }
             if (sub > 0)
             {
-                var lits = Literales(c?.Formula);
+                var lits = Literales(c?.Formula, true);
                 if (lits != null && sub <= lits.Count) d.Valor = lits[sub - 1];
             }
-            d.Huella = Normal(p?.Codigo) + "|" + Normal(d.Grupo) + "|" + Normal(d.Elemento) + "|" + Normal(d.Encabezado) + "|libre:" + RefXl.Letras(col) + "|" + sub;
+            // la huella de un dato de la misma fila ya lleva el n.º de ocurrencia: así dos bloques iguales de la partida
+            // (estribo izquierdo y derecho) no comparten huella en sus celdas libres
+            var baseFila = deFila != null && deFila.Huella.Length > 0 ? deFila.Huella.Substring(0, deFila.Huella.LastIndexOf('|')) : Normal(p?.Codigo) + "|" + Normal(d.Grupo) + "|" + Normal(d.Elemento) + "|" + Normal(d.Encabezado);
+            d.Huella = baseFila + "|libre:" + RefXl.Letras(col) + "|" + sub;
             return d;
         }
 

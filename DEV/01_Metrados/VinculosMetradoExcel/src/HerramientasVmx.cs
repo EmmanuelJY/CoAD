@@ -1,4 +1,4 @@
-// Herramientas MCP del complemento (http://localhost:7791/mcp): Claude trabaja sobre el libro abierto en Excel.
+﻿// Herramientas MCP del complemento (http://localhost:7791/mcp): Claude trabaja sobre el libro abierto en Excel.
 // Puede leer partidas y celdas, conocer el dibujo, proponer y probar reglas y dejar notas. Las reglas que pone quedan
 // "Propuesta" con autor "claude"; nunca escribe en las celdas (eso lo hace el usuario con Escribir confirmadas).
 using System;
@@ -78,11 +78,11 @@ namespace VinculosMetradoExcel
         static PartidaXl Partida(LibroVmt lv, string codigo) =>
             lv.Partidas.FirstOrDefault(p => string.Equals(p.Codigo, codigo, StringComparison.OrdinalIgnoreCase)) ?? throw new ArgumentException("No hay partida " + codigo + " en la hoja " + lv.Hoja + ".");
 
-        static List<DatoXl> Seleccion(LibroVmt lv, JsonElement a)
+        static List<DatoXl> Seleccion(LibroVmt lv, JsonElement a, bool crear = true)
         {
             var celdas = L(a, "celdas");
             var una = S(a, "celda"); if (una != null) celdas.Add(una);
-            if (celdas.Count > 0) return celdas.Select(x => lv.DatoPorClave(x) ?? throw new ArgumentException("Celda no válida: " + x)).ToList();
+            if (celdas.Count > 0) return celdas.Select(x => lv.DatoPorClave(x, crear) ?? throw new ArgumentException("Celda no válida: " + x)).ToList();
             var part = S(a, "partida");
             if (!string.IsNullOrEmpty(part)) return lv.DatosDe(Partida(lv, part)).ToList();
             return lv.Partidas.SelectMany(lv.DatosDe).ToList();
@@ -143,7 +143,7 @@ namespace VinculosMetradoExcel
                 Nombre = "vmt_celdas", Titulo = "Celdas", SoloLectura = true,
                 Descripcion = "Datos (celdas) de una partida o celdas sueltas: valor del Excel, fórmula, regla, valor medido, estado y nota de VMT.",
                 Esquema = Obj(("partida", "string", "Código de la partida, p. ej. 501.E"), ("celdas", "string[]", "Celdas: F31, F31.2, Hoja!F31")),
-                Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; return Seleccion(lv, a).Select(d => Fila(lv, d)).ToList(); },
+                Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; return Seleccion(lv, a, false).Select(d => Fila(lv, d)).ToList(); },
             },
             new HerramientaVmx
             {
@@ -173,7 +173,7 @@ namespace VinculosMetradoExcel
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
-                    var d = lv.DatoPorClave(S(a, "celda")) ?? throw new ArgumentException("Celda no válida.");
+                    var d = lv.DatoPorClave(S(a, "celda"), false) ?? throw new ArgumentException("Celda no válida.");
                     var c = lv.Celda(d);
                     return c == null ? (object)"La celda no tiene regla." : new { celda = Fila(lv, d), regla = c.Regla };
                 },
@@ -181,7 +181,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_regla_poner", Titulo = "Proponer regla",
-                Descripcion = "Crea o reemplaza la regla de una o varias celdas, siempre como 'Propuesta' con autor claude (el usuario la confirma en el panel). Campos de la regla: capas, objetos[] (clases DXF; ver vmt_clases), filtro (NOMBRE=patrón; Prop>n), tipos[], bloques, espacio (Model|layout|*), zona [[x,y]...], zonaNombre, textoCerca, radioTexto, soloVisibles, handles[] (objetos fijos), medida, agregacion (Suma|Promedio|Conteo|Maximo), propiedad, factor, decimales, motivo. No reemplaza reglas confirmadas salvo reemplazarConfirmada=true.",
+                Descripcion = "Crea o reemplaza la regla de una o varias celdas, siempre como 'Propuesta' con autor claude (el usuario la confirma en el panel). Campos de la regla: capas, objetos[] (clases DXF; ver vmt_clases), filtro (NOMBRE=patrón; Prop>n), tipos[], bloques, espacio (Model|layout|*), zona [[x,y]...], zonaNombre, textoCerca, radioTexto, soloVisibles, handles[] (objetos fijos), medida, agregacion (Suma|Promedio|Conteo|Maximo), propiedad, factor, decimales, motivo, referencia (true = solo listado de objetos de sustento de la celda entera, para fórmulas complejas: no se compara ni se escribe; úsalo con la celda sin .n). En una celda con fórmula de varios números, F31.2 es el 2.º número y F31 la celda entera. No reemplaza reglas confirmadas salvo reemplazarConfirmada=true.",
                 Esquema = ObjReq(new[] { "regla" }, ("celda", "string", "Celda"), ("celdas", "string[]", "Varias celdas con la misma regla"), ("regla", "object", "La regla (los campos que no pongas quedan por defecto)"), ("reemplazarConfirmada", "boolean", "Reemplazar aunque esté confirmada (solo si el usuario lo pidió)")),
                 Ejecutar = async a =>
                 {
@@ -214,7 +214,7 @@ namespace VinculosMetradoExcel
                     int n = 0;
                     foreach (var k in L(a, "celdas"))
                     {
-                        var d = lv.DatoPorClave(k);
+                        var d = lv.DatoPorClave(k, false);
                         if (d == null || lv.Celda(d)?.Regla.Estado == EstadoRegla.Confirmada) continue;
                         if (lv.QuitarRegla(d)) n++;
                     }
@@ -247,7 +247,7 @@ namespace VinculosMetradoExcel
                 Ejecutar = async a =>
                 {
                     var lv = await LibroConCad();
-                    var ds = Seleccion(lv, a);
+                    var ds = Seleccion(lv, a, false);
                     if (a.TryGetProperty("regla", out var rj) && rj.ValueKind == JsonValueKind.Object)
                     {
                         if (ds.Count != 1) throw new ArgumentException("Para probar una regla sin guardarla indica una sola celda.");
@@ -272,7 +272,7 @@ namespace VinculosMetradoExcel
                 Nombre = "vmt_confirmar", Titulo = "Confirmar reglas",
                 Descripcion = "Marca reglas como confirmadas. Úsalo SOLO cuando el usuario lo pida expresamente; lo normal es que el usuario confirme en el panel.",
                 Esquema = Obj(("partida", "string", "Código de partida"), ("celdas", "string[]", "Celdas")),
-                Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; int n = lv.Confirmar(Seleccion(lv, a)); Refrescar(); return n + " regla(s) confirmadas"; },
+                Ejecutar = async a => { var lv = Libro(); await Task.CompletedTask; int n = lv.Confirmar(Seleccion(lv, a, false)); Refrescar(); return n + " regla(s) confirmadas"; },
             },
             new HerramientaVmx
             {
@@ -283,12 +283,14 @@ namespace VinculosMetradoExcel
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
-                    var d = lv.DatoPorClave(S(a, "celda")) ?? throw new ArgumentException("Celda no válida.");
+                    // sin crear un dato: en una celda con fórmula descompuesta (J368.1, .2…) un J368 nuevo taparía sus reglas en el panel
+                    var d = lv.DatoPorClave(S(a, "celda"), false) ?? throw new ArgumentException("Celda no válida.");
+                    var clave = d.Hoja + "!" + d.Ref;      // las notas son de la celda entera, como en el panel
                     var texto = S(a, "texto") ?? "";
-                    if (string.IsNullOrWhiteSpace(texto)) lv.PonerNota(d.Clave, "", "claude");
-                    else lv.AgregarNota(d.Clave, S(a, "titulo"), TiposNota.Todos.FirstOrDefault(t => string.Equals(t, S(a, "tipo"), StringComparison.OrdinalIgnoreCase)) ?? TiposNota.Observacion, texto, "claude");
+                    if (string.IsNullOrWhiteSpace(texto)) lv.PonerNota(clave, "", "claude");
+                    else lv.AgregarNota(clave, S(a, "titulo"), TiposNota.Todos.FirstOrDefault(t => string.Equals(t, S(a, "tipo"), StringComparison.OrdinalIgnoreCase)) ?? TiposNota.Observacion, texto, "claude");
                     Refrescar();
-                    return string.IsNullOrWhiteSpace(texto) ? "Notas borradas." : "Nota agregada en " + d.Etiqueta + " (" + (lv.Nota(d.Clave)?.Entradas.Count ?? 0) + " en el historial).";
+                    return string.IsNullOrWhiteSpace(texto) ? "Notas borradas." : "Nota agregada en " + d.Ref + " (" + (lv.Nota(clave)?.Entradas.Count ?? 0) + " en el historial).";
                 },
             },
             new HerramientaVmx
@@ -303,7 +305,7 @@ namespace VinculosMetradoExcel
                     var k = S(a, "celda");
                     if (k != null)
                     {
-                        var d = lv.DatoPorClave(k) ?? throw new ArgumentException("Celda no válida.");
+                        var d = lv.DatoPorClave(k, false) ?? throw new ArgumentException("Celda no válida.");
                         await Vmx.EnMacro(() => Vmx.IrACelda(lv, d.Fila, d.Col));
                         if (B(a, "objetos") && hs.Count == 0 && lv.Celda(d) != null)
                         {

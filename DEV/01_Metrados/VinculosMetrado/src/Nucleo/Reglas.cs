@@ -50,6 +50,8 @@ namespace VinculosMetrado
         public double Factor { get; set; } = 1.0;          // multiplicador final (por ejemplo, N° de veces)
         public int Decimales { get; set; } = -1;           // -1 = sin redondeo
         public int Sub { get; set; }                       // 0 = toda la celda; n = n-ésimo número de la fórmula
+        /// <summary>Solo listado de objetos de sustento de la celda (fórmulas complejas): no se compara con el Excel ni se escribe.</summary>
+        public bool Referencia { get; set; }
 
         public EstadoRegla Estado { get; set; } = EstadoRegla.Propuesta;
         public string Autor { get; set; } = "";            // usuario, motor, claude
@@ -62,6 +64,7 @@ namespace VinculosMetrado
         public string Resumen()
         {
             var p = new List<string>();
+            if (Referencia) p.Add("Solo referencia");
             if (PorCriterio)
             {
                 if (Capas.Length > 0) p.Add(Capas);
@@ -512,6 +515,7 @@ namespace VinculosMetrado
             if (r == null) return EstadoDato.SinRegla;
             if (medido == null) return EstadoDato.SinObjetos;
             if (r.Estado == EstadoRegla.Propuesta) return EstadoDato.Propuesta;
+            if (r.Referencia) return EstadoDato.Ok;     // listado de sustento: tiene objetos, no se compara la suma con la fórmula
             return Math.Abs(medido.Value - excel) <= cfg.Tolerancia(excel) ? EstadoDato.Ok : EstadoDato.Difiere;
         }
 

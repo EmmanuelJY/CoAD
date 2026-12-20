@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
@@ -146,7 +146,7 @@
         "2026",
         "2027"
       ],
-      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados. 2026-12-18: ventana Procesar objetos con 10 objetos (tipos, cm, SUMA, Espacio/Alt+flecha/Enter con teclado); falta probar clics del panel con el usuario y la escritura. 2026-12-19 (0.4.0): pestanas Notas e Indice dibujadas en tema claro y oscuro con un arnes de prueba (sin Excel): 10 000 notas se guardan en 39 ms y se leen en 60 ms, indice de 600 partidas y 18 000 datos en 0,1 s, orden y filtro; falta probar con Excel abierto el guardado de notas y el doble clic del indice. 2026-12-19 (0.4.1): ventana Procesar con un AutoCAD simulado: se abre en 0,3 s aunque AutoCAD tarde, un segundo clic no abre otra, AutoCAD ocupado da aviso a los 2 s, AutoCAD cerrado suelta la conexion y se reconecta solo; falta probarlo con Excel abierto",
+      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados. 2026-12-18: ventana Procesar objetos con 10 objetos (tipos, cm, SUMA, Espacio/Alt+flecha/Enter con teclado); falta probar clics del panel con el usuario y la escritura. 2026-12-19 (0.4.0): pestanas Notas e Indice dibujadas en tema claro y oscuro con un arnes de prueba (sin Excel): 10 000 notas se guardan en 39 ms y se leen en 60 ms, indice de 600 partidas y 18 000 datos en 0,1 s, orden y filtro; falta probar con Excel abierto el guardado de notas y el doble clic del indice. 2026-12-19 (0.4.1): ventana Procesar con un AutoCAD simulado: se abre en 0,3 s aunque AutoCAD tarde, un segundo clic no abre otra, AutoCAD ocupado da aviso a los 2 s, AutoCAD cerrado suelta la conexion y se reconecta solo; falta probarlo con Excel abierto. 2026-12-19 (0.4.2): 95 pruebas del nucleo (literales con referencias, reemplazo por posicion, huellas repetidas, solo referencia); la vista Toda la celda del panel compila pero falta probarla con Excel abierto",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md"
       ],

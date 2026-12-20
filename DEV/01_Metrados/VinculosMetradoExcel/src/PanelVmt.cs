@@ -72,7 +72,12 @@ namespace VinculosMetradoExcel
         int fila, col;
         DatoXl dato;                         // dato elegido (de la celda activa)
         List<DatoXl> datosCelda = new List<DatoXl>();
+        bool consolidado;                    // "Toda la celda": objetos de todas las sub-celdas juntos (y la regla de la celda entera)
+        IEnumerable<DatoXl> SubCeldas => datosCelda.Where(d => d.Sub > 0);
+        /// <summary>Datos que se miden y cuyos objetos se muestran: en vista consolidada, la celda entera y todas sus sub-celdas.</summary>
+        List<DatoXl> DatosVista => dato == null ? new List<DatoXl>() : consolidado ? new[] { dato }.Concat(SubCeldas).Where(d => lv.Celda(d) != null || d == dato).Distinct().ToList() : new List<DatoXl> { dato };
         readonly List<string> manuales = new List<string>();
+        readonly CheckBox ckReferencia = new CheckBox { Content = "Solo referencia: listado de objetos de la celda (no compara ni escribe)", Margin = new Thickness(0, 4, 0, 2) };
         bool cargando;
         string formulaOriginal = "";
         readonly DispatcherTimer espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
@@ -183,7 +188,7 @@ namespace VinculosMetradoExcel
             sc.Children.Add(tQue);
             sc.Children.Add(tValores);
             sc.Children.Add(cbSub);
-            cbSub.SelectionChanged += (a, b) => { if (!cargando && cbSub.SelectedItem is ComboBoxItem it && it.Tag is DatoXl d) { dato = d; MostrarDato(); } };
+            cbSub.SelectionChanged += (a, b) => { if (!cargando && cbSub.SelectedItem is ComboBoxItem it && it.Tag is DatoXl d) { dato = d; consolidado = cbSub.SelectedIndex == 0 && d.Sub == 0; MostrarDato(); } };
             var av = new StackPanel();
             av.Children.Add(tAviso);
             av.Children.Add(bAviso);
@@ -278,6 +283,8 @@ namespace VinculosMetradoExcel
             sr.Children.Add(mf);
             sr.Children.Add(Campo("Propiedad / atributo", edProp, "Para la medida Propiedad: Medicion, atributo LARGO, propiedad de Civil 3D…"));
             sr.Children.Add(Campo("Motivo / nota de la regla", edMotivo, null));
+            ckReferencia.ToolTip = "Para fórmulas complejas (varios términos, restas, funciones o referencias): la regla solo lista los objetos de sustento de la celda; no se compara su suma con el Excel ni se escribe.";
+            sr.Children.Add(ckReferencia);
             var br = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             br.Children.Add(Boton("Guardar propuesta", async () => { await Task.CompletedTask; GuardarRegla(EstadoRegla.Propuesta); }, null));
             br.Children.Add(Boton("✔ Confirmar", async () => { await Task.CompletedTask; GuardarRegla(EstadoRegla.Confirmada); }, "Solo las confirmadas se escriben en el Excel", "Primario"));
@@ -463,6 +470,7 @@ namespace VinculosMetradoExcel
             fila = celda.Row; col = celda.Column;
             tCelda.Text = RefXl.Ref(fila, col);
             dato = null;
+            consolidado = false;
             datosCelda = new List<DatoXl>();
             aviso.Visibility = Visibility.Collapsed;
 
@@ -476,15 +484,30 @@ namespace VinculosMetradoExcel
             }
             else
             {
+                var baseClave = lv.Hoja + "!" + RefXl.Ref(fila, col);
                 datosCelda = lv.DatosEn(fila, col);
-                dato = datosCelda.FirstOrDefault() ?? lv.DatoPorClave(lv.Hoja + "!" + RefXl.Ref(fila, col), false);
-                lv.RefrescarValores(datosCelda.Count > 0 ? datosCelda : dato != null ? new List<DatoXl> { dato } : new List<DatoXl>());
+                // un dato de la celda entera sin regla junto a sub-celdas (p. ej. creado por una nota) no debe tapar sus reglas
+                if (datosCelda.Any(d => d.Sub > 0)) datosCelda = datosCelda.Where(d => d.Sub > 0 || lv.Celda(d) != null).ToList();
+                // fórmula con referencias (=18.89-0.05*2+2*C405): sus números escritos se ofrecen como sub-celdas
+                if (datosCelda.Count == 0) datosCelda = SubCeldasConReferencias(celda, baseClave);
+                var entera = datosCelda.FirstOrDefault(d => d.Sub == 0) ?? lv.DatoPorClave(baseClave, false);
+                if (datosCelda.Any(d => d.Sub > 0))
+                {   // varias sub-celdas: de entrada se ve toda la celda, con los objetos de todas juntos
+                    dato = entera;
+                    consolidado = dato != null;
+                }
+                else dato = datosCelda.FirstOrDefault() ?? entera;
+                var refrescar = datosCelda.ToList();
+                if (dato != null && !refrescar.Contains(dato)) refrescar.Add(dato);
+                lv.RefrescarValores(refrescar);
             }
             cargando = true;
             cbSub.Items.Clear();
-            if (datosCelda.Count > 1)
+            if (datosCelda.Any(d => d.Sub > 0) && dato != null)
             {
-                foreach (var d in datosCelda) cbSub.Items.Add(new ComboBoxItem { Content = "Número " + d.Sub + " de la fórmula: " + d.Valor.ToString("0.###", CultureInfo.CurrentCulture), Tag = d });
+                var cul = CultureInfo.CurrentCulture;
+                cbSub.Items.Add(new ComboBoxItem { Content = "Toda la celda: objetos de los " + SubCeldas.Count() + " números juntos", Tag = dato });
+                foreach (var d in SubCeldas) cbSub.Items.Add(new ComboBoxItem { Content = "Número " + d.Sub + " de la fórmula: " + d.Valor.ToString("0.###", cul) + (lv.Celda(d) != null ? "  · con regla" : ""), Tag = d });
                 cbSub.SelectedIndex = 0;
                 cbSub.Visibility = Visibility.Visible;
             }
@@ -494,6 +517,26 @@ namespace VinculosMetradoExcel
             MostrarDato();
             CargarFormula(celda);
             CargarNotas();
+        }
+
+        /// <summary>Sub-celdas de una fórmula que mezcla números escritos con referencias (sin crearlas en el libro hasta que tengan regla).</summary>
+        List<DatoXl> SubCeldasConReferencias(Excel.Range celda, string baseClave)
+        {
+            var res = new List<DatoXl>();
+            try
+            {
+                var f = celda.Formula as string;
+                if (string.IsNullOrEmpty(f) || !f.StartsWith("=") || Analizador.Literales(f) != null) return res;   // sin fórmula o sin referencias
+                var lits = Analizador.Literales(f, true);
+                if (lits == null || lits.Count < 2) return res;
+                for (int i = 1; i <= lits.Count; i++)
+                {
+                    var d = lv.DatoPorClave(baseClave + "." + i.ToString(CultureInfo.InvariantCulture), false);
+                    if (d != null) res.Add(d);
+                }
+            }
+            catch { }
+            return res;
         }
 
         void MostrarAviso(string texto, string boton, Action accion)
@@ -516,7 +559,7 @@ namespace VinculosMetradoExcel
             MostrarPartida();
             CargarRegla();
             MostrarObjetos();
-            if (dato != null && lv.Celda(dato) != null && Vmx.Pref.MedirAlSeleccionar && LibroVmt.Cad.Conectado) _ = Accion(() => MedirCelda(false));
+            if (dato != null && DatosVista.Any(d => lv.Celda(d) != null) && Vmx.Pref.MedirAlSeleccionar && LibroVmt.Cad.Conectado) _ = Accion(() => MedirCelda(false));
             else if (dato != null && Vmx.Pref.ResaltarEnCad && LibroVmt.Cad.Conectado) _ = Accion(() => ResaltarActual(new List<string>()));
         }
 
@@ -532,6 +575,7 @@ namespace VinculosMetradoExcel
                 badge.Visibility = Visibility.Collapsed;
                 return;
             }
+            if (consolidado) { CabeceraConsolidada(); return; }
             tCelda.Text = dato.Etiqueta;
             tQue.Text = (dato.Partida?.Codigo ?? "—") + " · " + (string.IsNullOrWhiteSpace(dato.Descripcion) ? "—" : dato.Descripcion) + " · " +
                         (string.IsNullOrWhiteSpace(dato.Encabezado) ? "—" : dato.Encabezado) + (string.IsNullOrEmpty(dato.Unidad) ? "" : " (" + dato.Unidad + ")");
@@ -548,6 +592,42 @@ namespace VinculosMetradoExcel
                 if (r.Avisos.Count > 0) s += "\n" + string.Join(" ", r.Avisos);
             }
             tValores.Text = s;
+        }
+
+        /// <summary>Toda la celda: cuántos números tienen objetos, total de objetos y el peor estado de sus sub-celdas.</summary>
+        void CabeceraConsolidada()
+        {
+            var cul = CultureInfo.CurrentCulture;
+            tCelda.Text = dato.Ref;
+            tQue.Text = (dato.Partida?.Codigo ?? "—") + " · " + (string.IsNullOrWhiteSpace(dato.Descripcion) ? "—" : dato.Descripcion) + " · " +
+                        (string.IsNullOrWhiteSpace(dato.Encabezado) ? "—" : dato.Encabezado) + (string.IsNullOrEmpty(dato.Unidad) ? "" : " (" + dato.Unidad + ")");
+            var subs = SubCeldas.ToList();
+            int conRegla = subs.Count(d => lv.Celda(d) != null);
+            var estados = DatosVista.Where(d => lv.Celda(d) != null).Select(d => lv.Estado(d)).ToList();
+            var peor = estados.Count == 0 ? EstadoDato.SinRegla
+                     : estados.Contains(EstadoDato.Difiere) ? EstadoDato.Difiere : estados.Contains(EstadoDato.SinObjetos) ? EstadoDato.SinObjetos
+                     : estados.Contains(EstadoDato.Propuesta) ? EstadoDato.Propuesta : EstadoDato.Ok;
+            badge.Visibility = Visibility.Visible;
+            badge.Background = peor == EstadoDato.SinRegla ? Tema.B("Hover") : Pincel(peor);
+            tBadge.Text = Comparar.Texto(peor).Substring(2);
+            tBadge.Foreground = peor == EstadoDato.SinRegla ? Tema.B("Texto2") : Brushes.Black;
+            int objs = HandlesVista().Count;
+            tValores.Text = "Excel " + dato.Valor.ToString("0.###", cul) + "   ·   " + conRegla + " de " + subs.Count + " números con regla" +
+                            (lv.Celda(dato) != null ? " + listado de la celda" : "") + "   ·   " + objs + " objeto(s)";
+        }
+
+        /// <summary>Objetos de lo que se está viendo (en vista consolidada, de toda la celda), sin repetir.</summary>
+        List<string> HandlesVista()
+        {
+            var hs = new List<string>();
+            foreach (var d in DatosVista)
+            {
+                if (lv.Resultados.TryGetValue(d.Clave, out var r)) hs.AddRange(r.Handles);
+                var c = lv.Celda(d);
+                if (c?.Regla.Handles != null) hs.AddRange(c.Regla.Handles);
+            }
+            hs.AddRange(manuales);
+            return hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         void MostrarPartida()
@@ -589,9 +669,20 @@ namespace VinculosMetradoExcel
                 edMedida.SelectedItem = edMedida.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (Medida)i.Tag == r.Medida);
                 manuales.AddRange(r.Handles ?? new List<string>());
             }
-            tRegla.Text = c == null ? (dato == null ? "Elige una celda del metrado." : "Sin regla: escribe un criterio o designa los objetos en AutoCAD.")
+            ckReferencia.IsChecked = c != null ? c.Regla.Referencia : dato != null && EsCompleja(dato);
+            tRegla.Text = c == null ? (dato == null ? "Elige una celda del metrado."
+                                      : consolidado ? "Toda la celda: lo que designes aquí queda como listado de objetos de la celda entera (solo referencia). Para un número concreto, elígelo arriba."
+                                      : "Sin regla: escribe un criterio o designa los objetos en AutoCAD.")
                                     : (c.Regla.Estado == EstadoRegla.Confirmada ? "✔ Confirmada" : "Propuesta") + " por " + (string.IsNullOrEmpty(c.Regla.Autor) ? "—" : c.Regla.Autor) + " · " + c.Regla.Resumen();
             cargando = false;
+        }
+
+        /// <summary>Celda entera con una fórmula de varios términos o con referencias: comparar la suma de sus objetos con el resultado no tiene sentido.</summary>
+        static bool EsCompleja(DatoXl d)
+        {
+            if (d.Sub != 0 || string.IsNullOrEmpty(d.Formula)) return false;
+            var l = Analizador.Literales(d.Formula);
+            return l == null || l.Count >= 2;
         }
 
         Regla LeerRegla(EstadoRegla estado)
@@ -617,6 +708,7 @@ namespace VinculosMetradoExcel
                 SoloVisibles = previa?.SoloVisibles ?? true,
                 Agregacion = previa?.Agregacion ?? Agregacion.Suma,
                 Decimales = previa?.Decimales ?? -1,
+                Referencia = ckReferencia.IsChecked == true,
                 Estado = estado,
                 Autor = "usuario",
             };
@@ -643,6 +735,7 @@ namespace VinculosMetradoExcel
         {
             objetos.Clear();
             if (dato == null) { tObjetos.Text = "Elige una celda del metrado."; return; }
+            if (consolidado) { ObjetosConsolidados(); return; }
             lv.Resultados.TryGetValue(dato.Clave, out var r);
             var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var cul = CultureInfo.CurrentCulture;
@@ -650,7 +743,7 @@ namespace VinculosMetradoExcel
                 foreach (var o in r.Detalle)
                 {
                     var h = S(o, "Handle");
-                    vistos.Add(h);
+                    if (!vistos.Add(h)) continue;
                     double? m = o.TryGetProperty("medida", out var jm) && jm.ValueKind == JsonValueKind.Number ? jm.GetDouble() : (double?)null;
                     var clase = S(o, "Clase");
                     objetos.Add(new FilaObjeto
@@ -668,19 +761,62 @@ namespace VinculosMetradoExcel
                 : r.Objetos + " objeto(s)" + (nMano > 0 ? " · " + nMano + " a mano" : "") + (r.Objetos > objetos.Count ? " · se muestran " + objetos.Count : "") + ". Doble clic: ir al objeto en AutoCAD.";
         }
 
+        /// <summary>Toda la celda: un solo listado con los objetos de cada número (columna de origen: .1, .2… o "celda").</summary>
+        void ObjetosConsolidados()
+        {
+            var cul = CultureInfo.CurrentCulture;
+            var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool faltan = false;
+            foreach (var d in DatosVista)
+            {
+                var c = lv.Celda(d);
+                if (c == null) continue;
+                var origen = d.Sub > 0 ? "." + d.Sub : "celda";
+                if (lv.Resultados.TryGetValue(d.Clave, out var r) && r.Detalle != null)
+                {
+                    foreach (var o in r.Detalle)
+                    {
+                        var h = S(o, "Handle");
+                        if (!vistos.Add(h)) continue;
+                        double? m = o.TryGetProperty("medida", out var jm) && jm.ValueKind == JsonValueKind.Number ? jm.GetDouble() : (double?)null;
+                        var clase = S(o, "Clase");
+                        objetos.Add(new FilaObjeto
+                        {
+                            Handle = h, Clase = string.IsNullOrEmpty(clase) ? S(o, "Tipo") : ClasesCad.Nombre(clase) ?? clase, Capa = S(o, "Capa"),
+                            Medida = m?.ToString("0.###", cul) ?? "", Origen = origen, AMano = d == dato && manuales.Contains(h, StringComparer.OrdinalIgnoreCase),
+                        });
+                    }
+                }
+                else faltan = true;
+                foreach (var h in (d == dato ? manuales : c.Regla.Handles ?? new List<string>()).Where(h => !vistos.Contains(h)).ToList())
+                {
+                    vistos.Add(h);
+                    objetos.Add(new FilaObjeto { Handle = h, Clase = "(sin medir)", Origen = origen, AMano = d == dato });
+                }
+            }
+            int nums = SubCeldas.Count(d => lv.Celda(d) != null);
+            tObjetos.Text = objetos.Count == 0
+                ? (nums == 0 && lv.Celda(dato) == null ? "Ningún número de la celda tiene objetos. Designa en AutoCAD los objetos de la celda (quedan como listado) o elige un número arriba."
+                                                       : LibroVmt.Cad.Conectado ? "Midiendo…" : "Conecta AutoCAD para ver los objetos.")
+                : objetos.Count + " objeto(s) de toda la celda (" + nums + " número(s) con regla" + (lv.Celda(dato) != null ? " + listado de la celda" : "") + ")" +
+                  (faltan && LibroVmt.Cad.Conectado ? " · midiendo el resto…" : "") + ". Ir a objetos los encuadra todos juntos.";
+        }
+
         static string S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
 
         async Task MedirCelda(bool forzar)
         {
-            if (dato == null || lv?.Celda(dato) == null || !LibroVmt.Cad.Conectado) return;
-            if (!forzar && lv.Resultados.TryGetValue(dato.Clave, out var r0) && r0.Detalle != null) { await ResaltarActual(r0.Handles); return; }
+            if (dato == null || lv == null || !LibroVmt.Cad.Conectado) return;
+            var ds = DatosVista.Where(x => lv.Celda(x) != null).ToList();
+            if (ds.Count == 0) return;
+            if (!forzar && ds.All(x => lv.Resultados.TryGetValue(x.Clave, out var r0) && r0.Detalle != null)) { await ResaltarActual(HandlesVista()); return; }
             int v = version;
-            var d = dato;
-            await lv.Evaluar(new[] { d }, true);
-            if (v != version) return;   // el usuario ya está en otra celda
+            var sel = dato;
+            await lv.Evaluar(ds, true);
+            if (v != version || sel != dato) return;   // el usuario ya está en otra celda
             MostrarCabecera();
             MostrarObjetos();
-            if (lv.Resultados.TryGetValue(d.Clave, out var r)) await ResaltarActual(r.Handles);
+            await ResaltarActual(HandlesVista());
             if (Vmx.Pref.IrAlSeleccionar && forzar == false) await IrA(null, false);   // seguir la celda sin quitarle el foco a Excel
         }
 
@@ -696,9 +832,8 @@ namespace VinculosMetradoExcel
             if (handles == null)
             {
                 if (dato == null) return;
-                if (!lv.Resultados.ContainsKey(dato.Clave)) await MedirCelda(true);
-                handles = lv.Resultados.TryGetValue(dato.Clave, out var r) ? r.Handles : new List<string>();
-                handles = handles.Union(manuales).Distinct().ToList();
+                if (DatosVista.Any(x => lv.Celda(x) != null && !lv.Resultados.ContainsKey(x.Clave))) await MedirCelda(true);
+                handles = HandlesVista();     // en vista consolidada, los de todos los números a la vez
             }
             if (handles.Count == 0) { Estado("La celda no tiene objetos."); return; }
             await LibroVmt.Cad.Ir(handles, traer);

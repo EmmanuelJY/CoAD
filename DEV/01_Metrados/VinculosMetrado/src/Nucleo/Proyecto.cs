@@ -97,12 +97,15 @@ namespace VinculosMetrado
         {
             var porClave = new Dictionary<string, DatoXl>(StringComparer.OrdinalIgnoreCase);
             var porHuella = new Dictionary<string, DatoXl>(StringComparer.OrdinalIgnoreCase);
+            var repetidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in datos)
             {
                 porClave[d.Clave] = d;
                 var kh = d.Hoja + "|" + d.Huella;
-                if (!porHuella.ContainsKey(kh)) porHuella[kh] = d;
+                if (!porHuella.ContainsKey(kh)) porHuella[kh] = d; else repetidas.Add(kh);
             }
+            // una huella que tienen varios datos no dice a cuál ir: no se mueve por ella
+            foreach (var kh in repetidas) porHuella.Remove(kh);
             var union = new Dictionary<CeldaProyecto, DatoXl>();
             var movidos = new List<(CeldaProyecto, string)>();
             var huerfanos = new List<CeldaProyecto>();
@@ -111,6 +114,9 @@ namespace VinculosMetrado
                 var hoja = c.Clave.Contains("!") ? c.Clave.Substring(0, c.Clave.LastIndexOf('!')) : "";
                 porClave.TryGetValue(c.Clave, out var d);
                 if (d != null && (string.IsNullOrEmpty(c.Huella) || d.Huella == c.Huella)) { union[c] = d; continue; }
+                // misma celda con el mismo contenido (partida, elemento y columna): solo cambió el n.º de ocurrencia de la huella
+                // (bloques repetidos como estribo izquierdo y derecho). La clave estable manda: la regla se queda.
+                if (d != null && MismoContenido(c, d)) { c.Huella = d.Huella; union[c] = d; continue; }
                 if (!string.IsNullOrEmpty(c.Huella) && porHuella.TryGetValue(hoja + "|" + c.Huella, out var d2) && !union.Values.Contains(d2))
                 {
                     movidos.Add((c, c.Clave));
@@ -123,6 +129,12 @@ namespace VinculosMetrado
             }
             return (union, movidos, huerfanos);
         }
+
+        static bool MismoContenido(CeldaProyecto c, DatoXl d) =>
+            !string.IsNullOrEmpty(c.Elemento) && c.Regla != null && c.Regla.Sub == d.Sub &&
+            string.Equals(c.Partida ?? "", d.Partida?.Codigo ?? "", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Analizador.Normal(c.Elemento), Analizador.Normal(d.Descripcion), StringComparison.Ordinal) &&
+            string.Equals(Analizador.Normal(c.Encabezado), Analizador.Normal(d.Encabezado), StringComparison.Ordinal);
     }
 
     // ======================================================= informe

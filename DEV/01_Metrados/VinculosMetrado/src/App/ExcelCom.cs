@@ -106,19 +106,7 @@ namespace VinculosMetrado
 
         /// <summary>Cambia el n-ésimo número escrito de una fórmula (=AVERAGE(7.36,6.94) → =AVERAGE(7.36,7.02)).</summary>
         public static string ReemplazarLiteral(string formula, int n, double valor)
-        {
-            int k = 0;
-            var v = valor.ToString("0.####", CultureInfo.InvariantCulture);
-            // mismos números que Analizador.Literales (sin los decimales de ROUND): se recorren en orden
-            var lits = Analizador.Literales(formula);
-            if (lits == null || n < 1 || n > lits.Count) return formula;
-            return Regex.Replace(formula, @"(?<![A-Za-z_$\d.])\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", m =>
-            {
-                if (!double.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) return m.Value;
-                if (k < lits.Count && Math.Abs(Math.Abs(lits[k]) - x) < 1e-12) { k++; return k == n ? v : m.Value; }
-                return m.Value;
-            });
-        }
+            => Analizador.ReemplazarLiteral(formula, n, valor);   // posición exacta de cada número (también con referencias)
 
         public static string TextoComentario(DatoXl d, Regla r, ResultadoEval e, string dwg, double? anterior) =>
             "VinculosMetrado " + DateTime.Now.ToString("yyyy-MM-dd") + "\n" +

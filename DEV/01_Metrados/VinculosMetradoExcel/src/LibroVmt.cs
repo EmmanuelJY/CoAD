@@ -234,7 +234,7 @@ namespace VinculosMetradoExcel
                     var celda = (Excel.Range)ws.Cells[d.Fila, d.Col];
                     if (d.Sub > 0)
                     {
-                        var lits = Analizador.Literales(celda.Formula as string ?? "");
+                        var lits = Analizador.Literales(celda.Formula as string ?? "", true);
                         if (lits != null && d.Sub <= lits.Count) d.Valor = lits[d.Sub - 1];
                     }
                     else if (celda.Value2 is double v) d.Valor = v;
@@ -450,7 +450,7 @@ namespace VinculosMetradoExcel
             foreach (var d in datos.ToList())
             {
                 var c = Celda(d);
-                if (c != null && (!reemplazar || c.Regla.Estado == EstadoRegla.Confirmada)) continue;
+                if (c != null && (!reemplazar || c.Regla.Estado == EstadoRegla.Confirmada || c.Regla.Referencia)) continue;   // un listado de referencia lo armó el usuario
                 Proyecto.Poner(d, Motor.Proponer(d, catalogo, capas, bloques, textos));
                 Resultados.Remove(d.Clave);
                 n++;
@@ -474,7 +474,7 @@ namespace VinculosMetradoExcel
             foreach (var d in datos)
             {
                 var c = Celda(d);
-                if (c == null || (soloConfirmadas && c.Regla.Estado != EstadoRegla.Confirmada)) continue;
+                if (c == null || c.Regla.Referencia || (soloConfirmadas && c.Regla.Estado != EstadoRegla.Confirmada)) continue;
                 if (!Resultados.TryGetValue(d.Clave, out var r) || r.Valor == null) continue;
                 if (Math.Abs(r.Valor.Value - d.Valor) < 1e-9) continue;
                 plan.Add((d, r.Valor.Value, r));
@@ -518,19 +518,7 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Cambia el n-ésimo número escrito de una fórmula (=AVERAGE(7.36,6.94) → =AVERAGE(7.36,7.02)).</summary>
-        public static string ReemplazarLiteral(string formula, int n, double valor)
-        {
-            int k = 0;
-            var v = valor.ToString("0.####", CultureInfo.InvariantCulture);
-            var lits = Analizador.Literales(formula);
-            if (lits == null || n < 1 || n > lits.Count) return formula;
-            return Regex.Replace(formula, @"(?<![A-Za-z_$\d.])\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", m =>
-            {
-                if (!double.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) return m.Value;
-                if (k < lits.Count && Math.Abs(Math.Abs(lits[k]) - x) < 1e-12) { k++; return k == n ? v : m.Value; }
-                return m.Value;
-            });
-        }
+        public static string ReemplazarLiteral(string formula, int n, double valor) => Analizador.ReemplazarLiteral(formula, n, valor);
 
         public string InformeCsv()
         {
