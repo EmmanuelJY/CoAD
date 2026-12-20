@@ -91,6 +91,7 @@ namespace VinculosMetradoExcel
                 switch (metodo)
                 {
                     case "initialize":
+                        try { var ci = (string)p["clientInfo"]?["name"]; if (!string.IsNullOrWhiteSpace(ci)) Cliente.Nombre = ci; } catch { }
                         var pv = (string)p["protocolVersion"];
                         return Ok(id, new JsonObject
                         {

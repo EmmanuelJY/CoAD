@@ -94,6 +94,22 @@ namespace VinculosMetrado
         }
     }
 
+    /// <summary>Cliente MCP que hace los cambios (Claude, Cursor, Codex, Gemini, ChatGPT…): su nombre queda como autor.</summary>
+    public static class Cliente
+    {
+        static string nombre = "ia";
+        /// <summary>Nombre que el cliente envía en initialize (clientInfo.name), limpio y corto; "ia" si no lo envía.</summary>
+        public static string Nombre
+        {
+            get => nombre;
+            set
+            {
+                var s = new string((value ?? "").Trim().ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' || ch == '.' ? ch : '-').ToArray()).Trim('-');
+                nombre = s.Length == 0 ? "ia" : s.Length > 32 ? s.Substring(0, 32) : s;
+            }
+        }
+    }
+
     /// <summary>Estados de revisión de un objeto vinculado (VMX-08), compartidos por el conector, la aplicación y el complemento.</summary>
     public static class Revision
     {
@@ -126,7 +142,7 @@ namespace VinculosMetrado
         public static string Texto(ObjetoVinculado f)
         {
             if (f == null || Normalizar(f.EstadoRevision) == null) return "";
-            var origen = (f.OrigenRevision ?? "").StartsWith("cad") ? " en AutoCAD" : f.OrigenRevision == "ia" ? " por Claude" : f.OrigenRevision == "excel" ? " en Excel" : "";
+            var origen = (f.OrigenRevision ?? "").StartsWith("cad") ? " en AutoCAD" : (f.OrigenRevision ?? "").StartsWith("ia") ? " por " + ((f.OrigenRevision ?? "").Length > 3 ? f.OrigenRevision.Substring(3) : "IA") : f.OrigenRevision == "excel" ? " en Excel" : "";
             var cambio = f.ValorAnterior != null ? ": " + N(f.ValorAnterior) + " → " + N(f.Medida) : "";
             var fecha = f.FechaRevision != null ? " (" + f.FechaRevision.Value.ToString("dd/MM HH:mm") + ")" : "";
             return Icono(f.EstadoRevision) + " " + Normalizar(f.EstadoRevision) + origen + cambio + fecha;

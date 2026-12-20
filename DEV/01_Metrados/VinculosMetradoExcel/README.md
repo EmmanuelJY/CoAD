@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.5: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.6: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -166,13 +166,20 @@ Las reglas, el avance y las notas se guardan como una parte XML personalizada de
 
 **Espejo.** Después de cada guardado se escribe `<libro>.vmx.json` junto al libro, con las mismas reglas, avance y notas (el anterior queda como `.bak`). Se usa solo si el libro no trae la parte XML. Se apaga con `"EspejoJson": false` en `excel.json`.
 
-## Claude dentro de Excel (MCP)
+## IA dentro de Excel (MCP)
 
-El complemento es también un servidor MCP en `http://localhost:7791/mcp`, sobre el libro abierto. Para conectarlo a Claude Code:
+El complemento es también un servidor MCP estándar (Streamable HTTP, solo `localhost`) en `http://localhost:7791/mcp`, sobre el libro abierto. Lo puede usar cualquier cliente IA con MCP por HTTP: el nombre que el cliente envía al conectarse (`clientInfo.name`) queda como autor de sus reglas, notas y marcas (p. ej. `claude-code`, `cursor`, `codex`); si no envía nombre, queda `ia`.
 
-```powershell
-claude mcp add --transport http vmt-excel http://localhost:7791/mcp
-```
+| Cliente | Cómo conectarlo |
+|---|---|
+| Claude Code | `claude mcp add --transport http vmt-excel http://localhost:7791/mcp` |
+| Claude Desktop | Configuración → Conectores → agregar conector personalizado con la URL. |
+| Codex (OpenAI) | `codex mcp add vmt-excel --url http://localhost:7791/mcp`, o en `~/.codex/config.toml`: `[mcp_servers.vmt-excel]` con `url = "http://localhost:7791/mcp"` |
+| Gemini CLI | En `~/.gemini/settings.json`: `"mcpServers": { "vmt-excel": { "httpUrl": "http://localhost:7791/mcp" } }` |
+| Cursor | En `~/.cursor/mcp.json`: `"mcpServers": { "vmt-excel": { "url": "http://localhost:7791/mcp" } }` |
+| VS Code (Copilot) | En `.vscode/mcp.json`: `"servers": { "vmt-excel": { "type": "http", "url": "http://localhost:7791/mcp" } }` |
+
+Los formatos de configuración de cada cliente cambian con sus versiones: si uno no conecta, revisa su documentación de MCP.
 
 | Herramienta | Qué hace |
 |---|---|
@@ -259,6 +266,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.6 | 2026-12-20 | **Cualquier cliente IA:** el autor de reglas, notas y marcas es el nombre del cliente MCP que se conectó (`clientInfo.name`), no siempre `claude`; las descripciones de las herramientas ya no suponen Claude. README con cómo conectar Claude, Codex, Gemini CLI, Cursor y VS Code. |
 | 0.4.5 | 2026-12-20 | **Corrección:** la columna Valor seguía mostrando un valor escrito antes a mano (p. ej. 1.7) aunque Medir trajera otra medida. Ahora, si el objeto tiene medida, Valor la muestra siempre y no se edita; un valor viejo queda solo en el tooltip. `vmt_objeto` rechaza `valor` en objetos con medida. **Procesar objetos:** nueva Medida **Propiedad** con una lista de las propiedades que tienen número (con un ejemplo de valor) y el botón **Usar esta medida en la regla**, que la guarda en las reglas que usan esos objetos y vuelve a medir. Requiere el conector VinculosMetrado 0.2.4 (`/api/propiedades`). |
 | 0.4.4 | 2026-12-19 | Resuelve [MEJORAS_PENDIENTES.md](MEJORAS_PENDIENTES.md) VMX-08 y VMX-09. **Columna única Valor** en **Objetos vinculados**: medida en vivo o, si no se puede medir, la última guardada (gris); un número escrito fija el valor extraído y vacío vuelve a la medida. **Cambios aprobados desde AutoCAD** (con el conector VinculosMetrado 0.2.3): el complemento da al conector un índice handle → celdas. En la pestaña CoAD se elige **Con confirmación** o **Desactivado** y se ve la celda y el estado del objeto seleccionado. Al editar un objeto vinculado, AutoCAD pregunta Aprobar, Pendiente u Omitir (Enter repite la última). La ficha guarda el estado y la medida anterior, y la celda se vuelve a medir. Estado en el panel (columna y menú), en `vmt_estado` (`cambiosAprobados`), en `vmt_celdas` y en `vmt_objeto` (`estadoRevision`). |
 | 0.4.3 | 2026-12-19 | Resuelve [MEJORAS_PENDIENTES.md](MEJORAS_PENDIENTES.md) VMX-06 y VMX-07. **Ficha por objeto:** cada objeto vinculado guarda en el libro lo leído del dibujo (objeto, capa, medida y texto visible) y, en la lista **Objetos vinculados**, las columnas editables **Valor** (el que sacas del objeto, p. ej. 3.15 de `Variable 1,3-5`) y **Comentario**. Sin AutoCAD la lista se ve con lo guardado (tooltip con el texto y la fecha). Claude las llena con `vmt_objeto` o con `objetos[]` en `vmt_regla_poner`, y las lee en `vmt_celdas`. **Dibujo distinto:** si AutoCAD tiene abierto otro DWG que el del libro, un aviso lo dice, comprueba una muestra de handles (misma capa y clase = versión del mismo archivo) y ofrece **Usar este dibujo** o **Mantener el original**; mientras tanto se mide en vivo sin pisar lo guardado. El DWG del libro ya no cambia solo al guardar. Requiere el conector VinculosMetrado 0.2.2 para leer el texto de los objetos. |

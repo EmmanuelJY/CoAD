@@ -128,6 +128,7 @@ namespace VinculosMetrado
                 switch (metodo)
                 {
                     case "initialize":
+                        try { var ci = (string)p["clientInfo"]?["name"]; if (!string.IsNullOrWhiteSpace(ci)) Cliente.Nombre = ci; } catch { }
                         var pv = (string)p["protocolVersion"];
                         return Ok(id, new JsonObject
                         {
@@ -334,7 +335,7 @@ namespace VinculosMetrado
                     {
                         var d = s.DatoPorClave(k) ?? throw new ArgumentException("Celda no válida: " + k);
                         var r = a.GetProperty("regla").Deserialize<Regla>(ClienteCad.Json);
-                        r.Autor = "claude"; r.Sub = d.Sub;
+                        r.Autor = Cliente.Nombre; r.Sub = d.Sub;
                         r.Estado = B(a, "confirmar") ? EstadoRegla.Confirmada : EstadoRegla.Propuesta;
                         if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
                         s.PonerRegla(d, r);

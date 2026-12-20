@@ -28,7 +28,7 @@ namespace VinculosMetradoExcel
             "Cada celda del metrado puede tener una REGLA POR CRITERIO (capas, clases DXF, bloques, zona, texto cercano, objetos fijos por handle) y una medida (Longitud, Area, Volumen, Conteo, Valor, Propiedad). " +
             "No busques objetos cuyo valor se parezca al del Excel: decide por criterio qué objetos son la fuente. " +
             "Flujo: vmt_estado → vmt_partidas → vmt_celdas(partida) → vmt_clases / vmt_capas para conocer el dibujo → vmt_regla_poner → vmt_probar. " +
-            "Las reglas que pongas quedan 'Propuesta' con autor claude; el usuario las revisa y confirma en el panel. Este servidor no escribe en las celdas. " +
+            "Las reglas que pongas quedan 'Propuesta' con el nombre de tu cliente MCP como autor; el usuario las revisa y confirma en el panel. Este servidor no escribe en las celdas. " +
             "Celdas: 'F31', 'F31.2' (2.º número dentro de la fórmula) o 'Hoja!F31'. Patrones de capa: * ? , ! =.";
 
         static JsonObject Obj(params (string n, string tipo, string desc)[] props) => ObjReq(null, props);
@@ -112,7 +112,7 @@ namespace VinculosMetradoExcel
                 f.ValorExtraido = jv.ValueKind == JsonValueKind.Number ? jv.GetDouble()
                     : jv.ValueKind == JsonValueKind.String && double.TryParse(jv.GetString().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
             if (j.TryGetProperty("comentario", out var jc)) f.Comentario = jc.ValueKind == JsonValueKind.String ? jc.GetString().Trim() : "";
-            if (j.TryGetProperty("estadoRevision", out var je)) f.Marcar(je.ValueKind == JsonValueKind.String ? je.GetString() : null, "ia", false);
+            if (j.TryGetProperty("estadoRevision", out var je)) f.Marcar(je.ValueKind == JsonValueKind.String ? je.GetString() : null, "ia:" + Cliente.Nombre, false);
         }
 
         static void Refrescar() { try { Vmx.Panel?.Mostrar(); } catch { } }
@@ -209,7 +209,7 @@ namespace VinculosMetradoExcel
                         var c = lv.Celda(d);
                         if (c != null && c.Regla.Estado == EstadoRegla.Confirmada && !B(a, "reemplazarConfirmada")) { res.Add(new { celda = d.Etiqueta, omitida = "ya tiene una regla confirmada" }); continue; }
                         var r = a.GetProperty("regla").Deserialize<Regla>(ClienteCad.Json);
-                        r.Autor = "claude"; r.Sub = d.Sub; r.Estado = EstadoRegla.Propuesta;
+                        r.Autor = Cliente.Nombre; r.Sub = d.Sub; r.Estado = EstadoRegla.Propuesta;
                         if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
                         var fichas = a.TryGetProperty("objetos", out var jo) && jo.ValueKind == JsonValueKind.Array
                             ? jo.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && x.TryGetProperty("handle", out var jh) && jh.ValueKind == JsonValueKind.String).ToList()
@@ -256,7 +256,7 @@ namespace VinculosMetradoExcel
                     if (S(a, "partida") == null && L(a, "celdas").Count == 0) throw new ArgumentException("Indica partida o celdas.");
                     var ds = Seleccion(lv, a);
                     int n = await lv.Proponer(ds, B(a, "reemplazar"));
-                    foreach (var d in ds) { var c = lv.Celda(d); if (c != null && c.Regla.Estado == EstadoRegla.Propuesta && string.IsNullOrEmpty(c.Regla.Autor)) c.Regla.Autor = "claude"; }
+                    foreach (var d in ds) { var c = lv.Celda(d); if (c != null && c.Regla.Estado == EstadoRegla.Propuesta && string.IsNullOrEmpty(c.Regla.Autor)) c.Regla.Autor = Cliente.Nombre; }
                     if (n > 0) lv.Guardar();
                     Refrescar();
                     return n + " regla(s) propuesta(s)";
@@ -316,7 +316,7 @@ namespace VinculosMetradoExcel
                     if (c == null)
                     {
                         if (!lv.Datos.ContainsKey(d.Clave)) lv.Datos[d.Clave] = d;
-                        c = lv.Proyecto.Poner(d, new Regla { PorCriterio = false, Handles = new List<string> { h }, Autor = "claude", Estado = EstadoRegla.Propuesta, Medida = d.MedidaSugerida, Fecha = DateTime.Now });
+                        c = lv.Proyecto.Poner(d, new Regla { PorCriterio = false, Handles = new List<string> { h }, Autor = Cliente.Nombre, Estado = EstadoRegla.Propuesta, Medida = d.MedidaSugerida, Fecha = DateTime.Now });
                         lv.Resultados.Remove(d.Clave);
                     }
                     else if (!deLaCelda)
@@ -324,7 +324,7 @@ namespace VinculosMetradoExcel
                         if (c.Regla.Estado == EstadoRegla.Confirmada) throw new InvalidOperationException("La regla de " + d.Etiqueta + " está confirmada y el objeto " + h + " no es de la celda; pide al usuario que lo agregue en el panel.");
                         if (c.Regla.Handles == null) c.Regla.Handles = new List<string>();
                         c.Regla.Handles.Add(h);
-                        c.Regla.Autor = "claude";
+                        c.Regla.Autor = Cliente.Nombre;
                         lv.Resultados.Remove(d.Clave);
                     }
                     PonerFicha(c, h, a);
@@ -337,7 +337,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_nota", Titulo = "Nota de VMT",
-                Descripcion = "Agrega una entrada nueva al historial de notas de VMT de una celda (no pisa las anteriores; admite markdown), o con texto vacío borra todas las notas de la celda. Se guarda dentro del libro con autor claude; no se ve en la hoja.",
+                Descripcion = "Agrega una entrada nueva al historial de notas de VMT de una celda (no pisa las anteriores; admite markdown), o con texto vacío borra todas las notas de la celda. Se guarda dentro del libro con el nombre de tu cliente MCP como autor; no se ve en la hoja.",
                 Esquema = ObjReq(new[] { "celda" }, ("celda", "string", "Celda"), ("texto", "string", "Texto de la nota en markdown (vacío = borrar todas las notas de la celda)"),
                                  ("titulo", "string", "Título corto de la entrada (opcional)"), ("tipo", "string", "Revisión, Observación, Supuesto, Pendiente, Referencia o Medición (opcional)")),
                 Ejecutar = async a =>
@@ -347,8 +347,8 @@ namespace VinculosMetradoExcel
                     var d = lv.DatoPorClave(S(a, "celda"), false) ?? throw new ArgumentException("Celda no válida.");
                     var clave = d.Hoja + "!" + d.Ref;      // las notas son de la celda entera, como en el panel
                     var texto = S(a, "texto") ?? "";
-                    if (string.IsNullOrWhiteSpace(texto)) lv.PonerNota(clave, "", "claude");
-                    else lv.AgregarNota(clave, S(a, "titulo"), TiposNota.Todos.FirstOrDefault(t => string.Equals(t, S(a, "tipo"), StringComparison.OrdinalIgnoreCase)) ?? TiposNota.Observacion, texto, "claude");
+                    if (string.IsNullOrWhiteSpace(texto)) lv.PonerNota(clave, "", Cliente.Nombre);
+                    else lv.AgregarNota(clave, S(a, "titulo"), TiposNota.Todos.FirstOrDefault(t => string.Equals(t, S(a, "tipo"), StringComparison.OrdinalIgnoreCase)) ?? TiposNota.Observacion, texto, Cliente.Nombre);
                     Refrescar();
                     return string.IsNullOrWhiteSpace(texto) ? "Notas borradas." : "Nota agregada en " + d.Ref + " (" + (lv.Nota(clave)?.Entradas.Count ?? 0) + " en el historial).";
                 },

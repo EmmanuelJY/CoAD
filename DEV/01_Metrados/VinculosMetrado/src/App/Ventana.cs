@@ -575,7 +575,7 @@ namespace VinculosMetrado
                 mcp = new ServidorMcp(Herramientas.Crear(s, async d => { await Dispatcher.InvokeAsync(() => Mostrar(d)); }, DesdeCad),
                     async f => await await Dispatcher.InvokeAsync(f), App.Log);
                 mcp.Iniciar(pref.PuertoMcp);
-                tbMcp.Text = "MCP para Claude: " + mcp.Url;
+                tbMcp.Text = "MCP (Claude, Codex, Gemini, Cursor…): " + mcp.Url;
                 tbMcp.ToolTip = "claude mcp add --transport http vinculos-metrado " + mcp.Url;
             }
             catch (Exception ex) { tbMcp.Text = "MCP no disponible (puerto " + pref.PuertoMcp + "): " + ex.Message; }
