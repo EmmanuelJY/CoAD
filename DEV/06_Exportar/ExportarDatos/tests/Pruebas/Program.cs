@@ -5,7 +5,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Markup;
 using ExportarDatos;
+using ExportarDatos.Interfaz;
 
 static class Program
 {
@@ -15,6 +18,7 @@ static class Program
     static Item It(string t, double? n, double x, double y, object id = null, double[] contorno = null) =>
         new Item { Texto = t, Numero = n, X = x, Y = y, Id = id ?? Guid.NewGuid(), Contorno = contorno };
 
+    [STAThread]
     static int Main(string[] args)
     {
         // ---- Patrones (sintaxis común CoAD)
@@ -163,6 +167,37 @@ static class Program
         }
         var vieja = Plantilla.FromJson("{ \"Nombre\": \"x\", \"Columnas\": [ { \"Nombre\": \"a\" } ], }");
         Ok(vieja.Columnas[0].Reglas != null && vieja.Salida != null && vieja.Acciones != null, "plantilla incompleta se completa");
+
+        // ---- Interfaz WPF: XAML válido en tema oscuro y claro + todos los controles presentes
+        foreach (var oscuro in new[] { true, false })
+        {
+            var host = new System.Windows.Controls.UserControl();
+            VentanaXaml.AplicarRecursos(host.Resources, oscuro);
+            FrameworkElement raiz = null;
+            try { raiz = (FrameworkElement)XamlReader.Parse(VentanaXaml.Construir()); }
+            catch (Exception ex) { Ok(false, "XAML (" + (oscuro ? "oscuro" : "claro") + "): " + ex.Message + " -> " + ex.InnerException?.Message); continue; }
+            host.Content = raiz;
+            string[] nombres = {
+                "cboPlantilla", "btnGuardar", "btnNueva", "btnMenu", "lblMod", "rbLotes", "rbConjunto",
+                "navPlantilla", "navColumnas", "navSalida", "navAcciones", "navLisp", "lblEstado",
+                "secPlantilla", "secColumnas", "secSalida", "secAcciones", "secLisp",
+                "txtDesc", "lblModo", "btnPlDuplicar", "btnPlRenombrar", "btnPlGuardarComo", "btnPlAbrir", "btnPlEliminar", "btnPlCarpeta", "btnPlEjemplos",
+                "gCols", "btnColObjeto", "btnColVacia", "btnColDup", "btnColQuitar", "btnColSubir", "btnColBajar",
+                "panelDetalle", "lblColSel", "subObjetos", "subDato", "subVarios", "pagObjetos", "pagDato", "pagVarios",
+                "btnReglaMas", "btnReglaObj", "btnReglaQuitar", "rbTodas", "rbAlguna", "gReglas",
+                "cboProp", "btnMenuProp", "btnLeerObj", "lblAyudaProp", "txtFactor", "txtDecimales", "txtPrefijo", "txtSufijo",
+                "cboProceso", "txtSep", "lblAyudaProceso", "cboOrden", "chkDesplegar", "chkGuia", "chkPorElemento", "cboAsoc",
+                "cboFormato", "cboSepSalida", "txtAltura", "txtRuta", "btnRuta",
+                "chkVista", "chkEncab", "chkLote", "chkComa", "chkOrdenGuia", "chkAgregar", "chkAbrir", "chkResaltar", "chkSeleccion",
+                "chkAplicarAcc", "btnAccMas", "btnAccQuitar", "btnAccSubir", "btnAccBajar", "gAcc", "lblAyudaAcc",
+                "btnLispAgregar", "btnLispQuitar", "btnLispCargar", "btnLispEjemplos", "btnLispGuia", "lstLisp",
+                "gPreview", "lblPreviewInfo", "btnPrevActualizar", "btnPrevCopiar", "btnPrevLimpiar",
+                "btnExportar", "btnProbar", "btnUltimo", "btnDiag", "btnAyuda", "lblPaso"
+            };
+            bool todos = true;
+            foreach (var n in nombres) if (raiz.FindName(n) == null) { todos = false; Ok(false, "falta control " + n); }
+            Ok(todos, "XAML controles completos (" + (oscuro ? "oscuro" : "claro") + ")");
+        }
 
         Console.WriteLine($"Pruebas: {total - fallos}/{total} correctas");
         return fallos == 0 ? 0 : 1;

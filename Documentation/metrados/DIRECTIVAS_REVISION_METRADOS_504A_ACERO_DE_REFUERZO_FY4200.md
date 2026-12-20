@@ -152,7 +152,8 @@ Cada celda marcada lleva un comentario que explica el motivo.
 - **Celdas cambiadas:** no llevan color. Llevan un comentario con la fórmula anterior, el valor del plano y la confianza.
 - **Celdas confirmadas por despiece acotado:** no llevan color. Llevan un comentario con el despiece que las confirma.
 
-Los comentarios se escriben desde un script guardado en UTF-8 con BOM. Sin el BOM, Windows PowerShell 5.1 rompe las tildes (por ejemplo, "RevisiÃ³n").
+- En modalidad **Complementos VM** (`VMX 0.4.3` + `VMT 0.2.2`): la revisión es **celda por celda** sobre cada dato de entrada que alimenta el cálculo. Cada celda afectada, con supuesto o pendiente lleva **su propia nota `vmt_nota` independiente** (nunca agrupada en una fila vecina aunque compartan el mismo problema), con `titulo`, `tipo` (`Revisión` en azul/verde, `Supuesto` en naranja, `Pendiente` en amarillo/rojo sin resolver, `Referencia`/`Observación` en confirmaciones) y formato **Markdown**, retirando los comentarios incrustados clásicos de Excel dentro de `504.A` y conservando intactos los colores de sombreado. Toda celda/sub-celda de dato directo que requiera información del DWG queda vinculada a su objeto exacto —guardando en su **ficha por objeto (`vmt_objeto`)** el **`valor` extraído** y un **`comentario` breve** visible incluso sin AutoCAD abierto (especialmente en cotas con texto sobreescrito como `VAR 4.55-<>` o `H/2`), usando `Propiedad = Medicion`, sub-celdas incluso en fórmulas con referencias (`F373.1`/`I408.1`) y **`referencia = true` ("Solo referencia")** cuando convenga listar los objetos de sustento de una fórmula compleja sin forzar sub-celdas—; si el plano no trae cota u objeto directo dentro de `_SUSTENTOS`, se crea el objeto auxiliar de apoyo (`DIMENSION` / polilínea en capa `00-MTR`, estilos `_LAYSINC`, sobre `*_MTR.dwg`) y se vincula a esa celda exacta para validar o corregir el criterio con el revisor.
+- En modalidad **Tradicional**, los comentarios se escriben desde un script guardado en UTF-8 con BOM. Sin el BOM, Windows PowerShell 5.1 rompe las tildes (por ejemplo, "RevisiÃ³n").
 
 ## 6. Índice de confianza
 
@@ -199,6 +200,10 @@ Niveles: ALTA ≥ 0.85, MEDIA ≥ 0.50, BAJA < 0.50.
   - El azul de "no verificado" de la revisión (longitudes de distribución, cantidades fijas, "veces") pasó a amarillo, porque en este modo el azul solo significa reemplazado.
 ## Historial
 
+- 2026-12-19: se alinea `504.A` con **`VMX 0.4.3` / `VMT 0.2.2`**: fichas persistentes por objeto (`vmt_objeto` con `valor` extraído y `comentario` orientador visibles sin DWG abierto) y aviso automático de dibujo distinto.
+- 2026-12-19: se alinea `504.A` con **`VMX 0.4.2`**: vista consolidada **Toda la celda**, modo **Solo referencia** (`referencia = true`) para listados en fórmulas complejas y sub-celdas en fórmulas que mezclan literales y referencias (`F373.1`, `I408.1`, etc.).
+- 2026-12-19: se refuerza la modalidad VM en `504.A`: creación de objetos auxiliares en `00-MTR` (`_LAYSINC`) cuando una celda requiere un dato geométrico sin cota directa en `_SUSTENTOS` (para validar/corregir supuestos visualmente en CAD) y **notas `vmt_nota` estrictamente independientes por cada celda** vinculadas al objeto exacto del problema.
+- 2026-12-19: se alinea la partida `504.A` con **`VMX 0.4.0` / `VMT 0.2.1`**: notas estructuradas por historial (`vmt_nota` con `titulo`, `tipo` alineado a la paleta de 5 colores y Markdown), retiro de comentarios incrustados clásicos manteniendo sombreado, vinculación exclusiva a celdas/sub-celdas de dato directo y uso de `Propiedad = Medicion` en cotas con texto sobreescrito.
 - 2026-12-18: se integra la modalidad **Complementos VM**, el flujo directo sobre los recuadros **`_SUSTENTOS`** (con verificación previa y reporte de saturación) y los estilos de anotación de **`_LAYSINC`** (referenciando `DIRECTIVAS_GENERALES_METRADOS.md` §§1.3 y 1.4).
 
 - 2026-12-12: se adopta la clasificación de 5 colores en modo actualización (azul directo, verde fila insertada, naranja calculado/supuesto, amarillo sin verificar y rojo alerta/sobrante).

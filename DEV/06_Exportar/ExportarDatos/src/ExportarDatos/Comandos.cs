@@ -29,10 +29,10 @@ namespace ExportarDatos
         // ------------------------------------------------------------- comandos
 
         [CommandMethod("EXD", CommandFlags.Modal)]
-        public void Paleta()
+        public void VentanaPrincipal()
         {
-            try { Interfaz.Paleta.Mostrar(); }
-            catch (System.Exception ex) { Decir("\nEXD: no se pudo abrir la paleta: " + ex.Message); }
+            try { Interfaz.Ventana.Mostrar(); }
+            catch (System.Exception ex) { Decir("\nEXD: no se pudo abrir la ventana: " + ex.Message); }
         }
 
         [CommandMethod("EXDCONJUNTO", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.Redraw)]
@@ -164,11 +164,11 @@ namespace ExportarDatos
             }
         }
 
-        /// <summary>Uso interno de la paleta: designar un objeto de muestra y elegir propiedades.</summary>
+        /// <summary>Uso interno de la ventana: designar un objeto de muestra y elegir propiedades.</summary>
         [CommandMethod("EXDTOMAR", CommandFlags.Modal)]
         public void Tomar()
         {
-            try { Interfaz.Paleta.Tomar(); }
+            try { Interfaz.Ventana.Tomar(); }
             catch (System.Exception ex) { Decir("\nEXDTOMAR: " + ex.Message); }
         }
 
@@ -183,7 +183,7 @@ namespace ExportarDatos
         public void Ayuda()
         {
             Decir("\n--- ExportarDatos " + Plugin.Version + " (plantilla activa: " + Estado.Actual?.Nombre + ") ---" +
-                  "\nEXD            Paleta para crear y editar plantillas de exportación" +
+                  "\nEXD            Ventana para crear y editar plantillas de exportación" +
                   "\nEXDLOTES       Exporta por lotes: cada selección + Enter es una fila; Enter vacío termina" +
                   "\nEXDCONJUNTO    Exporta una sola selección (Enter sin designar = todo el espacio actual)" +
                   "\nEXDEXPORTAR    Exporta con el modo guardado en la plantilla" +
@@ -230,6 +230,7 @@ namespace ExportarDatos
                     foreach (var a in r.Avisos) Decir("\n  Aviso: " + a);
                     if (r.Filas.Count == 0) { Decir("\nEXD: ningún objeto cumplió los filtros de las columnas. Pruebe EXDDIAG para ver por qué."); return; }
                     Decir("\nEXD: prueba con " + lotes.Count + " lote(s), " + r.FilasPrincipales + " fila(s).");
+                    Interfaz.Ventana.NotificarResultado(r);
                     Interfaz.VistaPrevia.Mostrar(r, p, soloVer: true, titulo: "Prueba (no se guardó nada)");
                     return;
                 }
@@ -380,6 +381,7 @@ namespace ExportarDatos
                 Estado.UltimoArchivo = destino;
             }
             Estado.Ultimo = r;
+            Interfaz.Ventana.NotificarResultado(r);
 
             int det = r.Filas.Count - r.FilasPrincipales;
             Decir("\nEXD: " + r.Lotes + " lote(s), " + r.FilasPrincipales + " fila(s)" + (det > 0 ? " + " + det + " de detalle" : "") + ", " + r.Objetos + " objeto(s) → " + destino);

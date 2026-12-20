@@ -1,8 +1,8 @@
-﻿# ExportarDatos v1.2.0: exporta datos de objetos a CSV, Excel, JSON o tabla, por conjunto o por lotes
+﻿# ExportarDatos v1.3.0: exporta datos de objetos a CSV, Excel, JSON o tabla, por conjunto o por lotes
 
 ## Qué hace
 
-Plugin .NET para AutoCAD y Civil 3D con pestaña **CoAD** en la cinta y paleta **Exportar datos** (`EXD`). Lee datos de los objetos designados y los escribe en un archivo, una fila por lote. Cada **columna** es un dato: un filtro apilable de reglas decide qué objetos del lote la alimentan y una **propiedad** decide qué se lee (capa, longitud, área, texto, atributo, propiedad de bloque dinámico, propiedad de Civil 3D, etc.). Cuando una columna tiene varios elementos en el lote, se procesan (suma, promedio, lista, únicos, conteo…) y se pueden **desplegar** en filas de detalle bajo la fila del lote. Después de exportar, las **acciones** modifican los objetos exportados (colores alternos, capa, multileader) o llaman a funciones **LISP** propias. Todo se guarda en **plantillas** reutilizables.
+Plugin .NET para AutoCAD y Civil 3D con pestaña **CoAD** en la cinta y ventana independiente **Exportar datos** (`EXD`). Lee datos de los objetos designados y los escribe en un archivo, una fila por lote. Cada **columna** es un dato: un filtro apilable de reglas decide qué objetos del lote la alimentan y una **propiedad** decide qué se lee (capa, longitud, área, texto, atributo, propiedad de bloque dinámico, propiedad de Civil 3D, etc.). Cuando una columna tiene varios elementos en el lote, se procesan (suma, promedio, lista, únicos, conteo…) y se pueden **desplegar** en filas de detalle bajo la fila del lote. Después de exportar, las **acciones** modifican los objetos exportados (colores alternos, capa, multileader) o llaman a funciones **LISP** propias. Todo se guarda en **plantillas** reutilizables.
 
 **Por qué plugin y no LISP**: la interfaz con listas editables, pestañas, vista previa y la cinta no se pueden hacer bien con DCL; el XLSX se escribe sin Excel; y desde .NET se leen propiedades de Civil 3D por reflexión. La conexión con LISP se mantiene en los dos sentidos: funciones LISP de transformación y funciones `exd-*` para un LISP maestro.
 
@@ -17,23 +17,23 @@ Plugin .NET para AutoCAD y Civil 3D con pestaña **CoAD** en la cinta y paleta *
    ```
    powershell -ExecutionPolicy Bypass -File Compilar.ps1
    ```
-2. `Instalar.bat` copia `ExportarDatos.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` (sin administrador). Al abrir AutoCAD aparece `ExportarDatos 1.2.0 cargado…` y la pestaña **CoAD** en la cinta. Si sale el aviso de archivo sin firmar, elija **Cargar siempre**.
+2. `Instalar.bat` copia `ExportarDatos.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` (sin administrador). Al abrir AutoCAD aparece `ExportarDatos 1.3.0 cargado…` y la pestaña **CoAD** en la cinta. Si sale el aviso de archivo sin firmar, elija **Cargar siempre**.
 3. Para probar sin instalar: `NETLOAD` → `build\bin\2026\ExportarDatos.dll`.
 
 ## Uso
 
-**Ejecución rápida** (pestaña **CoAD** de la cinta, como el panel de cotas de Anotar): lista de plantillas, modo (Por lotes / Conjunto), formato y los interruptores **Vista previa**, **Abrir archivo** y **Acciones**; **Ejecutar** exporta enseguida. Los cambios hechos ahí valen para la sesión; **Guardar plantilla** (`EXDGUARDAR`) los conserva. **Configurar** abre la paleta.
+**Ejecución rápida** (pestaña **CoAD** de la cinta, como el panel de cotas de Anotar): lista de plantillas, modo (Por lotes / Conjunto), formato y los interruptores **Vista previa**, **Abrir archivo** y **Acciones**; **Ejecutar** exporta enseguida. Los cambios hechos ahí valen para la sesión; **Guardar plantilla** (`EXDGUARDAR`) los conserva. **Configurar** abre la ventana.
 
-La paleta sigue el orden de uso: pestañas numeradas, una línea azul abajo con el siguiente paso y una explicación del modo elegido. La primera vez abre flotante de unos 500 × 900 px; **☰ → Restablecer tamaño de la paleta** la devuelve a ese tamaño.
+La ventana independiente (`EXD`, WPF, no acoplada, redimensionable y con tema claro/oscuro según `COLORTHEME`) recuerda su posición y tamaño; **☰ → Restablecer tamaño** la devuelve a su tamaño inicial. Organiza la configuración en una barra lateral (**Plantilla**, **Columnas**, **Salida**, **Acciones**, **LISP**), muestra las columnas arriba con su detalle (**Objetos**, **Dato**, **Varios elementos**) debajo en dos recuadros con desplazamiento, y una **Vista previa** en vivo abajo (estructura en tiempo real o lectura directa del dibujo con **Leer dibujo**).
 
-1. `EXD` (o **CoAD → Exportar datos**) abre la paleta. Elija una plantilla o pulse **Nueva**. Elija el modo: **Por lotes** o **Conjunto**.
-2. En **1 · Columnas** agregue los datos; lo más rápido es **+ Desde objeto…** (designe un objeto y elija el dato). Para la columna seleccionada:
+1. `EXD` (o **CoAD → Exportar datos**) abre la ventana. Elija una plantilla o pulse **Nueva**. Elija el modo: **Por lotes** o **Conjunto**.
+2. En **Columnas** agregue los datos; lo más rápido es **+ Desde objeto…** (designe un objeto y elija el dato). Para la columna seleccionada, en el panel derecho:
    - **Objetos**: reglas `Propiedad · Operador · Valor` que se apilan (todas o alguna). **Desde objeto…** crea reglas con los valores de un objeto de muestra.
    - **Dato**: la propiedad a exportar. **Leer de objeto…** lista todas las propiedades de un objeto con su valor (atributos, bloques dinámicos, Civil 3D, .NET).
    - **Varios elementos**: proceso (Lista, Únicos, Suma, Cantidad…, con su explicación), orden, **Desplegar**, **Columna guía** y **Una fila por elemento guía**.
-3. En **2 · Salida** elija formato, archivo y opciones. Guarde la plantilla (**Guardar** o Ctrl+S).
-4. Opcional: en **3 · Acciones** lo que debe pasar con los objetos exportados, y en **4 · LISP** sus funciones propias.
-5. **Probar** (`EXDPROBAR`) designa como al exportar y muestra la tabla sin guardar ni modificar nada.
+3. En **Salida** elija formato, archivo y opciones. Guarde la plantilla (**Guardar** o Ctrl+S).
+4. Opcional: en **Acciones** lo que debe pasar con los objetos exportados, y en **LISP** sus funciones propias.
+5. **Leer dibujo** (en la vista previa inferior) muestra datos reales de la selección o el espacio actual sin salir de la ventana; **Probar** (`EXDPROBAR`) designa como al exportar y muestra la tabla sin guardar ni modificar nada.
 6. **▶ Exportar** usa el modo de la plantilla. Por lotes: designe el lote 1, Enter, el lote 2, Enter… Enter sin designar termina; `D` (Deshacer) quita el último lote. Conjunto: una sola selección (o la ya hecha); Enter sin designar = todo el espacio actual.
 7. Revise la **vista previa** y pulse **Guardar y aplicar acciones**. Todo el comando (acciones incluidas) se deshace con un solo `U`.
 
@@ -41,7 +41,7 @@ La paleta sigue el orden de uso: pestañas numeradas, una línea azul abajo con 
 
 | Comando | Qué hace |
 |---|---|
-| `EXD` | Paleta: plantillas, columnas, filtros, acciones, salida y LISP. |
+| `EXD` | Ventana independiente: plantillas, columnas, filtros, acciones, salida, LISP y vista previa en vivo. |
 | `EXDLOTES` | Exporta por lotes con la plantilla activa. |
 | `EXDCONJUNTO` | Exporta una sola selección con la plantilla activa. |
 | `EXDEXPORTAR` | Exporta con el modo guardado en la plantilla. |
@@ -54,7 +54,7 @@ La paleta sigue el orden de uso: pestañas numeradas, una línea azul abajo con 
 | `EXDCARGARLISP` | Carga los archivos LISP de la plantilla. |
 | `EXDCINTA` | Vuelve a crear la pestaña CoAD si desapareció. |
 | `EXDAYUDA` | Lista de comandos y funciones LISP. |
-| `EXDTOMAR` | Uso interno de la paleta (designar un objeto de muestra). |
+| `EXDTOMAR` | Uso interno de la ventana (designar un objeto de muestra). |
 
 Funciones LISP para un LISP maestro: `(exd-plantilla "nombre")`, `(exd-lista)`, `(exd-exportar ss [ruta])`, `(exd-exportar (list ss1 ss2) [ruta])`, `(exd-iniciar ["plantilla"])`, `(exd-agregar ss)`, `(exd-terminar [ruta])`, `(exd-valores ss)`. Detalle en [GUIA_LISP.md](GUIA_LISP.md).
 
@@ -116,8 +116,8 @@ El plugin no guarda nada en el dibujo. Las plantillas y la última plantilla usa
 
 ## Pruebas
 
-- `tests/Pruebas` (55 pruebas, se ejecutan en `Compilar.ps1`): sintaxis de búsqueda, números en textos, orden natural, armado de filas por lotes con guía y detalle, procesos, asociación Dentro / más cercano, CSV con comillas y agregar, XLSX válido (XML bien formado), archivo bloqueado, JSON, plantillas de ejemplo ida y vuelta.
-- Compila para AutoCAD 2025, 2026 y 2027 (2026-12-11).
+- `tests/Pruebas` (57 pruebas, se ejecutan en `Compilar.ps1`): sintaxis de búsqueda, números en textos, orden natural, armado de filas por lotes con guía y detalle, procesos, asociación Dentro / más cercano, CSV con comillas y agregar, XLSX válido (XML bien formado), archivo bloqueado, JSON, plantillas de ejemplo ida y vuelta, y validación del XAML de la ventana WPF en tema oscuro y claro.
+- Compila para AutoCAD 2025, 2026 y 2027 sin advertencias (2026-12-20).
 - Prueba en Civil 3D 2026 (2026-12-11, dibujo nuevo): carga del plugin, pestaña CoAD en la cinta, paleta, `-EXD` por lotes con ventana, funciones `exd-iniciar/agregar/terminar`, `exd-exportar`, `exd-valores`, `exd-plantilla`, `exd-lista`; salida CSV, XLSX y JSON; suma con detalle desplegado, únicos, atributo de bloque, Dentro de polilínea; acciones Multileader, Capa y LISP (`EXD-COLORES`, `EXD-CLASIFICAR` con columna de resultado, `EXD-MLEADER`, función propia con parámetro). La lista de argumentos que recibe la función LISP se verificó tal como la documenta GUIA_LISP.md.
 - Corregido en esa prueba: los pares de la lista de argumentos a LISP se armaban mal (error «extra :LE element in reslist»); los errores de una función LISP ahora muestran el mensaje real.
 - Sin probar: AutoCAD 2025/2027, EXDCONJUNTO y EXDLOTES con selección manual en pantalla, salida Tabla y Portapapeles, maestro `EXDMARCOS`.
@@ -141,7 +141,8 @@ El plugin no guarda nada en el dibujo. Las plantillas y la última plantilla usa
 | `src/ExportarDatos/Estado.cs` | Plantilla activa, carpeta de plantillas y plantillas de ejemplo. |
 | `src/ExportarDatos/Propiedades.cs` | Lectura de propiedades de AutoCAD y Civil 3D (reflexión) y catálogo para la interfaz. |
 | `src/ExportarDatos/Motor.cs` | Lectura de lotes con filtros, acciones, llamada a LISP, tabla y resaltado. |
-| `src/ExportarDatos/Paleta.cs` | Paleta acoplable (WinForms). |
+| `src/ExportarDatos/Ventana.cs` | Ventana independiente WPF (no acoplada), vista previa en vivo y enlace con AutoCAD. |
+| `src/ExportarDatos/VentanaXaml.cs` | Diseño XAML moderno (tema claro/oscuro) de la ventana, sin dependencia de AutoCAD. |
 | `src/ExportarDatos/Dialogos.cs` | Vista previa, selector de propiedades, cuadro de texto. |
 | `src/ExportarDatos/Cinta.cs` | Pestaña CoAD de la cinta (Id `COAD_TAB`, compartible con otros plugins). |
 | `src/ExportarDatos/Tema.cs` | Tema claro/oscuro según `COLORTHEME`. |
@@ -158,3 +159,4 @@ El plugin no guarda nada en el dibujo. Las plantillas y la última plantilla usa
 | 1.0.0 | 2026-12-11 | Primera versión. Probada en Civil 3D 2026 (beta); corregido el paso de argumentos a funciones LISP. |
 | 1.1.0 | 2026-12-11 | Paleta más guiada: pestañas numeradas, siguiente paso, explicación del modo, un solo botón Exportar, opciones con nombres claros y su explicación, comando EXDPROBAR, tamaño inicial 500 × 900 y «Restablecer tamaño». |
 | 1.2.0 | 2026-12-11 | Panel «Ejecución rápida» en la cinta: plantillas, modo, formato, vista previa, abrir archivo y acciones, con Ejecutar, Probar, Guardar plantilla y Configurar. Opción de plantilla «Aplicar las acciones al exportar». Comando EXDGUARDAR. Títulos de la paleta sin forma de pregunta. |
+| 1.3.0 | 2026-12-20 | Nueva interfaz independiente en WPF (reemplaza la paleta acoplable WinForms): barra lateral con las secciones (Plantilla, Columnas, Salida, Acciones, LISP), columnas y detalle apilados con desplazamiento, vista previa en vivo abajo con botón «Leer dibujo», y tema claro/oscuro automático según `COLORTHEME`. Conserva los nombres cortos y directos de todas las opciones y el panel de la cinta. |

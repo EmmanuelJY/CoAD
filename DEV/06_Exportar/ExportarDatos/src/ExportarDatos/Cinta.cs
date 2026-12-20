@@ -54,7 +54,7 @@ namespace ExportarDatos
             if (viejo != null) tab.Panels.Remove(viejo);
 
             var src = new RibbonPanelSource { Title = "Exportar datos", Id = IdPanel };
-            src.Items.Add(Boton("Exportar\ndatos", "EXD", "Abre la paleta de ExportarDatos: plantillas, columnas, filtros, acciones y salida.", Icono("EXD", Color.FromRgb(0x1F, 0x6F, 0xB2)), true));
+            src.Items.Add(Boton("Exportar\ndatos", "EXD", "Abre la ventana de ExportarDatos: plantillas, columnas, filtros, acciones y salida.", Icono("EXD", Color.FromRgb(0x1F, 0x6F, 0xB2)), true));
             var col = new RibbonRowPanel();
             col.Items.Add(Boton("Por lotes", "EXDLOTES", "Cada selección + Enter es una fila. Enter sin designar termina y exporta.", Icono("L", Color.FromRgb(0x2E, 0x8B, 0x57)), false));
             col.Items.Add(new RibbonRowBreak());
@@ -83,7 +83,7 @@ namespace ExportarDatos
             var src = new RibbonPanelSource { Title = "Ejecución rápida", Id = IdPanelRapido };
             src.Items.Add(Boton("Ejecutar", "EXDEXPORTAR", "Exporta con la plantilla, el modo y el formato elegidos en este panel.", Icono("▶", Color.FromRgb(0x1F, 0x6F, 0xB2)), true));
 
-            cboPlantillas = new RibbonCombo { Width = 230, ShowText = false, IsEditable = false, ToolTip = new RibbonToolTip { Title = "Plantilla", Content = "Plantilla activa. Se configuran en la paleta (EXD)." } };
+            cboPlantillas = new RibbonCombo { Width = 230, ShowText = false, IsEditable = false, ToolTip = new RibbonToolTip { Title = "Plantilla", Content = "Plantilla activa. Se configuran en la ventana (EXD)." } };
             cboModo = new RibbonCombo { Width = 105, ShowText = false, IsEditable = false, ToolTip = new RibbonToolTip { Title = "Modo", Content = "Por lotes: cada selección + Enter es una fila. Conjunto: una sola selección." } };
             foreach (var t in new[] { "Por lotes", "Conjunto" }) cboModo.Items.Add(new RibbonButton { Text = t, ShowText = true });
             cboFormato = new RibbonCombo { Width = 110, ShowText = false, IsEditable = false, ToolTip = new RibbonToolTip { Title = "Formato de salida", Content = "CSV, XLSX, TXT, JSON, Tabla en el dibujo o Portapapeles." } };
@@ -108,7 +108,7 @@ namespace ExportarDatos
             otros.Items.Add(new RibbonRowBreak());
             otros.Items.Add(Boton("Guardar plantilla", "EXDGUARDAR", "Guarda en la plantilla el modo, el formato y las opciones elegidos aquí.", Icono("S", Color.FromRgb(0x55, 0x65, 0x75)), false));
             otros.Items.Add(new RibbonRowBreak());
-            otros.Items.Add(Boton("Configurar", "EXD", "Abre la paleta para editar columnas, filtros, acciones y salida.", Icono("≡", Color.FromRgb(0x55, 0x65, 0x75)), false));
+            otros.Items.Add(Boton("Configurar", "EXD", "Abre la ventana para editar columnas, filtros, acciones y salida.", Icono("≡", Color.FromRgb(0x55, 0x65, 0x75)), false));
             src.Items.Add(otros);
 
             cboPlantillas.CurrentChanged += AlCambiarPlantilla;
