@@ -14,7 +14,7 @@ try {
     Copy-Item -Recurse -Force $src $dest
     Get-ChildItem -Recurse -File $dest | Unblock-File
     Write-Host "Instalado en: $dest" -ForegroundColor Green
-    Write-Host 'Abre AutoCAD o Civil 3D: debe aparecer "VinculosMetrado conector 0.2.4 listo". Escribe VMT para abrir la aplicacion.'
+    Write-Host 'Abre AutoCAD o Civil 3D: debe aparecer "VinculosMetrado conector 0.2.5 listo". Escribe VMT para abrir la aplicacion.'
     Write-Host 'Para Claude: claude mcp add --transport http vinculos-metrado http://localhost:7790/mcp'
 }
 catch { Write-Host "`nERROR: $($_.Exception.Message)" -ForegroundColor Red }

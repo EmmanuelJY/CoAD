@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2.4: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.2.5: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.4 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.5 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -166,6 +166,11 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 ### Propiedades de los objetos (0.2.4)
 
 - Ruta `/api/propiedades` (`handles`): devuelve las propiedades de esos objetos. La usa la ventana **Procesar objetos** del complemento de Excel (0.4.5) para elegir qué propiedad se toma como medida.
+
+### Lectura más rápida (0.2.5)
+
+- Las lecturas del dibujo (`/api/evaluar`, `/api/objetos`, `/api/clases`, `/api/propiedades`, `/api/contexto`) se hacen enseguida en el contexto de la aplicación. Antes esperaban a que AutoCAD quedara libre para un comando, y con AutoCAD en segundo plano eso podía demorar. Si una lectura directa falla, se reintenta como antes.
+- Los objetos leídos quedan en memoria hasta que el dibujo cambie: cualquier alta, cambio o borrado invalida la copia. Así medir varias veces seguidas no vuelve a recorrer todo el dibujo. Una lectura de más de 0,5 s queda en `%TEMP%\VinculosMetrado.log`.
 
 ### Aspecto y modo nocturno
 

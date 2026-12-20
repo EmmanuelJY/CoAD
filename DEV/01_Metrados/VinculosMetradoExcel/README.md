@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.6: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.7: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -266,6 +266,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.7 | 2026-12-20 | **Procesar objetos carga más rápido:** un solo pedido a AutoCAD trae clase, capa y las medidas posibles de cada objeto (antes eran dos pedidos, y cada uno recorría el dibujo). Con el conector 0.2.5 las lecturas no esperan a que AutoCAD quede libre para un comando y el dibujo leído se reutiliza mientras no cambie. Los tiempos de carga quedan en `%TEMP%\VinculosMetradoExcel.log`. Las casillas Valor y Comentario se leen bien en modo nocturno. |
 | 0.4.6 | 2026-12-20 | **Cualquier cliente IA:** el autor de reglas, notas y marcas es el nombre del cliente MCP que se conectó (`clientInfo.name`), no siempre `claude`; las descripciones de las herramientas ya no suponen Claude. README con cómo conectar Claude, Codex, Gemini CLI, Cursor y VS Code. |
 | 0.4.5 | 2026-12-20 | **Corrección:** la columna Valor seguía mostrando un valor escrito antes a mano (p. ej. 1.7) aunque Medir trajera otra medida. Ahora, si el objeto tiene medida, Valor la muestra siempre y no se edita; un valor viejo queda solo en el tooltip. `vmt_objeto` rechaza `valor` en objetos con medida. **Procesar objetos:** nueva Medida **Propiedad** con una lista de las propiedades que tienen número (con un ejemplo de valor) y el botón **Usar esta medida en la regla**, que la guarda en las reglas que usan esos objetos y vuelve a medir. Requiere el conector VinculosMetrado 0.2.4 (`/api/propiedades`). |
 | 0.4.4 | 2026-12-19 | Resuelve [MEJORAS_PENDIENTES.md](MEJORAS_PENDIENTES.md) VMX-08 y VMX-09. **Columna única Valor** en **Objetos vinculados**: medida en vivo o, si no se puede medir, la última guardada (gris); un número escrito fija el valor extraído y vacío vuelve a la medida. **Cambios aprobados desde AutoCAD** (con el conector VinculosMetrado 0.2.3): el complemento da al conector un índice handle → celdas. En la pestaña CoAD se elige **Con confirmación** o **Desactivado** y se ve la celda y el estado del objeto seleccionado. Al editar un objeto vinculado, AutoCAD pregunta Aprobar, Pendiente u Omitir (Enter repite la última). La ficha guarda el estado y la medida anterior, y la celda se vuelve a medir. Estado en el panel (columna y menú), en `vmt_estado` (`cambiosAprobados`), en `vmt_celdas` y en `vmt_objeto` (`estadoRevision`). |

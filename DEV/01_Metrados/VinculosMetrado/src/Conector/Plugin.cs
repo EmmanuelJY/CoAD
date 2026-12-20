@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.2.4 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
+﻿// VinculosMetrado.Conector · @version 0.2.5 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.4";
+        public const string Version = "0.2.5";
         internal static ApiServidor Api;
 
         public void Initialize()
@@ -89,15 +89,15 @@ namespace VinculosMetrado
         {
             a.Ruta("/health", _ => AcadThread.Run(Acciones.Info, 10000, false));
             a.Ruta("/api/estado", _ => AcadThread.Run(Acciones.Info, 10000, false));
-            a.Ruta("/api/contexto", _ => AcadThread.Run(Contexto, 120000));
+            a.Ruta("/api/contexto", _ => AcadThread.Leer(Contexto, 120000));
             a.Ruta("/api/objetos", b =>
             {
                 var capas = Patron.Compilar(ApiServidor.Str(b, "capas"));
                 var tipos = new HashSet<string>(ApiServidor.Lista(b, "tipos"), StringComparer.OrdinalIgnoreCase);
                 int max = int.TryParse(ApiServidor.Str(b, "max"), out int m) ? m : 20000;
-                return AcadThread.Run(() =>
+                return AcadThread.Leer(() =>
                 {
-                    var l = Lector.Candidatos(Db(), c => (capas == null || capas(c.Capa)) && (tipos.Count == 0 || tipos.Contains(c.Tipo)));
+                    var l = Todos().Where(c => (capas == null || capas(c.Capa)) && (tipos.Count == 0 || tipos.Contains(c.Tipo))).ToList();
                     return new { total = l.Count, objetos = l.Take(max) };
                 }, 120000);
             });
@@ -105,9 +105,9 @@ namespace VinculosMetrado
             {
                 // propiedades de unos objetos (para elegir cuál usar como medida)
                 var hs = new HashSet<string>(ApiServidor.Lista(b, "handles"), StringComparer.OrdinalIgnoreCase);
-                return AcadThread.Run(() =>
+                return AcadThread.Leer(() =>
                 {
-                    var l = Lector.Candidatos(Db(), c => hs.Contains(c.Handle));
+                    var l = Todos().Where(c => hs.Contains(c.Handle)).ToList();
                     return new { objetos = l.Select(c => new { handle = c.Handle, clase = c.Clase, propiedades = c.Propiedades }).ToList() };
                 }, 120000);
             });
@@ -115,9 +115,9 @@ namespace VinculosMetrado
             {
                 // objetos del dibujo agrupados por clase DXF con las propiedades que tiene cada una
                 var capas = Patron.Compilar(ApiServidor.Str(b, "capas"));
-                return AcadThread.Run(() =>
+                return AcadThread.Leer(() =>
                 {
-                    var l = Lector.Candidatos(Db(), c => capas == null || capas(c.Capa));
+                    var l = Todos().Where(c => capas == null || capas(c.Capa)).ToList();
                     return l.GroupBy(c => c.Clase, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => new
                     {
                         clase = g.Key, nombre = ClasesCad.Nombre(g.Key), tipo = g.First().Tipo, objetos = g.Count(),
@@ -143,7 +143,7 @@ namespace VinculosMetrado
                         items.Add((ApiServidor.Str(x, "clave") ?? "", r, def));
                     }
                 bool detalle = ApiServidor.Str(b, "detalle") == "true";
-                return AcadThread.Run(() => Evaluar(items, cfg, detalle), 180000);
+                return AcadThread.Leer(() => Evaluar(items, cfg, detalle), 180000);
             });
             a.Ruta("/api/ir", b => { var hs = ApiServidor.Lista(b, "handles"); var sel = ApiServidor.Str(b, "seleccionar", "true") != "false"; return AcadThread.Run(() => Acciones.Ir(hs, sel)); });
             a.Ruta("/api/seleccion", _ => AcadThread.Run(Acciones.Seleccion, 10000, false));
@@ -164,6 +164,24 @@ namespace VinculosMetrado
             });
         }
 
+        // objetos del dibujo leídos una vez y reutilizados mientras no cambie nada (Vigilante.Cambios cuenta altas, cambios y borrados)
+        static readonly Dictionary<Autodesk.AutoCAD.DatabaseServices.Database, (long version, List<Candidato> objetos)> leidos =
+            new Dictionary<Autodesk.AutoCAD.DatabaseServices.Database, (long, List<Candidato>)>();
+
+        /// <summary>Todos los objetos del dibujo activo (en caché hasta que el dibujo cambie). Solo en el hilo de AutoCAD.</summary>
+        internal static List<Candidato> Todos()
+        {
+            var db = Db();
+            long v = System.Threading.Interlocked.Read(ref Vigilante.Cambios);
+            if (Vigilante.Activo && leidos.TryGetValue(db, out var c) && c.version == v) return c.objetos;
+            var sw = Stopwatch.StartNew();
+            var l = Lector.Candidatos(db);
+            foreach (var k in leidos.Keys.Where(k => k.IsDisposed).ToList()) leidos.Remove(k);
+            leidos[db] = (v, l);
+            if (sw.ElapsedMilliseconds > 500) Log("lectura del dibujo: " + l.Count + " objetos en " + sw.ElapsedMilliseconds + " ms");
+            return l;
+        }
+
         static Autodesk.AutoCAD.DatabaseServices.Database Db() =>
             AcCore.DocumentManager.MdiActiveDocument?.Database ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
 
@@ -171,14 +189,14 @@ namespace VinculosMetrado
         static object Contexto()
         {
             var basico = Acciones.Capas();
-            var textos = Lector.Candidatos(Db(), c => c.Tipo == Tipos_.Texto && !string.IsNullOrWhiteSpace(c.Texto))
+            var textos = Todos().Where(c => c.Tipo == Tipos_.Texto && !string.IsNullOrWhiteSpace(c.Texto))
                                .Select(c => c.Texto.Trim()).Where(t => t.Length > 2 && t.Length < 120).Distinct().Take(5000).ToList();
             return new { basico, textos };
         }
 
         static object Evaluar(List<(string clave, Regla r, Medida def)> items, Config cfg, bool detalle)
         {
-            var todos = Lector.Candidatos(Db());
+            var todos = Todos();
             var textos = todos.Where(c => c.Tipo == Tipos_.Texto && !string.IsNullOrEmpty(c.Texto)).ToList();
             IEnumerable<Candidato> Cerca(double x, double y, double r) => textos.Where(t => Math.Abs(t.X - x) <= r && Math.Abs(t.Y - y) <= r);
             var res = new List<object>();

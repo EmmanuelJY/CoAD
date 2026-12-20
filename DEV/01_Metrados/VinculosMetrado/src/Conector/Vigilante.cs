@@ -54,6 +54,10 @@ namespace VinculosMetrado
         }
 
         public static PrefConector Pref = PrefConector.Cargar();
+        /// <summary>Cuenta altas, cambios y borrados en los dibujos: invalida la caché de objetos leídos.</summary>
+        public static long Cambios;
+        /// <summary>Los eventos del dibujo están enganchados: sin ellos no se usa la caché de objetos.</summary>
+        public static bool Activo;
 
         // el índice se reemplaza entero (nunca se modifica en sitio): los eventos lo leen sin cerrojos
         static volatile Dictionary<string, List<Vinculo>> indice = new Dictionary<string, List<Vinculo>>(StringComparer.OrdinalIgnoreCase);
@@ -81,6 +85,7 @@ namespace VinculosMetrado
             dm.DocumentActivated += (s, e) => refrescarCinta = true;
             AcCore.Idle += AlIdle;
             reloj = new Timer(_ => Refrescar(), null, 3000, 8000);
+            Activo = true;
         }
 
         static void Enganchar(Document d)
@@ -92,7 +97,11 @@ namespace VinculosMetrado
             d.CommandFailed += AlCancelar;
             d.ImpliedSelectionChanged += AlSeleccionar;
             d.Database.ObjectModified += AlModificar;
+            d.Database.ObjectAppended += AlCambiarDibujo;
+            d.Database.ObjectErased += AlCambiarDibujo;
         }
+
+        static void AlCambiarDibujo(object s, EventArgs e) => Interlocked.Increment(ref Cambios);
 
         static void Soltar(Document d)
         {
@@ -101,6 +110,7 @@ namespace VinculosMetrado
             {
                 d.CommandWillStart -= AlEmpezar; d.CommandEnded -= AlTerminar; d.CommandCancelled -= AlCancelar; d.CommandFailed -= AlCancelar;
                 d.ImpliedSelectionChanged -= AlSeleccionar; d.Database.ObjectModified -= AlModificar;
+                d.Database.ObjectAppended -= AlCambiarDibujo; d.Database.ObjectErased -= AlCambiarDibujo;
             }
             catch { }
         }
@@ -182,6 +192,7 @@ namespace VinculosMetrado
 
         static void AlModificar(object s, ObjectEventArgs e)
         {
+            Interlocked.Increment(ref Cambios);
             if (!Pref.ConConfirmacion) return;
             var ind = indice;
             if (ind.Count == 0) return;

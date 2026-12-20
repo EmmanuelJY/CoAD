@@ -21,6 +21,17 @@ namespace VinculosMetrado
             var _ = marshal.Handle;
         }
 
+        /// <summary>
+        /// Lectura del dibujo: se hace enseguida en el contexto de la aplicación (sin esperar a que AutoCAD quede libre para un comando,
+        /// lo que con AutoCAD en segundo plano podía tardar mucho). Si falla (p. ej. un comando tiene objetos abiertos), se reintenta en contexto de comando.
+        /// </summary>
+        public static T Leer<T>(Func<T> trabajo, int timeoutMs = 60000)
+        {
+            try { return Run(trabajo, timeoutMs, false); }
+            catch (TimeoutException) { throw; }
+            catch (Exception ex) { Plugin.Log("lectura directa falló, reintento en contexto de comando: " + ex.Message); return Run(trabajo, timeoutMs, true); }
+        }
+
         public static T Run<T>(Func<T> trabajo, int timeoutMs = 60000, bool contextoComando = true)
         {
             if (marshal == null) throw new InvalidOperationException("Conector no inicializado");

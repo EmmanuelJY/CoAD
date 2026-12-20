@@ -389,14 +389,17 @@ namespace VinculosMetradoExcel
         async Task CargarInicial(ContextoProcesar c, int carga)
         {
             objetos.Clear(); grupos.Clear(); Refrescar();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var hs = new List<string>(c.Handles);
             if (c.ObjetosDeLaRegla != null)
             {
                 Estado("Leyendo en AutoCAD los objetos de la regla de " + c.Celda + "…");
                 hs.AddRange(await c.ObjetosDeLaRegla());
+                Registro.Log("procesar: objetos de la regla en " + sw.ElapsedMilliseconds + " ms");
                 if (carga != cargas) return;
             }
             await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga);
+            Registro.Log("procesar: carga completa en " + sw.ElapsedMilliseconds + " ms (" + objetos.Count + " objetos)");
         }
 
         /// <summary>Conecta con AutoCAD si hace falta (o si la conexión anterior se perdió).</summary>
@@ -430,9 +433,13 @@ namespace VinculosMetradoExcel
             if (nuevos.Count == 0) { Refrescar(); Estado(objetos.Count == 0 ? "La celda no tiene objetos vinculados. Trae la selección de AutoCAD." : "Nada nuevo que agregar."); return; }
             Estado("Leyendo " + nuevos.Count + " objeto(s) en AutoCAD…");
             if (!await HayCad()) { Estado("No hay conexión con AutoCAD: no se pueden leer las medidas. Abre AutoCAD / Civil 3D con el conector y pulsa \"Objetos de la celda\"."); return; }
-            // 1) clase y capa de cada objeto
-            var r = (await LibroVmt.Cad.Evaluar(new[] { ("tipos", new Regla { Handles = nuevos, Medida = Medida.Conteo, SoloVisibles = false }, Medida.Conteo) }, ctx.Cfg, true, 30)).FirstOrDefault();
+            // un solo pedido a AutoCAD: clase y capa de cada objeto, y de una vez sus medidas posibles (el dibujo se lee una sola vez)
+            var pedidos = new List<(string, Regla, Medida)> { ("tipos", new Regla { Handles = nuevos, Medida = Medida.Conteo, SoloVisibles = false }, Medida.Conteo) };
+            foreach (var m in new[] { Medida.Valor, Medida.Longitud, Medida.Area, Medida.Volumen })
+                pedidos.Add(("m:" + m, new Regla { Handles = nuevos, Medida = m, SoloVisibles = false }, m));
+            var todos = await LibroVmt.Cad.Evaluar(pedidos, ctx.Cfg, true, 60);
             if (carga != cargas) return;    // mientras tanto se pidió otra carga
+            var r = todos.FirstOrDefault(x => x.Clave == "tipos");
             var detalle = r?.Detalle ?? new List<JsonElement>();
             foreach (var d in detalle)
             {
@@ -446,8 +453,18 @@ namespace VinculosMetradoExcel
                 objetos.Add(o);
             }
             int faltan = nuevos.Count - detalle.Count;
-            // 2) la medida de cada tipo
-            await Medir(grupos.Where(g => g.Objetos.Any(o => nuevos.Contains(o.Handle, StringComparer.OrdinalIgnoreCase))));
+            // la medida de cada tipo, de lo que ya llegó
+            var porMedida = todos.Where(x => x.Clave.StartsWith("m:") && x.Detalle != null)
+                                 .ToDictionary(x => x.Clave.Substring(2), x => x.Detalle.GroupBy(d => S(d, "Handle"), StringComparer.OrdinalIgnoreCase).ToDictionary(k => k.Key, k => k.First(), StringComparer.OrdinalIgnoreCase));
+            var sinMedir = new List<GrupoProc>();
+            foreach (var g in grupos.Where(g => g.Objetos.Any(o => nuevos.Contains(o.Handle, StringComparer.OrdinalIgnoreCase))))
+            {
+                if (!porMedida.TryGetValue(g.Medida.ToString(), out var ph)) { if (g.Medida != Medida.Conteo) sinMedir.Add(g); continue; }
+                foreach (var o in g.Objetos)
+                    if (ph.TryGetValue(o.Handle, out var d)) o.Valor = d.TryGetProperty("medida", out var mm) && mm.ValueKind == JsonValueKind.Number ? mm.GetDouble() : (double?)null;
+                    else if (nuevos.Count > 200) sinMedir.Add(g);    // el detalle llega hasta 200 objetos por pedido
+            }
+            if (sinMedir.Count > 0) await Medir(sinMedir.Distinct());
             Refrescar();
             if (lbGrupos.Items.Count > 0 && lbGrupos.SelectedIndex < 0) lbGrupos.SelectedIndex = 0;
             Estado(objetos.Count + " objeto(s) en " + grupos.Count + " tipo(s)" + (faltan > 0 ? " · " + faltan + " no se encontraron en el dibujo" : "") + ".");
