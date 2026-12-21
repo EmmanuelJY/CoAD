@@ -150,15 +150,21 @@ namespace VinculosMetrado
             var doc = AcCore.DocumentManager.MdiActiveDocument;
             string producto = "";
             try { producto = Convert.ToString(AcCore.GetSystemVariable("PRODUCT")); } catch { }
-            if (doc == null) return new { producto, version = AcCore.Version.ToString(), conector = Plugin.Version, dibujo = (string)null, hwnd = Ventana() };
+            long hwnd = Ventana();
+            Bloqueo.Recordar(hwnd);
+            // ocupado: CMDACTIVE (0 = libre); comando: CMDNAMES; modal: hay un cuadro de diálogo abierto
+            var (ocupado, nombres) = Bloqueo.Comando();
+            bool modal = Bloqueo.Modal(out _, out _) || Bloqueo.HayDialogo(ocupado);
+            string comando = Bloqueo.Nombre(nombres);
+            if (doc == null) return new { producto, version = AcCore.Version.ToString(), conector = Plugin.Version, compilacion = Plugin.Compilacion, dibujo = (string)null, hwnd, ocupado, comando, modal };
             var db = doc.Database;
             double factor = db.Insunits switch { UnitsValue.Centimeters => 0.01, UnitsValue.Millimeters => 0.001, _ => 1.0 };
             return new
             {
-                producto, version = AcCore.Version.ToString(), conector = Plugin.Version,
+                producto, version = AcCore.Version.ToString(), conector = Plugin.Version, compilacion = Plugin.Compilacion,
                 dibujo = doc.Name, insunits = db.Insunits.ToString(), factorSugerido = factor,
                 layout = LayoutManager.Current.CurrentLayout, civil = AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "AeccDbMgd"),
-                hwnd = Ventana(),
+                hwnd, ocupado, comando, modal,
             };
         }
 

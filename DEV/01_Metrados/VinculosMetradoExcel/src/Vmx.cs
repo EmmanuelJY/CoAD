@@ -27,9 +27,29 @@ namespace VinculosMetradoExcel
         public bool AnalizarAlAbrir { get; set; } = true;
         /// <summary>Al guardar el libro, escribe también &lt;libro&gt;.vmx.json con reglas, avance y notas.</summary>
         public bool EspejoJson { get; set; } = true;
+        /// <summary>Al ir a los objetos, AutoCAD pasa a ser la ventana activa.</summary>
+        public bool ActivarCadAlIr { get; set; } = true;
+        /// <summary>Al pasar a AutoCAD, el cursor va al centro de su ventana.</summary>
+        public bool CursorACad { get; set; } = true;
+        /// <summary>Con un pedido desde AutoCAD (VMTCELDAS, VMTAGREGAR), Excel pasa a ser la ventana activa.</summary>
+        public bool ActivarExcelDesdeCad { get; set; } = true;
+        /// <summary>Al pasar a Excel, el cursor va al centro de su ventana.</summary>
+        public bool CursorAExcel { get; set; } = true;
+        /// <summary>Si AutoCAD está bloqueado (cuadro de diálogo o comando), no preguntar: repetir el último pedido cuando quede libre.</summary>
+        public bool ReintentarAlLiberar { get; set; } = false;
+
+        /// <summary>Lleva al cliente de AutoCAD las opciones que usa al ir y al traer su ventana.</summary>
+        public void AplicarACad()
+        {
+            LibroVmt.Cad.SeleccionarAlIr = SeleccionarAlIr;
+            LibroVmt.Cad.ActivarAlIr = ActivarCadAlIr;
+            LibroVmt.Cad.CentrarCursor = CursorACad;
+        }
+
+        public PreferenciasVmx Copia() => (PreferenciasVmx)MemberwiseClone();
 
         /// <summary>%APPDATA%\VinculosMetrado\excel.json, salvo que haya un excel.json junto al .xll (uso portátil o pruebas aisladas).</summary>
-        static string Ruta
+        public static string Ruta
         {
             get
             {
@@ -58,7 +78,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.4.11";
+        public const string Version = "0.4.13";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -166,14 +186,15 @@ namespace VinculosMetradoExcel
             try { HwndExcel = App.ActiveWindow?.Hwnd ?? App.Hwnd; } catch { try { HwndExcel = App.Hwnd; } catch { } }
         }
 
-        /// <summary>Trae Excel al frente y lleva el cursor al centro de su ventana.</summary>
+        /// <summary>Trae Excel al frente y lleva el cursor al centro de su ventana (según las opciones de Configuración).</summary>
         public static void TraerExcel()
         {
             try
             {
                 RecordarVentana();
+                if (!Pref.ActivarExcelDesdeCad) return;
                 if (App.WindowState == Excel.XlWindowState.xlMinimized) App.WindowState = Excel.XlWindowState.xlNormal;
-                Foco.Traer(new IntPtr(HwndExcel));
+                Foco.Traer(new IntPtr(HwndExcel), Pref.CursorAExcel);
             }
             catch { }
         }

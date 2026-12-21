@@ -923,8 +923,11 @@ namespace VinculosMetradoExcel
         {
             if (hs.Count == 0) { Estado("No hay objetos activos."); return; }
             if (!await HayCad()) { Estado("No hay conexión con AutoCAD."); return; }
-            await LibroVmt.Cad.Ir(hs);
-            Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+            await Bloqueado.Pedir(async () =>
+            {
+                await LibroVmt.Cad.Ir(hs);
+                Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+            }, s => Estado(s));
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿// Pestaña "Metrados" en la cinta de Excel: panel de VMT, análisis, conexión con AutoCAD, medición, escritura y opciones.
+// Pestaña "Metrados" en la cinta de Excel: panel de VMT, análisis, conexión con AutoCAD, medición, escritura y opciones.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -41,6 +41,8 @@ namespace VinculosMetradoExcel
           <toggleButton id='irSel' label='Encuadrar al elegir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Encuadra en AutoCAD los objetos cada vez que eliges una celda.'/>
           <toggleButton id='selIr' label='Seleccionar al ir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Al ir a los objetos, AutoCAD o Civil 3D pasa al frente con los objetos seleccionados (con pinzamientos), listos para editar.'/>
           <toggleButton id='auto' label='Analizar al abrir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Analiza solo los libros con datos de VMT al abrirlos, y vuelve a analizar cuando se insertan, borran o mueven filas y columnas o se renombra la hoja.'/>
+          <button id='config' label='Configuración' size='large' getImage='Imagen' onAction='Accion' screentip='Configuración' supertip='Todas las opciones del complemento en una ventana: tema, qué pasa al elegir una celda, si AutoCAD o Excel pasan a ser la ventana activa y si el cursor va a su centro, análisis y guardado.'/>
+          <button id='version' label='Versión' getImage='Imagen' onAction='Accion' screentip='Versión instalada' supertip='Muestra la versión y la compilación de este complemento, el archivo cargado y la versión del conector de AutoCAD conectado (con botón Copiar).'/>
           <button id='ayuda' label='Ayuda' getImage='Imagen' onAction='Accion'/>
         </group>
       </tab>
@@ -74,7 +76,7 @@ namespace VinculosMetradoExcel
                 case "oscuro": Vmx.Pref.Tema = presionado ? "Oscuro" : "Claro"; Vmx.Pref.Guardar(); Tema.Aplicar(Vmx.Pref.Tema); break;
                 case "resaltar": Vmx.Pref.ResaltarEnCad = presionado; Vmx.Pref.Guardar(); break;
                 case "irSel": Vmx.Pref.IrAlSeleccionar = presionado; Vmx.Pref.Guardar(); break;
-                case "selIr": Vmx.Pref.SeleccionarAlIr = presionado; LibroVmt.Cad.SeleccionarAlIr = presionado; Vmx.Pref.Guardar(); break;
+                case "selIr": Vmx.Pref.SeleccionarAlIr = presionado; Vmx.Pref.AplicarACad(); Vmx.Pref.Guardar(); break;
                 case "auto": Vmx.Pref.AnalizarAlAbrir = presionado; Vmx.Pref.Guardar(); break;
             }
             Invalidar();
@@ -104,6 +106,8 @@ namespace VinculosMetradoExcel
                 case "irSel": return Icono("⌖", Color.FromArgb(0x55, 0x60, 0x6E));
                 case "selIr": return Icono("▣", Color.FromArgb(0x1E, 0x6F, 0xD9));
                 case "auto": return Icono("↻", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "config": return Icono("⚙", Color.FromArgb(0x55, 0x60, 0x6E));
+                case "version": return Icono("i", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 default: return Icono("?", Color.FromArgb(0x55, 0x60, 0x6E));
             }
         }

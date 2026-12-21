@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2.5: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.2.7: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.5 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.7 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -166,6 +166,18 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 ### Propiedades de los objetos (0.2.4)
 
 - Ruta `/api/propiedades` (`handles`): devuelve las propiedades de esos objetos. La usa la ventana **Procesar objetos** del complemento de Excel (0.4.5) para elegir qué propiedad se toma como medida.
+
+### AutoCAD bloqueado y versión de compilación (0.2.7)
+
+- Antes de `/api/ir`, `/api/designar`, `/api/zona` y `/api/resaltar` el conector comprueba si AutoCAD puede atender: con un **cuadro de diálogo abierto** (la ventana principal queda deshabilitada, o CMDACTIVE 8) o un **comando en curso** (CMDACTIVE 1, 2, 4 o 64) responde al momento **409** con `error`, `bloqueo` (`modal`, `comando` u `ocupado`), `comando` (CMDNAMES), `ventana` (título del cuadro) y `hwnd` (para traerlo al frente), en lugar de esperar hasta el tiempo de espera. `/api/ir` espera como máximo 20 s.
+- Ruta nueva `/api/cancelar`: cancela el comando en curso (Esc Esc). Un cuadro de diálogo no se cierra desde fuera: lo cierra el usuario.
+- `/api/estado` añade `compilacion` (versión+commit y fecha de compilación), `ocupado` (CMDACTIVE), `comando` y `modal`.
+- `ClienteCad`: `CadOcupadoException`, `ComprobarLibre()` (detecta el cuadro de diálogo desde Windows, con cualquier versión del conector), `Libre()`, `CancelarComando()`, `TraerBloqueo()`, `Conector` y `Compilacion`.
+- La constante de versión del conector decía 0.2.5 aunque el paquete era 0.2.6 (el mensaje «conector … listo» y `/api/estado` mostraban 0.2.5); ahora coincide. `Instalar.ps1` lee la versión del paquete instalado en lugar de tenerla fija.
+
+### Ventana activa y puntero opcionales (0.2.6)
+
+Al enviar objetos a Excel (VMTCELDAS, VMTAGREGAR), el conector respeta lo que pide el destino: si responde sin ventana (`hwnd` 0) no cambia de ventana, y con `"cursor": false` no mueve el puntero. El complemento de Excel 0.4.12 lo pide así según su ventana de Configuración. El cliente (`ClienteCad`) también tiene `ActivarAlIr` y `CentrarCursor` para no traer AutoCAD al frente ni mover el puntero al ir a los objetos.
 
 ### Lectura más rápida (0.2.5)
 

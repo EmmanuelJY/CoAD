@@ -1,4 +1,4 @@
-﻿// Entrada del complemento de Excel: eventos de Excel, acciones de la cinta y pedidos que llegan desde AutoCAD.
+// Entrada del complemento de Excel: eventos de Excel, acciones de la cinta y pedidos que llegan desde AutoCAD.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,7 +27,7 @@ namespace VinculosMetradoExcel
                 app.WorkbookActivate += wb => { Vmx.Panel?.AlActivar(); Vmx.Cinta?.Invalidar(); };
                 app.WindowActivate += (wb, w) => { try { Vmx.HwndExcel = w.Hwnd; } catch { } Vmx.Cinta?.Invalidar(); };
                 Vmx.RecordarVentana();
-                LibroVmt.Cad.SeleccionarAlIr = Vmx.Pref.SeleccionarAlIr;
+                Vmx.Pref.AplicarACad();
                 app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => Vmx.Olvidar(wb);
                 app.WorkbookOpen += AlAbrirLibro;
                 app.SheetChange += AlCambiarHoja;
@@ -231,6 +231,8 @@ namespace VinculosMetradoExcel
                         break;
                     case "celdasCad": await CeldasDeSeleccionCad(); break;
                     case "procesar": await AbrirProcesar(); break;
+                    case "config": VentanaConfig.Abrir(); break;
+                    case "version": await InfoVersion.Mostrar(); break;
                     case "ayuda": Ayuda(); break;
                 }
             }
@@ -347,8 +349,11 @@ namespace VinculosMetradoExcel
             if (!lv.Resultados.TryGetValue(d.Clave, out var r)) { await lv.Evaluar(new[] { d }, true); lv.Resultados.TryGetValue(d.Clave, out r); }
             var hs = (r?.Handles ?? new List<string>()).Union(lv.Celda(d).Regla.Handles ?? new List<string>()).Distinct().ToList();
             if (hs.Count == 0) { Estado("La celda no tiene objetos en el dibujo."); return; }
-            await LibroVmt.Cad.Ir(hs);
-            Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+            await Bloqueado.Pedir(async () =>
+            {
+                await LibroVmt.Cad.Ir(hs);
+                Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+            }, s => Estado(s));
         }
 
         static async Task CeldasDeSeleccionCad()
@@ -554,7 +559,7 @@ namespace VinculosMetradoExcel
 
         static void Ayuda()
         {
-            Mensaje("Vínculos de metrado para Excel " + Vmx.Version + "\n\n" +
+            Mensaje("Vínculos de metrado para Excel " + Vmx.Version + " · compilación " + InfoVersion.Compilacion + "\n(botón Versión: detalle y versión del conector)\n\n" +
                 "1. Abre el metrado y pulsa Analizar hoja.\n" +
                 "2. Abre AutoCAD o Civil 3D con el conector de VinculosMetrado (comando VMTCONECTOR) y pulsa Conectar.\n" +
                 "3. Elige una celda: el panel muestra la partida, el avance, los objetos vinculados, la regla, la fórmula y la nota.\n" +

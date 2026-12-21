@@ -20,6 +20,30 @@ namespace VinculosMetrado
         [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+        [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+
+        /// <summary>¿La ventana tiene abierto un cuadro de diálogo modal? Windows deshabilita la ventana dueña mientras el cuadro está abierto,
+        /// así que se sabe sin que el programa responda. Devuelve el cuadro (si se encuentra) y su título. Se puede llamar desde cualquier hilo.</summary>
+        public static bool Modal(IntPtr h, out string titulo, out IntPtr dialogo)
+        {
+            titulo = null; dialogo = IntPtr.Zero;
+            try
+            {
+                if (h == IntPtr.Zero || !IsWindow(h) || IsWindowEnabled(h)) return false;
+                var p = GetLastActivePopup(h);
+                if (p != IntPtr.Zero && p != h)
+                {
+                    dialogo = p;
+                    var sb = new System.Text.StringBuilder(256);
+                    GetWindowText(p, sb, sb.Capacity);
+                    titulo = sb.ToString();
+                }
+                return true;
+            }
+            catch { return false; }
+        }
 
         /// <summary>Restaura si está minimizada, trae al frente y (si se pide) lleva el cursor al centro de la ventana.</summary>
         public static bool Traer(IntPtr h, bool centrarCursor = true)
@@ -42,10 +66,16 @@ namespace VinculosMetrado
             catch { return false; }
         }
 
-        /// <summary>Lee "hwnd" de una respuesta JSON y trae esa ventana.</summary>
+        /// <summary>Lee "hwnd" de una respuesta JSON y trae esa ventana. Con "cursor": false en la respuesta no mueve el cursor
+        /// (el destino lo pide así cuando su usuario lo desactivó). Sin "hwnd" (o 0) no cambia de ventana.</summary>
         public static bool Traer(JsonElement j, bool centrarCursor = true)
         {
-            try { return j.ValueKind == JsonValueKind.Object && j.TryGetProperty("hwnd", out var v) && v.TryGetInt64(out long n) && n != 0 && Traer(new IntPtr(n), centrarCursor); }
+            try
+            {
+                if (j.ValueKind != JsonValueKind.Object) return false;
+                if (j.TryGetProperty("cursor", out var c) && c.ValueKind == JsonValueKind.False) centrarCursor = false;
+                return j.TryGetProperty("hwnd", out var v) && v.TryGetInt64(out long n) && n != 0 && Traer(new IntPtr(n), centrarCursor);
+            }
             catch { return false; }
         }
 

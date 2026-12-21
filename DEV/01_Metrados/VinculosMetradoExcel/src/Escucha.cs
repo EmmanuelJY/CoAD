@@ -55,7 +55,7 @@ namespace VinculosMetradoExcel
                 { Responder(ctx, 403, "Origen no permitido"); return; }
                 if (req.HttpMethod == "GET")
                 {
-                    Responder(ctx, 200, new JsonObject { ["producto"] = "VinculosMetradoExcel", ["version"] = Vmx.Version, ["mcp"] = Url, ["tools"] = herramientas.Count + 1 }.ToJsonString(Opc));
+                    Responder(ctx, 200, new JsonObject { ["producto"] = "VinculosMetradoExcel", ["version"] = Vmx.Version, ["compilacion"] = InfoVersion.Compilacion, ["mcp"] = Url, ["tools"] = herramientas.Count + 1 }.ToJsonString(Opc));
                     return;
                 }
                 string cuerpo;
@@ -158,8 +158,9 @@ namespace VinculosMetradoExcel
                 else
                 {
                     _ = Vmx.EnMacro(() => Complemento.DesdeCad(accion, hs));
-                    // AutoCAD (que está en primer plano) usa hwnd para traer Excel al frente y centrar el cursor
-                    texto = JsonSerializer.Serialize(new { ok = true, hwnd = Vmx.HwndExcel });
+                    // AutoCAD (que está en primer plano) usa hwnd para traer Excel al frente y centrar el cursor.
+                    // Si el usuario lo desactivó en Configuración: hwnd 0 (no cambia de ventana) y cursor false (no lo mueve).
+                    texto = JsonSerializer.Serialize(new { ok = true, hwnd = Vmx.Pref.ActivarExcelDesdeCad ? Vmx.HwndExcel : 0L, cursor = Vmx.Pref.CursorAExcel });
                 }
             }
             else if (nombre == null || !herramientas.TryGetValue(nombre, out var h)) { texto = "Herramienta desconocida: " + nombre; error = true; }

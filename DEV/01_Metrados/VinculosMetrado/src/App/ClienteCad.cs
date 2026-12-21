@@ -42,6 +42,23 @@ namespace VinculosMetrado
         public List<string> Ejemplos { get; set; } = new List<string>();
     }
 
+    /// <summary>AutoCAD no puede atender el pedido ahora. Tipo: "modal" (cuadro de diálogo abierto), "comando" (comando en curso)
+    /// u "ocupado" (no responde). Lo detecta el propio cliente (cuadro modal) o el conector 0.2.7+ (respuesta 409).</summary>
+    public sealed class CadOcupadoException : InvalidOperationException
+    {
+        public string Tipo { get; }
+        public string Comando { get; }
+        public string Ventana { get; }
+        public long Hwnd { get; }
+        /// <summary>Solo un comando se puede cancelar desde fuera (Esc Esc); un cuadro de diálogo lo cierra el usuario.</summary>
+        public bool PuedeCancelar => Tipo == "comando";
+
+        public CadOcupadoException(string tipo, string mensaje, string comando = null, string ventana = null, long hwnd = 0) : base(mensaje)
+        {
+            Tipo = tipo; Comando = comando; Ventana = ventana; Hwnd = hwnd;
+        }
+    }
+
     public sealed class ClienteCad
     {
         public static readonly int[] Puertos = { 7797, 7796, 7795, 7794 };
@@ -95,9 +112,56 @@ namespace VinculosMetrado
             var j = await Get("/api/estado");
             Producto = Str(j, "producto") + " " + VersionAnio(Str(j, "version"));
             Dibujo = Str(j, "dibujo") ?? "";
+            Conector = Str(j, "conector") ?? "";
+            Compilacion = Str(j, "compilacion") ?? "";
             if (j.TryGetProperty("factorSugerido", out var f) && f.ValueKind == JsonValueKind.Number) FactorSugerido = f.GetDouble();
             LeerHwnd(j);
         }
+
+        /// <summary>Versión del conector de AutoCAD conectado (de /api/estado) y su compilación (0.2.7+; vacía en los anteriores).</summary>
+        public string Conector { get; private set; } = "";
+        public string Compilacion { get; private set; } = "";
+
+        // ------------------------------------------------------------ AutoCAD bloqueado (cuadro de diálogo o comando en curso)
+
+        /// <summary>Si AutoCAD tiene un cuadro de diálogo abierto, lanza CadOcupadoException al momento (sin enviar el pedido,
+        /// que quedaría esperando). Funciona con cualquier versión del conector: lo ve Windows, no AutoCAD.</summary>
+        public void ComprobarLibre()
+        {
+            if (Hwnd != 0 && Foco.Modal(new IntPtr(Hwnd), out var t, out var d))
+                throw new CadOcupadoException("modal", "AutoCAD tiene un cuadro de diálogo abierto" + (string.IsNullOrEmpty(t) ? "" : " («" + t + "»)") +
+                                              ": ciérralo y vuelve a intentarlo.", null, t, d != IntPtr.Zero ? d.ToInt64() : Hwnd);
+        }
+
+        /// <summary>¿AutoCAD está libre para atender? Sin cuadro de diálogo y (con conector 0.2.7+) sin comando en curso.</summary>
+        public async Task<bool> Libre()
+        {
+            if (!Conectado) return false;
+            try { ComprobarLibre(); } catch (CadOcupadoException) { return false; }
+            try
+            {
+                var j = await Get("/api/estado", 4);
+                if (j.TryGetProperty("modal", out var m) && m.ValueKind == JsonValueKind.True) return false;
+                if (j.TryGetProperty("ocupado", out var o) && o.TryGetInt32(out int n) && (n & (1 | 2 | 4 | 8 | 16 | 64)) != 0) return false;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Cancela el comando en curso en AutoCAD (Esc Esc). Necesita el conector 0.2.7 o posterior.</summary>
+        public async Task<JsonElement> CancelarComando()
+        {
+            try { return await Post("/api/cancelar", new { }, 8); }
+            catch (InvalidOperationException ex) when (!(ex is CadOcupadoException) && ex.Message.Contains("Ruta desconocida"))
+            {
+                throw new InvalidOperationException("Cancelar el comando desde aquí necesita el conector de AutoCAD 0.2.7 o posterior (instalado: " +
+                                                    (Conector.Length > 0 ? Conector : "anterior") + "). Pulsa Esc en AutoCAD.");
+            }
+        }
+
+        /// <summary>Trae al frente lo que bloquea (el cuadro de diálogo, si se conoce) o la ventana de AutoCAD, sin mover el cursor.</summary>
+        public bool TraerBloqueo(CadOcupadoException e) =>
+            Foco.Traer(new IntPtr(e != null && e.Hwnd != 0 ? e.Hwnd : Hwnd), false);
 
         /// <summary>segundos &gt; 0: tiempo máximo de espera de este pedido (si no, el general de 11 min).</summary>
         public async Task<JsonElement> Get(string ruta, int segundos = 0)
@@ -150,6 +214,17 @@ namespace VinculosMetrado
         static async Task<string> Verificar(HttpResponseMessage r)
         {
             var s = await r.Content.ReadAsStringAsync();
+            if ((int)r.StatusCode == 409)
+            {
+                // conector 0.2.7+: AutoCAD no puede atender ahora (cuadro de diálogo o comando en curso)
+                try
+                {
+                    var j = JsonDocument.Parse(s).RootElement;
+                    long hw = j.TryGetProperty("hwnd", out var h) && h.TryGetInt64(out long n) ? n : 0;
+                    throw new CadOcupadoException(Str(j, "bloqueo") ?? "ocupado", Str(j, "error") ?? "AutoCAD está ocupado.", Str(j, "comando"), Str(j, "ventana"), hw);
+                }
+                catch (JsonException) { throw new CadOcupadoException("ocupado", "AutoCAD está ocupado: " + s); }
+            }
             if (!r.IsSuccessStatusCode)
             {
                 string msg = s;
@@ -172,27 +247,36 @@ namespace VinculosMetrado
         /// <summary>Al ir, dejar los objetos seleccionados en AutoCAD (con pinzamientos), listos para editar.</summary>
         public bool SeleccionarAlIr { get; set; } = true;
 
+        /// <summary>Al ir a los objetos, AutoCAD pasa a ser la ventana activa. Desactivado, encuadra y selecciona sin quitarle el foco a quien llama.</summary>
+        public bool ActivarAlIr { get; set; } = true;
+
+        /// <summary>Al traer AutoCAD al frente, llevar el cursor al centro de su ventana.</summary>
+        public bool CentrarCursor { get; set; } = true;
+
         /// <summary>Selecciona y encuadra los objetos en AutoCAD. Con traer=true, AutoCAD pasa a ser la ventana activa y el cursor va a su centro.</summary>
         public async Task<JsonElement> Ir(IEnumerable<string> handles, bool traer = true)
         {
             // se trae AutoCAD antes del pedido (mientras quien llama aún está en primer plano, que es cuando Windows lo permite)
             // y el encuadre se ve al momento; si aún no se conocía la ventana, se trae con la que devuelve la respuesta
+            ComprobarLibre();
+            traer = traer && ActivarAlIr;
             bool traido = traer && TraerCad();
-            var j = await Post("/api/ir", new { handles = handles.ToList(), seleccionar = SeleccionarAlIr ? "true" : "false" });
+            var j = await Post("/api/ir", new { handles = handles.ToList(), seleccionar = SeleccionarAlIr ? "true" : "false" }, 30);
             LeerHwnd(j);
             if (traer && !traido) TraerCad();
             return j;
         }
 
-        /// <summary>Pone AutoCAD al frente con el cursor en el centro de su ventana.</summary>
-        public bool TraerCad(bool centrarCursor = true) => Hwnd != 0 && Foco.Traer(new IntPtr(Hwnd), centrarCursor);
+        /// <summary>Pone AutoCAD al frente con el cursor en el centro de su ventana (si CentrarCursor lo permite).
+        /// Designar y Zona siempre lo traen: el usuario tiene que elegir ahí mismo.</summary>
+        public bool TraerCad(bool centrarCursor = true) => Hwnd != 0 && Foco.Traer(new IntPtr(Hwnd), centrarCursor && CentrarCursor);
 
         void LeerHwnd(JsonElement j)
         {
             if (j.ValueKind == JsonValueKind.Object && j.TryGetProperty("hwnd", out var h) && h.TryGetInt64(out long n) && n != 0) Hwnd = n;
         }
 
-        public Task<JsonElement> Resaltar(Dictionary<string, short> mapa) => Post("/api/resaltar", new { mapa });
+        public async Task<JsonElement> Resaltar(Dictionary<string, short> mapa) { ComprobarLibre(); return await Post("/api/resaltar", new { mapa }, 30); }
         public Task<JsonElement> Contexto() => Get("/api/contexto");
 
         public async Task<List<ClaseDibujo>> Clases(string capas)
@@ -210,6 +294,7 @@ namespace VinculosMetrado
         /// <summary>Pide designar objetos en AutoCAD: AutoCAD pasa al frente para que el usuario designe ahí mismo.</summary>
         public async Task<List<string>> Designar(string mensaje)
         {
+            ComprobarLibre();
             TraerCad();
             var j = await Post("/api/designar", new { mensaje });
             return j.GetProperty("handles").EnumerateArray().Select(x => x.GetString()).ToList();
@@ -217,6 +302,7 @@ namespace VinculosMetrado
 
         public async Task<List<double[]>> Zona()
         {
+            ComprobarLibre();
             TraerCad();
             var j = await Post("/api/zona", new { });
             return j.GetProperty("puntos").EnumerateArray().Select(p => p.EnumerateArray().Select(x => x.GetDouble()).ToArray()).ToList();

@@ -202,6 +202,14 @@ namespace VinculosMetradoExcel
             tabNotas.Content = vNotas;
             tabIndice.Content = vIndice;
             pestanas.Items.Add(tabCelda); pestanas.Items.Add(tabNotas); pestanas.Items.Add(tabIndice);
+            // En el panel de tareas de Excel una pestaña de WPF solo cambia si recibe el foco del teclado, y tras hacer clic
+            // en una celda Windows devuelve el foco a la última pestaña usada: el clic en las otras se perdía.
+            // Se cambia con el propio clic, sin depender del foco.
+            pestanas.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((s, e) =>
+            {
+                for (var d = e.OriginalSource as DependencyObject; d != null && d != pestanas; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                    if (d is TabItem ti) { if (ti.Parent == pestanas && !ti.IsSelected) pestanas.SelectedItem = ti; break; }
+            }), true);
             vNotas.Estado = Estado; vIndice.Estado = Estado;
             vNotas.Cambio = () => { ResumenNotas(lv?.Nota(ClaveNota)); vIndice.MarcarSucio(); };
             raiz.Children.Add(pestanas);
@@ -1076,17 +1084,32 @@ namespace VinculosMetradoExcel
                 handles = HandlesVista();     // en vista consolidada, los de todos los números a la vez
             }
             if (handles.Count == 0) { Estado("La celda no tiene objetos."); return; }
-            await LibroVmt.Cad.Ir(handles, traer);
-            Estado(handles.Count + " objeto(s) seleccionados en AutoCAD.");
+            if (!traer)
+            {
+                // seguir la celda al elegirla: si AutoCAD está bloqueado solo se avisa abajo, sin ventanas
+                try { await LibroVmt.Cad.Ir(handles, false); }
+                catch (CadOcupadoException e) { Estado("⏸ " + e.Message); return; }
+                Estado(handles.Count + " objeto(s) seleccionados en AutoCAD.");
+                return;
+            }
+            var hs = handles;
+            await Bloqueado.Pedir(async () =>
+            {
+                await LibroVmt.Cad.Ir(hs, true);
+                Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+            }, Estado);
         }
 
         async Task Designar()
         {
             if (dato == null) { Estado("Elige primero una celda del metrado."); return; }
             if (!LibroVmt.Cad.Conectado) { Estado("Conecta AutoCAD primero."); return; }
-            Estado("Designa los objetos en AutoCAD y pulsa Enter…");
-            var hs = await LibroVmt.Cad.Designar("Designa los objetos fuente de " + dato.Etiqueta);
-            AgregarHandles(hs);
+            var etiqueta = dato.Etiqueta;
+            await Bloqueado.Pedir(async () =>
+            {
+                Estado("Designa los objetos en AutoCAD y pulsa Enter…");
+                AgregarHandles(await LibroVmt.Cad.Designar("Designa los objetos fuente de " + etiqueta));
+            }, Estado);
         }
 
         async Task AgregarSeleccion()

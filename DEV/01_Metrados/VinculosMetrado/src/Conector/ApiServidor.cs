@@ -92,6 +92,12 @@ namespace VinculosMetrado
             catch (Exception ex)
             {
                 var e = ex is System.Reflection.TargetInvocationException t && t.InnerException != null ? t.InnerException : ex;
+                if (e is CadOcupado co)
+                {
+                    // AutoCAD no puede atender ahora: se responde al momento con el motivo para que quien pide pueda ofrecer salidas
+                    Responder(ctx, 409, new { error = co.Message, bloqueo = co.Tipo, comando = co.Comando, ventana = co.Ventana, hwnd = co.Hwnd });
+                    return;
+                }
                 log("Ruta " + ruta + ": " + e);
                 Responder(ctx, 400, new { error = e.Message });
             }

@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.11: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.4.13: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -128,6 +128,7 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 | Ir a objetos | Selecciona en AutoCAD los objetos de la celda activa. |
 | Celdas de la selección | Toma lo seleccionado en AutoCAD y salta a la celda que lo usa. |
 | Procesar objetos | Ventana para llevar las medidas a una unidad común, concatenarlas y pasarlas a la fórmula. |
+| Configuración | Ventana con todas las opciones: tema; al ir a los objetos, si AutoCAD **pasa a ser la ventana activa** y si **el puntero va a su centro**, y si quedan seleccionados; al elegir una celda, resaltar, encuadrar y medir; con pedidos desde AutoCAD, si Excel pasa al frente y si el puntero va a su centro; analizar al abrir, escribir en azul, copia `.vmx.json` y puerto. **Restablecer** vuelve a los valores por defecto y **Abrir excel.json** abre el archivo. |
 | Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir, Analizar al abrir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
 
 ## Comandos
@@ -268,6 +269,7 @@ No probado todavía:
 | `src/Funciones.cs` | Funciones de hoja `VMT.*` y macros `VMX.*`. |
 | `src/Escucha.cs` | Recibe los pedidos de la cinta de AutoCAD (`http://localhost:7791/mcp`). |
 | `src/Vmx.cs` | Preferencias, paneles por ventana y ayudas de hilo. |
+| `src/VentanaConfig.cs` | Ventana de Configuración. |
 | `Compilar.ps1`, `Instalar.bat`, `Desinstalar.bat` | Compilación e instalación por usuario. |
 
 El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCad.cs` y `Tema.cs` de la aplicación VMT, sin copiar código.
@@ -276,6 +278,8 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.4.13 | 2026-12-20 | **Versión instalada a la vista:** botón **Versión** en la cinta (grupo Opciones) y fila **Versión** en Configuración: versión + commit de la compilación, fecha de compilación, ruta del .xll cargado y versión del conector de AutoCAD conectado, con botón **Copiar**; avisa si el conector es anterior a 0.2.7. **AutoCAD bloqueado:** si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, Ir a objetos y Designar ya no se quedan esperando: se avisa al momento con el motivo y se ofrece **Cancelar comando en AutoCAD** (Esc Esc, solo con comando), **Traer AutoCAD** (pone el cuadro al frente), **Reintentar** o **Esperar y hacerlo luego** (repite el último pedido cuando AutoCAD queda libre, hasta 3 min). Opción en Configuración: **Reintentar cuando AutoCAD quede libre (sin preguntar)**. Al seguir la celda (Encuadrar/Resaltar al elegir) solo se avisa en el panel, sin ventanas. El cuadro de diálogo se detecta con cualquier conector; el comando en curso y Cancelar comando necesitan el conector 0.2.7. |
+| 0.4.12 | 2026-12-20 | **Ventana de Configuración** (botón en la cinta) con todas las opciones. Opciones nuevas: **Pasar a AutoCAD como ventana activa** y **Llevar el puntero al centro de AutoCAD** al ir a los objetos (Designar y Zona siempre traen AutoCAD); **Pasar a Excel como ventana activa** y **Llevar el puntero al centro de Excel** con VMTCELDAS y VMTAGREGAR. **Arreglo:** tras hacer clic en una celda, el cambio de pestaña del panel a veces no respondía (solo la última pestaña usada aceptaba el clic): ahora cambia con el clic, sin depender del foco del teclado. Requiere el conector VinculosMetrado 0.2.6 para no mover el puntero al pasar a Excel. |
 | 0.4.11 | 2026-12-20 | **Armado en texto plano:** lo llevado desde el procesamiento ya no queda vinculado a los objetos y se copia con lo editado a mano. Se inserta en el punto exacto donde quedó el cursor del armado (se muestra debajo). Casilla **Entre paréntesis** en el procesamiento. |
 | 0.4.10 | 2026-12-20 | **Procesar objetos en tres apartados a la vista a la vez:** objetos CAD de la fuente, procesamiento con la fórmula simple, y armado de la fórmula compleja con sugerencias de funciones y sintaxis como en el panel. **Inserta:** indica qué apartado se inserta. |
 | 0.4.9 | 2026-12-20 | **Procesar objetos:** trae los objetos de todos los números de la celda (antes solo del primero, y una celda con varios números podía quedar vacía). Destino y **fuente** separados: **Usar celda activa** cambia solo la fuente. Cabecera compacta y **Tipos y medida** plegable. Abajo, pestañas **Creación rápida** y **Armado**. |

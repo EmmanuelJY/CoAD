@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.2.5 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
+﻿// VinculosMetrado.Conector · @version 0.2.7 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,26 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.5";
+        public const string Version = "0.2.7";
+
+        /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
+        public static string Compilacion
+        {
+            get
+            {
+                try
+                {
+                    var asm = typeof(Plugin).Assembly;
+                    var info = ((System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))?.InformationalVersion ?? Version;
+                    int mas = info.IndexOf('+');
+                    if (mas > 0 && info.Length > mas + 8) info = info.Substring(0, mas + 8);   // hash corto del commit
+                    var fecha = Attribute.GetCustomAttributes(asm, typeof(System.Reflection.AssemblyMetadataAttribute))
+                                         .OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "FechaCompilacion")?.Value;
+                    return info + (string.IsNullOrEmpty(fecha) ? "" : " (" + fecha + ")");
+                }
+                catch { return Version; }
+            }
+        }
         internal static ApiServidor Api;
 
         public void Initialize()
@@ -30,6 +49,7 @@ namespace VinculosMetrado
             try
             {
                 AcadThread.Init();
+                Bloqueo.Recordar(Acciones.Ventana());
                 Iniciar();
             }
             catch (System.Exception ex) { Log("inicio: " + ex); }
@@ -145,15 +165,19 @@ namespace VinculosMetrado
                 bool detalle = ApiServidor.Str(b, "detalle") == "true";
                 return AcadThread.Leer(() => Evaluar(items, cfg, detalle), 180000);
             });
-            a.Ruta("/api/ir", b => { var hs = ApiServidor.Lista(b, "handles"); var sel = ApiServidor.Str(b, "seleccionar", "true") != "false"; return AcadThread.Run(() => Acciones.Ir(hs, sel)); });
+            // ir, designar, zona y resaltar necesitan a AutoCAD libre: con un cuadro de diálogo o un comando abierto se responde
+            // al momento con el motivo (409) en lugar de quedar esperando hasta el tiempo de espera
+            a.Ruta("/api/ir", b => { var hs = ApiServidor.Lista(b, "handles"); var sel = ApiServidor.Str(b, "seleccionar", "true") != "false"; Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.Ir(hs, sel), 20000); });
             a.Ruta("/api/seleccion", _ => AcadThread.Run(Acciones.Seleccion, 10000, false));
-            a.Ruta("/api/designar", b => { var m = ApiServidor.Str(b, "mensaje"); return AcadThread.Run(() => Acciones.Designar(m), 600000); });
-            a.Ruta("/api/zona", _ => AcadThread.Run(Acciones.Zona, 600000));
+            a.Ruta("/api/designar", b => { var m = ApiServidor.Str(b, "mensaje"); Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.Designar(m), 600000); });
+            a.Ruta("/api/zona", _ => { Bloqueo.Comprobar(); return AcadThread.Run(Acciones.Zona, 600000); });
+            a.Ruta("/api/cancelar", _ => Bloqueo.Cancelar());
             a.Ruta("/api/resaltar", b =>
             {
                 var mapa = new Dictionary<string, short>(StringComparer.OrdinalIgnoreCase);
                 if (b.TryGetProperty("mapa", out var jm) && jm.ValueKind == JsonValueKind.Object)
                     foreach (var p in jm.EnumerateObject()) if (p.Value.TryGetInt16(out short c)) mapa[p.Name] = c;
+                Bloqueo.Comprobar();
                 return AcadThread.Run(() =>
                 {
                     var doc = AcCore.DocumentManager.MdiActiveDocument;

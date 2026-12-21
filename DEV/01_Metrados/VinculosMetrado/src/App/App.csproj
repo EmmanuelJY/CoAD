@@ -11,7 +11,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.2.5</Version>
+    <Version>0.2.7</Version>
     <Product>VinculosMetrado</Product>
     <PlatformTarget>x64</PlatformTarget>
     <OutputPath>$(MSBuildThisFileDirectory)..\..\build\bin\app\</OutputPath>
@@ -20,5 +20,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Nucleo\*.cs" Link="Nucleo\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- fecha de compilación dentro del ensamblado (se muestra en Versión / VMTESTADO) -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FechaCompilacion</_Parameter1>
+      <_Parameter2>$([System.DateTime]::Now.ToString("yyyy-MM-dd HH:mm"))</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

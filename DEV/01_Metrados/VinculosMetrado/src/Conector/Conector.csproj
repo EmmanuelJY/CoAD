@@ -13,7 +13,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version>0.2.5</Version>
+    <Version>0.2.7</Version>
     <Product>VinculosMetrado</Product>
     <NoWarn>$(NoWarn);CA1416;NU1701</NoWarn>
   </PropertyGroup>
@@ -51,5 +51,12 @@
     <Compile Include="..\Nucleo\Reglas.cs" Link="Nucleo\Reglas.cs" />
     <Compile Include="..\Nucleo\Proyecto.cs" Link="Nucleo\Proyecto.cs" />
     <Compile Include="..\Nucleo\Foco.cs" Link="Nucleo\Foco.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- fecha de compilación dentro del ensamblado (se muestra en Versión / VMTESTADO) -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FechaCompilacion</_Parameter1>
+      <_Parameter2>$([System.DateTime]::Now.ToString("yyyy-MM-dd HH:mm"))</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

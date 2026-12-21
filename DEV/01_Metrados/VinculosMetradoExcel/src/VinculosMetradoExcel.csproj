@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.4.11</Version>
+    <Version>0.4.13</Version>
     <Product>VinculosMetradoExcel</Product>
     <PlatformTarget>x64</PlatformTarget>
     <OutputPath>$(MSBuildThisFileDirectory)..\build\bin\</OutputPath>
@@ -32,5 +32,12 @@
     <Compile Include="..\..\VinculosMetrado\src\Nucleo\*.cs" Link="Compartido\%(Filename)%(Extension)" />
     <Compile Include="..\..\VinculosMetrado\src\App\ClienteCad.cs" Link="Compartido\ClienteCad.cs" />
     <Compile Include="..\..\VinculosMetrado\src\App\Tema.cs" Link="Compartido\Tema.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- fecha de compilación dentro del ensamblado (se muestra en Versión / VMTESTADO) -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FechaCompilacion</_Parameter1>
+      <_Parameter2>$([System.DateTime]::Now.ToString("yyyy-MM-dd HH:mm"))</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>
