@@ -46,6 +46,7 @@ Las versiones históricas antiguas de rutinas LISP se conservan en el tag de Git
 | 03_Layouts | [GirarTextos](DEV/03_Layouts/GirarTextos) | `GIRTXT` | Gira 90 grados cada TEXT/MTEXT respecto a su centro, reduce la altura a 2.5 y lo sube 6 en Y. |
 | 03_Layouts | [SelTextosCruce](DEV/03_Layouts/SelTextosCruce) | `SELTXTC` | Selecciona los TEXT/MTEXT que cruzan las lineas o polilineas indicadas y deja la seleccion activa. |
 | 03_Layouts | [PuntosExcel](DEV/03_Layouts/PuntosExcel) | `PEX` | Coloca puntos COGO o bloques desde una lista N \| NOMBRE \| UBICACION de Excel, CSV o portapapeles. |
+| 04_Obras_de_arte | [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | `PMA`, `PMACAPAS`… | Prepara un DWG de secciones de alcantarillas para metrar corte y relleno: capas de las 12 areas, rotulo, estados de capas, lineas base y observaciones. |
 | 04_Obras_de_arte | [Alcantarillas](DEV/04_Obras_de_arte/Alcantarillas) | `RELLALC3`, `HTN`… | Juego de rutinas para secciones de alcantarillas: TN, emboquillado, cabezal, rellenos, guias y sombreados por tramos. |
 | 04_Obras_de_arte | [SeccionesPerfil](DEV/04_Obras_de_arte/SeccionesPerfil) | `TRSP` | Recorta mallas de perfil (00-MTR-PERF) contra el terreno natural (00-TN) y lineas de corte (00-MTR-M). |
 | 05_Geometria | [EditarHatch](DEV/05_Geometria/EditarHatch) | `EDH`, `EDHC`… | Cortar, unir y separar sombreados (HATCH) conservando sus propiedades. |

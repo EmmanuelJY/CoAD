@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-19",
+  "_actualizado": "2026-12-22",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -464,6 +464,38 @@
       "probado": "en uso; sin registro de pruebas",
       "docs": [],
       "versiones_anteriores": null
+    },
+    {
+      "id": "PrepMetradoAlc",
+      "tipo": "lisp",
+      "area": "04_Obras_de_arte",
+      "ruta": "DEV/04_Obras_de_arte/PrepMetradoAlc",
+      "version": "1.0",
+      "estado": "beta",
+      "prefijo": "PMA",
+      "comandos": [
+        "PMA",
+        "PMACAPAS",
+        "PMADIBUJA",
+        "PMABORRA",
+        "PMAINFO",
+        "PMAAYUDA"
+      ],
+      "proposito": "Prepara un DWG de secciones de alcantarillas para metrar corte y relleno: capas de las 12 areas, rotulo, estados de capas, lineas base y observaciones.",
+      "archivos": [
+        "PrepMetradoAlc.lsp",
+        "plantilla_datos.txt"
+      ],
+      "requiere": [],
+      "datos_dwg": "XDATA PMA en los objetos creados",
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "Civil 3D 2026 (2026-12-22), funciones; comandos interactivos sin probar",
+      "docs": [
+        "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md"
+      ]
     },
     {
       "id": "Alcantarillas",

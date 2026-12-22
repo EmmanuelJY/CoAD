@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-19.
+Actualizado: 2026-12-22.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -37,6 +37,7 @@ Actualizado: 2026-12-19.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
+| [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 1.0 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMABORRA`… | Prepara un DWG de secciones de alcantarillas para metrar corte y relleno: capas de las 12 areas, rotulo, estados de capas, lineas base y observaciones. |
 | [Alcantarillas](DEV/04_Obras_de_arte/Alcantarillas) | coleccion | — | sin-probar | — | `RELLALC3`, `HTN`, `EXTTN`, `COMPEMBO`… | Juego de rutinas para secciones de alcantarillas: TN, emboquillado, cabezal, rellenos, guias y sombreados por tramos. |
 | [SeccionesPerfil](DEV/04_Obras_de_arte/SeccionesPerfil) | LISP | — | sin-probar | — | `TRSP` | Recorta mallas de perfil (00-MTR-PERF) contra el terreno natural (00-TN) y lineas de corte (00-MTR-M). |
 
