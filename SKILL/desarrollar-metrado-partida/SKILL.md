@@ -13,6 +13,7 @@ Todo en español. El detalle está en las directivas, que son documentos vivos e
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`: apoyos, baranda, junta, anclajes, placa y prueba de carga.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`: veredas, riego de liga, asfalto MAC, New Jersey y solados.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`: trazo, topografía y replanteo de puentes.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`: corte, relleno y encauzamiento de alcantarillas.
 
 Si la partida no tiene directiva propia, se crea una copia de la general con las reglas del elemento y se nombra con el código de la partida: `DIRECTIVAS_REVISION_METRADOS_<COD>_<NOMBRE>.md`.
 
