@@ -52,6 +52,11 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 | Emboquillado MC | Ancho del emboquillado indicado en el plano |
 | Encauzamiento | Ancho del emboquillado contiguo, sin sobreancho en TMC |
 
+- Los tres anchos del alero inclinado son el arranque (en el cabezal), el máximo y la punta.
+- Si la planta trae las estructuras como sólidos 3D, los anchos se miden en ellos y no se toman de otro proyecto. Se arma una tabla por tipo y se anota la alcantarilla que sale de ella.
+- El espesor de los muros se mide en la planta. No es igual al de la losa.
+- En la caja receptora, el canal de llegada ocupa el lugar del emboquillado de entrada, con su propio ancho.
+
 ## 5. Cálculo
 
 **Corte (501.E)** = A02·b02 + A03·b03 + A04·b04 + A05·b05 + A06·b06
@@ -67,6 +72,8 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 | Emboquillados | A08 y A12 × ancho del emboquillado; en caja se suma el relleno lateral |
 
 - En los aleros **no** se multiplica A09 o A11 por el ancho: esas áreas incluyen la estructura.
+- Con 0.45 m por lado, el relleno del alero o de la caja es A09 o A11 × 0.90 m. La altura llega a la subrasante o al terreno, sin pasar la corona del alero.
+- A08 y A12 son el relleno bajo el emboquillado, donde el terreno queda más bajo que su base (criterio por confirmar).
 - El área exterior incluye las paredes de concreto, no solo la luz libre.
 - Material de cantera (205.B) = 502.A, si todo el relleno viene de cantera.
 
@@ -92,6 +99,29 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 6. El volumen de la cama de 0.10 m está en alguna partida.
 7. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
 
+Con muchas alcantarillas se usa el control por secciones con recuadros de estado de las directivas generales (sección 3.6), con estas reglas:
+
+| Condición | Estado | Partida |
+|---|---|---|
+| El terreno no cubre un alero, caja o emboquillado (0.10 m) | `ERROR` | 501.E, 502.A |
+| La subrasante corta la estructura | `ERROR` | 502.A |
+| Falta la línea de encauzamiento y hay terreno por encima | `ERROR` | 208.C |
+| Poza de salida sin ancho ni partida | `ERROR` | 501.E, 502.A |
+| Cotas del rótulo distintas del dibujo en más de 0.50 m | `ERROR` | 501.E, 502.A |
+| Las mismas cotas, entre 0.10 y 0.50 m | `REVISAR` | 501.E, 502.A |
+| Encauzamiento sin cerrar contra el terreno (0.15 m) | `REVISAR` | 208.C |
+| Muro sin su número | `REVISAR` | 501.E, 502.A |
+| Terreno bajo el fondo de excavación | `REVISAR` | 502.A |
+| Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
+| Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
+
+## 8. Pendiente de definir
+
+- Partida y ancho de la poza de salida.
+- Partida del relleno bajo la base cuando el terreno queda por debajo del fondo.
+- Ancho del centro en los extremos de los marcos, donde la base del cabezal es más ancha que la excavación.
+
 ## Historial
 
+- 2026-12-22: anchos medidos en los sólidos de la planta, estados por sección (sección 7) y lista de pendientes (sección 8), después de aplicarla a 328 alcantarillas.
 - 2026-12-22: versión inicial, validada por el usuario. Deducida de un metrado de 336 alcantarillas y de sus secciones.

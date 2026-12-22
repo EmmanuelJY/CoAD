@@ -241,6 +241,10 @@ Codigo;Nivel;Resto;Descripcion;Color;TipoLinea;Grosor;Imprime;Transp;Estado;Part
 95-OBS-ABIERTA;SUB;;Observacion abierta;1;;;;;VIGENTE;;;
 95-OBS-PROCESO;SUB;;Observacion en proceso;2;;;;;VIGENTE;;;
 95-OBS-CERRADA;SUB;;Observacion cerrada;3;;;;;VIGENTE;;;
+95-EMET;TEMA;SUB;Estado del metrado por seccion (recuadros);7;;0.18;N;;VIGENTE;;;
+95-EMET-CONF;SUB;;Metrado conforme;3;;;N;;VIGENTE;;;
+95-EMET-REV;SUB;;Metrado por revisar;30;;;N;;VIGENTE;;;
+95-EMET-ERR;SUB;;Metrado con error;1;;;N;;VIGENTE;;;
 98;GRUPO;;Presentacion y rotulo;7;Continuous;0.25;S;0;VIGENTE;;;
 98-ROT;TEMA;SUB;Rotulo y marco de lamina;7;;0.35;;;VIGENTE;;;
 98-VP;TEMA;SUB;Ventanas graficas (viewports);6;;D;N;;VIGENTE;;;

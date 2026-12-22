@@ -1,13 +1,13 @@
 ;;; =====================================================================
-;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMABORRA, PMAINFO, PMAAYUDA)
+;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.0 2026-12-22
+;;; @version     1.1 2026-12-22
 ;;; @prefijo     PMA
-;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMABORRA, PMAINFO, PMAAYUDA
+;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
 ;;; @datos-dwg   XDATA "PMA" en cada objeto creado
-;;; @probado     Civil 3D 2026 (2026-12-22), funciones; comandos sin probar
+;;; @probado     Civil 3D 2026 (2026-12-22), funciones y un solo U; comandos sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Prepara un DWG de secciones de alcantarillas para metrar corte y
 ;;; relleno: crea las capas de las 12 areas (TMC y MC) segun la norma de
@@ -15,12 +15,16 @@
 ;;; y dibuja desde un archivo de datos el fondo y el techo de excavacion,
 ;;; los limites de zona y las observaciones de cada seccion.
 ;;; No cambia ni borra nada de lo que ya existe en el dibujo.
+;;; Con PMAMETRADO dibuja las areas cerradas por zona, sus rotulos y un
+;;; recuadro de estado por seccion (CONFORME, REVISAR o ERROR). PMACONTROL
+;;; vuelve a medir las areas dibujadas y las compara con sus rotulos.
 ;;; Antes de dibujar comprueba que cada seccion siga igual a los datos.
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.0")
+(setq *PMA:VERSION* "1.1")
 ;;; ---------------- CONFIGURACION ----------------
+(setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
 (setq *PMA:CAPAS-SEC* "DATOS,AIR.A3-TN,_Subrasante") ; objetos que se comprueban
 (setq *PMA:BLOQUE-SEC* "00-TIT-ALC-SEC")             ; titulo de cada seccion
@@ -46,7 +50,10 @@
     ("00-MTR" 1 "Continuous" 18 "Limites de zona para metrado")
     ("90-ETQ" 7 "Continuous" 13 "Rotulos de area")
     ("90-CMET" 7 "Continuous" 18 "Cuadros de metrado")
-    ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")))
+    ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")
+    ("95-EMET-CONF" 3 "Continuous" 18 "Estado del metrado: conforme")
+    ("95-EMET-REV" 30 "Continuous" 18 "Estado del metrado: revisar")
+    ("95-EMET-ERR" 1 "Continuous" 18 "Estado del metrado: error")))
 ;;; ---------------- UTILIDADES ----------------
 (defun PMA:split (s d / p r)
   (while (setq p (vl-string-search d s))
@@ -142,6 +149,18 @@
   (while (> (strlen s) 240) (setq r (cons (cons 3 (substr s 1 240)) r) s (substr s 241)))
   (reverse (cons (cons 1 s) r)))
 (defun PMA:mio () (ssget "_X" '((-3 ("PMA")))))
+(defun PMA:atributo (tag val y inv p)
+  (entmake (list '(0 . "ATTRIB") '(100 . "AcDbEntity") '(410 . "Model") '(8 . "90-ETQ") '(100 . "AcDbText")
+                 (list 10 (car p) (+ (cadr p) y) 0.0) '(40 . 0.25) (cons 1 val) (cons 7 *PMA:ESTILO*) '(72 . 1)
+                 (list 11 (car p) (+ (cadr p) y) 0.0) '(100 . "AcDbAttribute") (cons 2 tag) (cons 70 (if inv 1 0)) '(74 . 2))))
+(defun PMA:rotulo (d / p)
+  ;; fila B;alc;etiqueta;x,y;area;partida;ancho
+  (setq p (PMA:num (nth 3 d)))
+  (if (entmake (list '(0 . "INSERT") '(100 . "AcDbEntity") '(410 . "Model") '(8 . "90-ETQ") '(100 . "AcDbBlockReference")
+                     '(66 . 1) (cons 2 *PMA:BLOQUE*) (list 10 (car p) (cadr p) 0.0) (PMA:xd (cadr d) (nth 2 d))))
+    (progn (PMA:atributo "AREA" (nth 4 d) 0.2 nil p) (PMA:atributo "PARTIDA" (nth 5 d) -0.2 nil p)
+      (PMA:atributo "ALC" (cadr d) -0.6 T p) (PMA:atributo "ANCHO" (nth 6 d) -1.0 T p)
+      (entmake '((0 . "SEQEND") (100 . "AcDbEntity") (8 . "90-ETQ"))))))
 (defun PMA:dibujar (dat ok / n p)
   (regapp "PMA") (setq n 0)
   (foreach d dat
@@ -153,24 +172,63 @@
                                    '(100 . "AcDbPolyline") (cons 90 (length p)) '(70 . 0))
                              (mapcar '(lambda (q) (cons 10 q)) p) (list (PMA:xd (cadr d) (nth 3 d)))))
          (setq n (1+ n))))
+      ((= (car d) "A")
+       ;; recinto cerrado; el campo 6 es el ancho de linea (recuadros)
+       (setq p (PMA:pts (nth 4 d)))
+       (if (entmakex (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d))
+                                   '(100 . "AcDbPolyline") (cons 90 (length p)) '(70 . 1) (cons 43 (atof (cond ((nth 5 d)) ("0")))))
+                             (mapcar '(lambda (q) (cons 10 q)) p) (list (PMA:xd (cadr d) (nth 3 d)))))
+         (setq n (1+ n))))
+      ((= (car d) "B") (if (PMA:rotulo d) (setq n (1+ n))))
+      ((= (car d) "E")
+       ;; texto de una linea: capa, x,y, altura, texto
+       (setq p (PMA:num (nth 3 d)))
+       (if (entmakex (list '(0 . "TEXT") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d)) '(100 . "AcDbText")
+                           (list 10 (car p) (cadr p) 0.0) (cons 40 (atof (nth 4 d))) (cons 1 (nth 5 d)) (cons 7 *PMA:ESTILO*)
+                           '(100 . "AcDbText") (PMA:xd (cadr d) "MET-ESTADO")))
+         (setq n (1+ n))))
       ((= (car d) "T")
        (setq p (PMA:num (nth 3 d)))
        (if (entmakex (append (list '(0 . "MTEXT") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d)) '(100 . "AcDbMText")
                                    (list 10 (car p) (cadr p) 0.0) '(40 . 0.25) '(41 . 30.6) '(71 . 1) (cons 7 *PMA:ESTILO*))
-                             (PMA:trocear (nth 4 d)) (list (PMA:xd (cadr d) "OBS"))))
+                             (PMA:trocear (nth 4 d)) (list (PMA:xd (cadr d) (cond ((nth 5 d)) ("OBS"))))))
          (setq n (1+ n))))))
   n)
 (defun PMA:borrar (/ ss i n)
   (setq n 0)
   (if (setq ss (PMA:mio)) (repeat (setq i (sslength ss)) (if (entdel (ssname ss (setq i (1- i)))) (setq n (1+ n)))))
   n)
+;;; ---------------- METRADO: AREAS, ROTULOS Y ESTADO ----------------
+(defun PMA:etiqueta (e / x) (if (setq x (cdr (assoc -3 (entget e '("PMA"))))) (mapcar 'cdr (cdr (car x)))))
+(defun PMA:met (/ ss i e r)
+  ;; objetos del metrado: etiqueta que empieza con MET-
+  (if (setq ss (PMA:mio))
+    (repeat (setq i (sslength ss))
+      (setq e (ssname ss (setq i (1- i))))
+      (if (wcmatch (cond ((cadr (PMA:etiqueta e))) ("")) "MET-*") (setq r (cons e r)))))
+  r)
+(defun PMA:medir (/ x k a r e)
+  ;; ((alc zona area-medida area-rotulo) ...) con el area de cada recinto y el valor de su rotulo
+  (foreach e (PMA:met)
+    (setq x (PMA:etiqueta e))
+    (if (wcmatch (cadr x) "MET-A##")
+      (progn
+        (setq k (strcat (car x) "|" (substr (cadr x) 5)))
+        (if (not (setq a (assoc k r))) (setq r (cons (setq a (list k 0.0 nil)) r)))
+        (setq r (subst (if (= (cdr (assoc 0 (entget e))) "INSERT")
+                         (list k (cadr a) (atof (cadr (PMA:split (cdr (assoc 1 (entget (entnext e)))) "="))))
+                         (list k (+ (cadr a) (vla-get-area (vlax-ename->vla-object e))) (caddr a))) a r)))))
+  r)
+(defun PMA:difieren (lst)
+  (vl-remove-if '(lambda (a) (and (caddr a) (<= (abs (- (cadr a) (caddr a))) *PMA:TOL-AREA*))) lst))
 ;;; ---------------- COMANDOS ----------------
-(defun PMA:con-undo (f / *error* ce r)
+(defun PMA:con-undo (pma-f / *error* pma-ce pma-r)
+  ;; locales con prefijo: pma-f se evalua aqui y debe ver las variables de quien llama
   (defun *error* (m)
-    (command-s "_.UNDO" "_End") (setvar "CMDECHO" ce)
+    (command-s "_.UNDO" "_End") (setvar "CMDECHO" pma-ce)
     (if (not (wcmatch (strcase m) "*CANCEL*,*EXIT*,*QUIT*,*BREAK*,*ABORT*")) (princ (strcat "\nError: " m))) (princ))
-  (setq ce (getvar "CMDECHO")) (setvar "CMDECHO" 0)
-  (command "_.UNDO" "_Begin") (setq r (eval f)) (command "_.UNDO" "_End") (setvar "CMDECHO" ce) r)
+  (setq pma-ce (getvar "CMDECHO")) (setvar "CMDECHO" 0)
+  (command "_.UNDO" "_Begin") (setq pma-r (eval pma-f)) (command "_.UNDO" "_End") (setvar "CMDECHO" pma-ce) pma-r)
 (defun c:PMACAPAS () (princ (strcat "\n" (itoa (PMA:con-undo '(PMA:preparar))) " capas creadas.")) (princ))
 (defun c:PMADIBUJA (/ f dat r k)
   (setq f (getfiled "Datos de secciones" "" "txt;csv" 0))
@@ -185,6 +243,29 @@
           (princ (strcat "\n" (itoa (PMA:con-undo '(progn (PMA:preparar) (PMA:dibujar dat (car r))))) " objetos creados."))))))
   (princ))
 (defun c:PMA () (c:PMACAPAS) (c:PMADIBUJA))
+(defun c:PMAMETRADO (/ f dat r k)
+  (setq f (getfiled "Datos del metrado" "" "txt;csv" 0))
+  (if (and f (setq dat (PMA:leer f)))
+    (if (PMA:met) (princ "\nYa hay areas o recuadros del metrado. Use PMABORRAMET antes de volver a dibujar.")
+      (progn
+        (setq r (PMA:comprobar dat))
+        (princ (strcat "\nSecciones iguales a los datos: " (itoa (length (car r))) ". Cambiadas o ausentes (se omiten): " (itoa (length (cadr r))) "."))
+        (foreach x (cadr r) (princ (strcat " " x)))
+        (initget "Si No") (setq k (getkword "\nDibujar areas, rotulos y recuadros de estado? [Si/No] <Si>: "))
+        (if (/= k "No")
+          (princ (strcat "\n" (itoa (PMA:con-undo '(progn (PMA:preparar) (PMA:dibujar dat (car r))))) " objetos creados."))))))
+  (princ))
+(defun c:PMACONTROL (/ m d)
+  (setq m (PMA:medir) d (PMA:difieren m))
+  (princ (strcat "\nZonas medidas: " (itoa (length m)) ". Con diferencia o sin rotulo: " (itoa (length d)) "."))
+  (foreach a d (princ (strcat "\n" (car a) "  medida " (rtos (cadr a) 2 2) "  rotulo " (if (caddr a) (rtos (caddr a) 2 2) "falta"))))
+  (princ))
+(defun c:PMABORRAMET (/ l k)
+  (if (setq l (PMA:met))
+    (progn (initget "Si No") (setq k (getkword (strcat "\nBorrar " (itoa (length l)) " objetos del metrado (areas, rotulos y recuadros)? [Si/No] <No>: ")))
+      (if (= k "Si") (progn (PMA:con-undo '(foreach e l (entdel e))) (princ "\nBorrados."))))
+    (princ "\nNo hay objetos del metrado."))
+  (princ))
 (defun c:PMABORRA (/ ss k)
   (if (setq ss (PMA:mio))
     (progn (initget "Si No") (setq k (getkword (strcat "\nBorrar " (itoa (sslength ss)) " objetos creados por PMA? [Si/No] <No>: ")))
@@ -197,6 +278,6 @@
       (if (setq a (assoc c r)) (setq r (subst (cons c (1+ (cdr a))) a r)) (setq r (cons (cons c 1) r))))) r)
 (defun c:PMAINFO () (foreach x (PMA:conteo) (princ (strcat "\n" (car x) ": " (itoa (cdr x))))) (princ))
 (defun c:PMAAYUDA ()
-  (princ "\nPMA capas y dibujo | PMACAPAS solo capas, estilo, bloque y estados | PMADIBUJA lineas y observaciones | PMABORRA quita lo dibujado | PMAINFO conteo por capa") (princ))
+  (princ "\nPMA capas y dibujo | PMACAPAS solo capas, estilo, bloque y estados | PMADIBUJA lineas y observaciones | PMAMETRADO areas, rotulos y recuadros de estado | PMACONTROL compara areas y rotulos | PMABORRAMET quita solo el metrado | PMABORRA quita todo lo dibujado | PMAINFO conteo por capa") (princ))
 (princ (strcat "\nPrepMetradoAlc " *PMA:VERSION* " cargado. PMA prepara el metrado de alcantarillas; PMAAYUDA lista los comandos."))
 (princ)

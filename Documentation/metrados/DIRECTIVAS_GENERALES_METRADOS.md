@@ -202,8 +202,46 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 4. En modalidad **Complementos VM**: vínculos guardados en el libro (`urn:coad:vinculosmetrado:1` + espejo `<libro>.vmx.json`) y/o `<excel>.vmt.json`, e informe CSV por celda (`vmt_informe` / **Informe CSV**).
 5. Opcional: la página de resultados en Notion.
 
+### 3.6 Control por secciones con recuadros de estado
+
+Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**) o cuando algunas son complejas. Cada sección se controla por separado y su resultado se ve en el plano y en el Excel.
+
+**Estados**
+
+| Estado | Significado | Capa |
+|---|---|---|
+| `CONFORME` | Todos los controles pasan | `95-EMET-CONF` (verde) |
+| `REVISAR` | El valor está calculado, pero falta confirmar un dato | `95-EMET-REV` (naranja) |
+| `ERROR` | Falta información o hay una contradicción: el valor no es confiable | `95-EMET-ERR` (rojo) |
+
+**Recuadro en el plano**
+
+1. Un recuadro de línea gruesa alrededor de cada sección, por fuera del marco que ya tenga, con el nombre de la sección y el estado **escrito**. El color solo no basta: el plano puede tener marcos verdes o rojos con otro significado.
+2. Junto al nombre, una línea por partida con su cantidad y su propio estado. El recuadro toma el más desfavorable.
+3. El motivo de cada `REVISAR` y `ERROR` se escribe en la sección (`95-OBS-ABIERTA`) y en el Excel.
+4. Las capas de estado no se imprimen.
+
+**Controles mínimos por sección**
+
+| Control | Si falla |
+|---|---|
+| La sección del plano es la misma que se calculó (posición y vértices) | Se omite y se informa |
+| Los datos cubren todo el recinto que se mide | `ERROR` |
+| Rótulos, progresiva y cotas coinciden con el dibujo | `REVISAR`; `ERROR` si la diferencia es grande |
+| No hay áreas ni volúmenes negativos | `ERROR` |
+| La sección coincide con la planta (largo, piezas en cada extremo) | `REVISAR` |
+| La cantidad por metro no es atípica para su tipo | `REVISAR` |
+| El área medida en AutoCAD coincide con el rótulo (0.02 m²) | `ERROR` |
+
+**Secciones complejas:** se marcan cuando reúnen dos o más condiciones especiales (muros, líneas incompletas, varios recintos en una zona, estructuras fuera de lo común). Se revisan una por una, aunque salgan `CONFORME`.
+
+**Orden de trabajo:** calcular → controlar → probar en una copia → dibujar recintos, rótulos y recuadros → volver a medir en AutoCAD → comparar. Las tolerancias se escriben en el Excel. Al corregir una sección se repite el control y se actualiza su recuadro. Un total que incluye secciones en `REVISAR` o `ERROR` se entrega con el desglose por estado.
+
+Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`).
+
 ## Historial
 
+- 2026-12-22: se agrega la sección 3.6 (**control por secciones con recuadros de estado**): estados `CONFORME`, `REVISAR` y `ERROR`, controles mínimos, secciones complejas y nueva medición en AutoCAD. Obligatoria en metrados con muchas secciones.
 - 2026-12-19: se incorporan **`VMX 0.4.3` / `VMT 0.2.2`**: **ficha persistente por objeto** dentro del libro (`Objeto`, `Capa`, `Medida`, `Texto`, `Valor extraído` y columna editable **`Comentario`** vía `vmt_objeto` o `vmt_regla_poner.objetos`) visible sin tener AutoCAD abierto, y aviso automático de dibujo distinto protegiendo la caché guardada.
 - 2026-12-19: se incorporan las capacidades de **`VMX 0.4.2`**: vista consolidada **Toda la celda** (un solo listado e **Ir a objetos** de todas las sub-celdas a la vez), modo **Solo referencia** (`referencia = true`) para vincular listados de sustento en fórmulas complejas sin falsos `Difiere`, soporte de sub-celdas en fórmulas que combinan números y referencias (`=18.89-0.05*2+2*C405`, `=ROUNDUP((18.89-2*0.05)/K408,0)-1`), notas sin `Sub = 0` fantasma y huellas estables en bloques repetidos.
 - 2026-12-19: se refuerza la metodología de metrado con **Complementos VM**: (a) **creación de objetos de apoyo en `00-MTR` (`_LAYSINC`)** dentro de `_SUSTENTOS` para toda celda que requiera un dato del DWG sin objeto/cota directa (incluyendo supuestos para validación y corrección visual de criterio en AutoCAD); y (b) **revisión y notas estrictamente independientes celda por celda**, sin agrupar varias celdas bajo una sola nota representativa, vinculando cada celda exacta al objeto exacto del problema.

@@ -367,6 +367,10 @@ Las partidas que no se dibujan (movilización, mantenimiento de tránsito, cemen
 | &nbsp;&nbsp;↳ `95-OBS-ABIERTA` | Observacion abierta | - | - | - |
 | &nbsp;&nbsp;↳ `95-OBS-PROCESO` | Observacion en proceso | - | - | - |
 | &nbsp;&nbsp;↳ `95-OBS-CERRADA` | Observacion cerrada | - | - | - |
+| `95-EMET` | Estado del metrado por seccion (recuadros) | - | - | - |
+| &nbsp;&nbsp;↳ `95-EMET-CONF` | Metrado conforme | - | - | - |
+| &nbsp;&nbsp;↳ `95-EMET-REV` | Metrado por revisar | - | - | - |
+| &nbsp;&nbsp;↳ `95-EMET-ERR` | Metrado con error | - | - | - |
 
 **98 · Presentacion y rotulo**
 
