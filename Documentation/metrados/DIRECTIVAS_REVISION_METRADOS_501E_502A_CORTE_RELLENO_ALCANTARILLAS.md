@@ -114,6 +114,19 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 - Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). El relleno va solo con su polilínea, porque se superpone al corte.
 - El hatch no va en la capa de la polilínea: una suma de áreas por capa contaría dos veces.
 
+### Lámina de guía
+
+El dibujo de criterios lleva una lámina de guía, para que quien mide no dependa de este documento. Tiene cinco partes:
+
+1. Áreas de corte (01 a 07) sobre una sección real, con guías y hatch.
+2. Áreas de relleno (08 a 12) sobre la misma sección, solo con polilíneas.
+3. Tabla por área: elemento, partida, límite superior, límite inferior y ancho.
+4. Fórmulas de volumen por partida, con el cálculo numérico de esa sección.
+5. Pasos para metrar una sección, hasta marcar su estado.
+
+- La sección se elige con las 7 áreas de corte presentes y estado CONFORME. No lleva progresiva.
+- Lo que está en la sección 9 se escribe en la tabla como "Por confirmar". Si cambia una regla de las secciones 2 a 6, se actualiza también la lámina.
+
 ## 8. Controles
 
 1. Las doce áreas de la hoja coinciden con los rótulos de la sección.
@@ -149,6 +162,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 ## Historial
 
+- 2026-12-22: lámina de guía en el dibujo de criterios (sección 7): partición en áreas, partidas, fórmulas y pasos, a pedido del usuario.
 - 2026-12-22: la poza de salida y su emboquillado pasan a emboquillado de muros, con total aparte, por indicación del usuario.
 - 2026-12-22: el usuario confirma 0.45 m por lado en transversal; los 0.50 m valen solo a lo largo del eje.
 - 2026-12-22: guías de corte (sección 3), área en una sola figura en piezas inclinadas y fondo de los marcos sin el desfase de 0.10 m, por indicación del usuario y según su dibujo de criterios.
