@@ -293,6 +293,8 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 (*) **Se puede posponer** cuando lo primero es emitir el reporte de metrado y el usuario lo indica. La observación pasa a la capa `95-OBS-POSPUESTA`, no cuenta en el estado y queda en una lista aparte de la hoja de cálculo. El volumen usa lo dibujado en la sección y el reporte, la progresiva del membrete. No se borra: se revisa después.
 
+Antes de marcar que falta una línea de la estructura, se busca en las demás capas por su forma y ubicación: por ejemplo, las dos caras de la losa inferior del marco dibujadas en la capa del cabezal (`A01_CABE`) y no en la del cuerpo (`A02_CUER`). Si está, se mide con ella y no hay error.
+
 Las cotas Ce y Cs del rótulo no se comparan con el dibujo: para el metrado manda la estructura dibujada.
 
 ### Lámina de casos
@@ -317,6 +319,7 @@ La lámina de inventario muestra un modelo de cada elemento de entrada y salida,
 
 ## Historial
 
+- 2026-12-23: antes de marcar una línea faltante se busca en otras capas (sección 8). El usuario encontró así la losa inferior de una sección marcada con error.
 - 2026-12-23: la falta del número de muro también se puede posponer (sección 8), por indicación del usuario.
 - 2026-12-23: el relleno bajo la base deja de ser el área 13 y pasa a ser parte de A10. Códigos de entrada y salida (sección 6), con PD agregado. Se separan la longitud de la alcantarilla y el tramo que se descuenta en el centro (sección 5), y la longitud se acota en el dibujo. Por indicación del usuario.
 - 2026-12-23: repaso completo contra lo aplicado en 328 secciones. Se agregan los casos G1 a G3, las medidas que separan L5, L6 y L7, cinco controles, los estados de capas y tres pendientes. Se corrige el límite superior del corte en aleros y cajas: el talud de relleno no lo limita.
