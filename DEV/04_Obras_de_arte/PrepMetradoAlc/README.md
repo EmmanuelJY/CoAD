@@ -1,4 +1,4 @@
-# PrepMetradoAlc v1.6: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v1.7: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
@@ -51,7 +51,7 @@ Texto con `;`, una fila por elemento. Ejemplo en `plantilla_datos.txt`.
 | Fila | Campos |
 |---|---|
 | `C` | alcantarilla; punto del título; primer vértice de `DATOS`; primer vértice y número de vértices del terreno; lo mismo de la subrasante |
-| `P` | alcantarilla; capa; etiqueta; vértices `x,y` separados por espacio |
+| `P` | alcantarilla; capa; etiqueta; vértices `x,y` separados por espacio; ancho de línea (opcional) |
 | `K` | alcantarilla; bloque; etiqueta; punto base; volteo (0 o 1); `T=x,y P=x,y R=x,y` medidos desde la base y sin voltear; vértices del límite superior |
 | `T` | alcantarilla; capa; punto; texto; etiqueta (opcional) |
 | `A` | alcantarilla; capa; etiqueta; vértices del recinto cerrado; ancho de línea |
@@ -69,14 +69,15 @@ En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-EST
 | Ya hay objetos de la rutina | No dibuja de nuevo: primero `PMABORRA` |
 | Falta el bloque del límite superior | Lo copia de otro dibujo abierto que lo tenga (`RELL-ALC-CAB-TMC`, `RELL-ALC-CAB-MC`, `RELL-ALC-CAJ`). Si ninguno lo tiene, dibuja la misma línea sin bloque |
 | Bloque explotado | Los vértices se llevan a los del archivo de datos: el bloque tiene milímetros de diferencia con algunas secciones |
-| Empalme con la subrasante | Va en `_Subrasante` como objeto nuevo, con etiqueta `EMPALME`. La subrasante original no se toca. `PMABORRA` desbloquea esa capa solo mientras borra |
+| Empalme con la subrasante | Va en `_Subrasante` como objeto nuevo, con etiqueta `EMPALME`. La subrasante original no se toca. `PMABORRA` desbloquea esa capa y las de los cierres solo mientras borra |
+| Cierres de terreno, subrasante y encauzamiento | Van como filas `P` en la capa de la línea que completan (`*PMA:CAPAS-CIERRE*`), con etiqueta `CIERRE-TN`, `CIERRE-SR` o `CIERRE-EN`. El original no se toca. Las reglas están en la directiva, sección 3 |
 | Tamaño del rótulo | `*PMA:ESC-ROTULO*` en `CONFIGURACION`: 0.5 da texto de 0.125 m |
 | Hatch de corte | Va en capas `00-CORTE-…` separadas de las `05-…`: así una suma de áreas por capa no cuenta dos veces. Es asociativo: si se edita la polilínea, el hatch la sigue |
 | Fondo del centro | La línea de la cama en TMC y la base del cuerpo en marcos; en muros en voladizo se corta en su excavación y en suelo reforzado se omite el tramo |
 
 ## Datos en el DWG
 
-XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`, `GUIA`, `GUIA-H`, `SUP-E`, `SUP-S`, `EMPALME`, `LIMITE`, `OBS`, `MET-A01`, `MET-H01`…).
+XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`, `GUIA`, `GUIA-H`, `SUP-E`, `SUP-S`, `EMPALME`, `CIERRE-TN`, `CIERRE-SR`, `CIERRE-EN`, `LIMITE`, `OBS`, `MET-A01`, `MET-H01`…).
 
 ## Pruebas
 
@@ -87,6 +88,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-22, v1.4: 11 900 objetos en el mismo dibujo, sin diferencias de área. Pulsar ESC durante el dibujo (unos 20 s) lo corta a medias: deshaga con `U` y repita.
 - 2026-12-22, v1.5: en el mismo dibujo, 22 áreas nuevas en la zona 13 y 2947 áreas iguales a sus rótulos. Si los estados de capas ya existían, no incluyen la capa nueva: hay que volver a guardarlos.
 - 2026-12-23, v1.6: en el mismo dibujo, 562 bloques ajustados y explotados, 124 empalmes y 13 773 objetos en 41 s. Las 2947 áreas coinciden con sus rótulos (diferencia máxima 0.009 m²) y los 1990 hatch con sus polilíneas.
+- **Sin probar en AutoCAD todavía:** los cambios de la v1.7 (ancho en la fila `P` y desbloqueo de las capas de cierre).
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
@@ -96,6 +98,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 1.7 (2026-12-23): cierres de terreno, subrasante y encauzamiento, ancho de línea opcional en la fila `P` y desbloqueo de las tres capas al borrar.
 - 1.6 (2026-12-23): fila `K` y bloques `RELL-ALC` para el límite superior del relleno, capa `00-RELLENO` y rótulos a la mitad de tamaño.
 - 1.5 (2026-12-22): capa `…-RELL-13_BASE` para el relleno bajo la base del centro.
 - 1.4 (2026-12-22): capas para la poza y el emboquillado de salida que van en muros.

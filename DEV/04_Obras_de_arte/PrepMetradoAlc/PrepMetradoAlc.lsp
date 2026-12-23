@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.6 2026-12-23
+;;; @version     1.7 2026-12-23
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -23,11 +23,13 @@
 ;;; dinamico (*PMA:BLOQUES-REL*) que se ajusta a la seccion y se explota.
 ;;; Si el dibujo no tiene el bloque, se copia de otro dibujo abierto; si
 ;;; tampoco esta alli, se dibuja la misma linea sin bloque.
+;;; Los cierres (terreno completado, subrasante y encauzamiento
+;;; prolongados) van en las capas de esas lineas, como objetos nuevos.
 ;;; Antes de dibujar comprueba que cada seccion siga igual a los datos.
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.6")
+(setq *PMA:VERSION* "1.7")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -38,6 +40,7 @@
 (setq *PMA:ESC-ROTULO* 0.5)            ; escala del rotulo de area y partida (1 = texto de 0.25 m)
 (setq *PMA:BLOQUES-REL* '("RELL-ALC-CAB-TMC" "RELL-ALC-CAB-MC" "RELL-ALC-CAJ")) ; limite superior del relleno
 (setq *PMA:CAPA-REL* "00-RELLENO")
+(setq *PMA:CAPAS-CIERRE* '("_Subrasante" "AIR.A3-TN" "A03_EMBO")) ; capas del dibujo donde van los cierres
 ;;; zona, concepto, color
 (setq *PMA:ZONAS*
   '(("01_ENC_ENT" "ENC" 150) ("02_EMB_ENT" "EXC" 30) ("03_ALE_ENT" "EXC" 32)
@@ -255,9 +258,10 @@
     (cond
       ((not (member (cadr d) ok)) nil)
       ((= (car d) "P")
+       ;; polilinea abierta; el campo 6, si existe, es el ancho de linea
        (setq p (PMA:pts (nth 4 d)))
        (if (entmakex (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d))
-                                   '(100 . "AcDbPolyline") (cons 90 (length p)) '(70 . 0))
+                                   '(100 . "AcDbPolyline") (cons 90 (length p)) '(70 . 0) (cons 43 (atof (cond ((nth 5 d)) ("0")))))
                              (mapcar '(lambda (q) (cons 10 q)) p) (list (PMA:xd (cadr d) (nth 3 d)))))
          (setq n (1+ n))))
       ((= (car d) "A")
@@ -288,14 +292,12 @@
          (setq n (1+ n))))))
   n)
 (defun PMA:borrar (/ ss i n o)
-  ;; el empalme va en la capa de la subrasante, que puede estar bloqueada: se desbloquea solo mientras se borra
-  (setq n 0 o (vla-item (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))) "0"))
-  (if (tblsearch "LAYER" "_Subrasante")
-    (setq o (vla-item (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))) "_Subrasante")))
-  (setq i (vla-get-lock o)) (vla-put-lock o :vlax-false)
-  (setq o (list o i))
+  ;; los cierres van en capas del dibujo que pueden estar bloqueadas: se desbloquean solo mientras se borra
+  (setq n 0 o (mapcar '(lambda (c) (setq c (vla-item (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))) c)) (cons c (vla-get-lock c)))
+                      (vl-remove-if-not '(lambda (c) (tblsearch "LAYER" c)) *PMA:CAPAS-CIERRE*)))
+  (foreach c o (vla-put-lock (car c) :vlax-false))
   (if (setq ss (PMA:mio)) (repeat (setq i (sslength ss)) (if (entdel (ssname ss (setq i (1- i)))) (setq n (1+ n)))))
-  (vla-put-lock (car o) (cadr o))
+  (foreach c o (vla-put-lock (car c) (cdr c)))
   n)
 ;;; ---------------- METRADO: AREAS, ROTULOS Y ESTADO ----------------
 (defun PMA:etiqueta (e / x) (if (setq x (cdr (assoc -3 (entget e '("PMA"))))) (mapcar 'cdr (cdr (car x)))))
