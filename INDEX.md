@@ -37,7 +37,7 @@ Actualizado: 2026-12-22.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
-| [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 1.2 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMAMETRADO`… | Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo, hatch de corte, recuadro de estado por seccion y control de areas. |
+| [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 1.3 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMAMETRADO`… | Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo, hatch de corte, recuadro de estado por seccion y control de areas. |
 | [Alcantarillas](DEV/04_Obras_de_arte/Alcantarillas) | coleccion | — | sin-probar | — | `RELLALC3`, `HTN`, `EXTTN`, `COMPEMBO`… | Juego de rutinas para secciones de alcantarillas: TN, emboquillado, cabezal, rellenos, guias y sombreados por tramos. |
 | [SeccionesPerfil](DEV/04_Obras_de_arte/SeccionesPerfil) | LISP | — | sin-probar | — | `TRSP` | Recorta mallas de perfil (00-MTR-PERF) contra el terreno natural (00-TN) y lineas de corte (00-MTR-M). |
 

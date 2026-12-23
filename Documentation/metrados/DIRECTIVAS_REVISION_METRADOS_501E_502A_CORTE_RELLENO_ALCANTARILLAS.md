@@ -30,15 +30,28 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 
 | Zona | Límite superior | Límite inferior |
 |---|---|---|
-| Centro (04) | El más bajo entre terreno natural y subrasante | 0.10 m bajo la base del cuerpo (solado o cama) |
-| Aleros y caja (03, 05) | Terreno natural; donde hay explanación, su talud o la subrasante | Base de la estructura con su uña; en MC, 0.10 m más por el solado |
+| Centro (04) | El más bajo entre terreno natural y subrasante | TMC: línea de la cama dibujada bajo el tubo. MC: base del cuerpo, sin desfase |
+| Aleros y caja (03, 05) | Terreno natural; donde hay explanación, su talud o la subrasante | Contorno inferior de la estructura con su uña, sin desfase |
 | Emboquillados (02, 06) | Igual que los aleros | Fondo del emboquillado y de su uña |
 | Encauzamientos (01, 07) | Terreno natural | Línea de encauzamiento |
 
 - **En corte:** el centro se mide solo de la subrasante hacia abajo.
 - **En relleno:** el centro se mide solo del terreno hacia abajo. El relleno sí sube hasta la subrasante.
-- El límite entre emboquillado y encauzamiento es la vertical al final del emboquillado.
-- **Sobreancho a lo largo:** los límites de cajas, aleros y pozas (03, 05, 09 y 11) van **0.50 m por fuera** de cada extremo del elemento. Ese tramo se resta del emboquillado (02, 06) y del centro (04, 10).
+- En MC no se suma el solado de 0.10 m. En TMC tampoco se suma otro desfase: la cama ya está en el dibujo.
+
+### Guías de corte
+
+Son líneas verticales que separan un área de corte de la siguiente. Valen para el corte, no para el relleno.
+
+| Elemento | Cómo se traza |
+|---|---|
+| Caja, alero o poza (03, 05) | De cada **esquina inferior**, 0.50 m horizontales hacia afuera al nivel de esa esquina, y de ahí la vertical |
+| Emboquillado (02, 06) | Vertical en su extremo exterior: al inicio en la entrada y al final en la salida |
+| Centro sin alero | Vertical en el extremo del cuerpo o en el límite de excavación del muro |
+
+- Los 0.50 m se restan del emboquillado (02, 06) y del centro (04, 10).
+- **Pieza inclinada:** se parte de la esquina inferior girada, no del borde más saliente del muro.
+- El fondo del área sigue el contorno inferior de la pieza y el tramo horizontal de la guía. El área queda en **una sola figura, sin ranuras ni cavidades**. Solo se divide donde el terreno baja del fondo.
 - **Cierre vertical:** si el encauzamiento u otra área no cierra en su inicio o en su final, se completa o se limita con una línea vertical. La sección no cambia de estado por eso; se anota.
 - El mejoramiento bajo la estructura (207.B) se mide aparte, con su propia excavación en 501.E. No se incluye en 03, 04 ni 05.
 
@@ -96,7 +109,8 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 
 ## 7. Dibujo
 
-- Cada área es una polilínea cerrada en la capa de su zona.
+- Cada área es una polilínea cerrada en la capa de su zona. No se dejan otras líneas superpuestas a sus bordes (fondo, techo).
+- Las guías van en `00-MTR`: 10 m de alto en aleros y cajas, 12 m en emboquillados, o menos si salen del recuadro de la sección.
 - Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). El relleno va solo con su polilínea, porque se superpone al corte.
 - El hatch no va en la capa de la polilínea: una suma de áreas por capa contaría dos veces.
 
@@ -107,9 +121,10 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 3. Ningún relleno del centro es negativo.
 4. Los anchos de entrada y salida son iguales cuando la estructura es igual.
 5. Una zona con corte y ancho cero tiene su comentario.
-6. El volumen de la cama de 0.10 m está en alguna partida.
-7. El área de cada hatch de corte es igual a la de su polilínea.
-8. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
+6. El volumen de la cama de 0.10 m (TMC) está en alguna partida.
+7. Cada área de corte es una sola figura, salvo donde el terreno baja del fondo.
+8. El área de cada hatch de corte es igual a la de su polilínea.
+9. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
 
 Con muchas alcantarillas se usa el control por secciones con recuadros de estado de las directivas generales (sección 3.6), con estas reglas:
 
@@ -135,6 +150,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 ## Historial
 
+- 2026-12-22: guías de corte (sección 3), área en una sola figura en piezas inclinadas y fondo de los marcos sin el desfase de 0.10 m, por indicación del usuario y según su dibujo de criterios.
 - 2026-12-22: sobreancho de 0.50 m a lo largo en cajas, aleros y pozas, cierre con línea vertical y hatch de las 7 áreas de corte, por indicación del usuario. Pozas medidas en planta. Nueva sección 7 (dibujo); controles pasa a la 8 y pendientes a la 9.
 - 2026-12-22: anchos medidos en los sólidos de la planta, estados por sección (sección 7) y lista de pendientes (sección 8), después de aplicarla a 328 alcantarillas.
 - 2026-12-22: versión inicial, validada por el usuario. Deducida de un metrado de 336 alcantarillas y de sus secciones.

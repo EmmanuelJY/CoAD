@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.2 2026-12-22
+;;; @version     1.3 2026-12-22
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -23,7 +23,7 @@
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.2")
+(setq *PMA:VERSION* "1.3")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -48,7 +48,7 @@
 (setq *PMA:APOYO*
   '(("00-BSUP" 4 "Continuous" 18 "Techo del corte: menor entre terreno y subrasante")
     ("00-BINF" 4 "DASHED" 18 "Fondo de excavacion")
-    ("00-MTR" 1 "Continuous" 18 "Limites de zona para metrado")
+    ("00-MTR" 1 "Continuous" 18 "Guias de corte: limites de zona")
     ("90-ETQ" 7 "Continuous" 13 "Rotulos de area")
     ("90-CMET" 7 "Continuous" 18 "Cuadros de metrado")
     ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")
@@ -121,7 +121,7 @@
   (setq lst (mapcar 'car (PMA:capas-area)))
   (PMA:estado "MTR-1-CORTE" (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst))
   (PMA:estado "MTR-2-RELLENO" (append (vl-remove-if '(lambda (x) (wcmatch x "*-RELL-*")) lst)
-                                      (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*")) (mapcar 'car *PMA:APOYO*))))
+                                      (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*,00-MTR")) (mapcar 'car *PMA:APOYO*))))
   n)
 ;;; ---------------- COMPROBAR SECCIONES ----------------
 (defun PMA:actual (/ ss i d r)
