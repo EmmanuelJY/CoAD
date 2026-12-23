@@ -20,7 +20,7 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas de co
 | Emboquillado de entrada | 02 | 08 | 501.E |
 | Alero o caja de entrada | 03 | 09 | 501.E |
 | Centro (cuerpo o tubería) | 04 | 10 | 501.E |
-| Alero, caja o poza de salida | 05 | 11 | 501.E |
+| Alero o caja de salida | 05 | 11 | 501.E |
 | Emboquillado de salida | 06 | 12 | 501.E |
 | Encauzamiento de salida | 07 | – | 208.C |
 
@@ -45,7 +45,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 
 | Elemento | Cómo se traza |
 |---|---|
-| Caja, alero o poza (03, 05) | De cada **esquina inferior**, 0.50 m horizontales hacia afuera al nivel de esa esquina, y de ahí la vertical |
+| Caja o alero (03, 05) | De cada **esquina inferior**, 0.50 m horizontales hacia afuera al nivel de esa esquina, y de ahí la vertical |
 | Emboquillado (02, 06) | Vertical en su extremo exterior: al inicio en la entrada y al final en la salida |
 | Centro sin alero | Vertical en el extremo del cuerpo o en el límite de excavación del muro |
 
@@ -61,14 +61,14 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 |---|---|
 | Centro | Ancho exterior del cuerpo o diámetro + 2 × 0.45 m |
 | Caja receptora | Ancho exterior + 2 × 0.45 m |
-| Poza de salida | Ancho exterior + 2 × 0.45 m; su emboquillado, ancho + 2 × 0.20 m |
+| Poza de salida y su emboquillado (muros) | Ancho del emboquillado escalonado + 2 × 0.20 m, para las dos piezas |
 | Aleros inclinados | Promedio de los tres anchos en planta, con 0.45 m de sobreancho por lado |
 | Aleros rectos | Ancho exterior + 2 × 0.45 m |
 | Emboquillado TMC | Ancho del emboquillado + 2 × 0.20 m, igual en entrada y salida |
 | Emboquillado MC | Ancho del emboquillado indicado en el plano |
 | Encauzamiento | Ancho del emboquillado contiguo, sin sobreancho en TMC |
 
-- Estos sobreanchos son en transversal: **0.45 m por lado** en centro, cajas, aleros y pozas. El de 0.50 m de las guías (sección 3) es solo a lo largo del eje; no se usa en el ancho.
+- Estos sobreanchos son en transversal: **0.45 m por lado** en centro, cajas y aleros. El de 0.50 m de las guías (sección 3) es solo a lo largo del eje; no se usa en el ancho.
 - Los tres anchos del alero inclinado son el arranque (en el cabezal), el máximo y la punta.
 - Si la planta trae las estructuras como sólidos 3D, los anchos se miden en ellos y no se toman de otro proyecto. Se arma una tabla por tipo y se anota la alcantarilla que sale de ella.
 - El espesor de los muros se mide en la planta. No es igual al de la losa.
@@ -102,7 +102,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 |---|---|
 | Salida o entrada en muro (MCA, MCC, MSR, MG) | El corte y relleno del muro van en el metrado de muros. En la alcantarilla quedan el centro, hasta el límite de excavación del muro, y el emboquillado |
 | Alcantarilla dentro de un muro de suelo reforzado | El tramo cubierto por el muro se omite en 04 y 10. Tampoco se descuenta el cuerpo en esa longitud |
-| Poza de salida | Se metra como caja: la poza en 05 y su emboquillado escalonado en 06 |
+| Poza al pie del muro y su emboquillado escalonado | Se metran juntos como **emboquillado** (06 y 12), con un total **aparte que va en muros**. No suman en 501.E ni 502.A de la alcantarilla. Sin guías de 0.50 m: solo la vertical en su extremo exterior. El encauzamiento sigue en la alcantarilla |
 | Muro que cubre parte del centro | Se descuenta el tubo solo en la longitud medida, no en la total |
 
 Toda omisión lleva un comentario con el número del muro donde se metra.
@@ -144,12 +144,12 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 ## 9. Pendiente de definir
 
-- Partida de la poza de salida (se usa 501.E).
 - Partida del relleno bajo la base cuando el terreno queda por debajo del fondo.
 - Ancho del centro en los extremos de los marcos, donde la base del cabezal es más ancha que la excavación. El sobreancho de 0.50 m lo cubre solo en parte.
 
 ## Historial
 
+- 2026-12-22: la poza de salida y su emboquillado pasan a emboquillado de muros, con total aparte, por indicación del usuario.
 - 2026-12-22: el usuario confirma 0.45 m por lado en transversal; los 0.50 m valen solo a lo largo del eje.
 - 2026-12-22: guías de corte (sección 3), área en una sola figura en piezas inclinadas y fondo de los marcos sin el desfase de 0.10 m, por indicación del usuario y según su dibujo de criterios.
 - 2026-12-22: sobreancho de 0.50 m a lo largo en cajas, aleros y pozas, cierre con línea vertical y hatch de las 7 áreas de corte, por indicación del usuario. Pozas medidas en planta. Nueva sección 7 (dibujo); controles pasa a la 8 y pendientes a la 9.

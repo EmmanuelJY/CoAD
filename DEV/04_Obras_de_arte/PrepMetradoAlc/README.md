@@ -1,4 +1,4 @@
-# PrepMetradoAlc v1.3: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v1.4: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
@@ -36,6 +36,7 @@ Crea las capas de las 12 áreas de la directiva [501.E y 502.A](../../../Documen
 | `…-RELL-08_EMB_ENT` a `…-RELL-12_EMB_SAL` | Relleno (502.A) |
 | `00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL` | Hatch de las 7 áreas de corte |
 | `00-BINF`, `00-BSUP`, `00-MTR` | Fondo, techo y guías de corte. Con las áreas ya dibujadas, el fondo y el techo sobran: se superponen a sus bordes |
+| `05-MCA-EXC-06_EMB_SAL`, `05-MCA-RELL-12_EMB_SAL`, `00-CORTE-06_EMB_SAL_MURO` | Poza y emboquillado de salida que van en muros |
 | `90-ETQ`, `90-CMET`, `95-OBS-ABIERTA` | Rótulos, cuadros y observaciones |
 | `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR` | Recuadros de estado |
 
@@ -76,6 +77,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-22, v1.1: en un dibujo vacío, AUDIT sin errores. En el de 328 secciones: 7600 objetos, un solo `U` los quita todos y las 2906 áreas medidas coinciden con sus rótulos (diferencia máxima 0.011 m²).
 - 2026-12-22, v1.2: en el mismo dibujo, 2004 hatch asociativos con la misma área que sus recintos y 2955 áreas iguales a sus rótulos (diferencia máxima 0.011 m²). Dibujar los 12 820 objetos tarda unos 20 s.
 - 2026-12-22, v1.3: en el mismo dibujo, 12 038 objetos con 1857 guías, sin diferencias de área. También en un dibujo sin las capas de la rutina, con 9 secciones de ejemplo.
+- 2026-12-22, v1.4: 11 900 objetos en el mismo dibujo, sin diferencias de área. Pulsar ESC durante el dibujo (unos 20 s) lo corta a medias: deshaga con `U` y repita.
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
@@ -85,6 +87,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 1.4 (2026-12-22): capas para la poza y el emboquillado de salida que van en muros.
 - 1.3 (2026-12-22): guías de corte en `00-MTR` con etiqueta `GUIA`. El estado `MTR-2-RELLENO` también las oculta.
 - 1.2 (2026-12-22): fila `H` y 7 capas `00-CORTE-…` para el hatch de las áreas de corte, y control de su área.
 - 1.1 (2026-12-22): áreas cerradas, rótulos, recuadros de estado y control de áreas. Corrige `PMADIBUJA`, que en la 1.0 no dibujaba nada por un choque de nombres de variables dentro de `PMA:con-undo`.
