@@ -221,6 +221,8 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` (*) | 501.E, 502.A |
 | Alto del rótulo distinto al dibujado (0.05 m) | `REVISAR` (*) | 501.E, 502.A |
+| Progresiva del membrete distinta a la de la sección (0.05 m) | `REVISAR` (*) | 501.E, 502.A |
+| Cuerpo que no está en la planta: anchos según su tipo | `REVISAR` (*) | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
 
 (*) **Se puede posponer** cuando lo primero es emitir el reporte de metrado y el usuario lo indica. La observación pasa a la capa `95-OBS-POSPUESTA`, no cuenta en el estado y queda en una lista aparte de la hoja de cálculo. El volumen usa lo dibujado en la sección. No se borra: se revisa después.
