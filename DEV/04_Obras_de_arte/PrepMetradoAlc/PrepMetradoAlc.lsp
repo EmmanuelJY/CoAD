@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.8 2026-12-23
+;;; @version     1.9 2026-12-23
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -16,7 +16,7 @@
 ;;; los limites de zona y las observaciones de cada seccion.
 ;;; No cambia ni borra nada de lo que ya existe en el dibujo.
 ;;; Con PMAMETRADO dibuja las areas cerradas por zona, sus rotulos, el
-;;; sombreado asociativo de las 7 areas de corte y un
+;;; sombreado asociativo de las areas de corte y de relleno y un
 ;;; recuadro de estado por seccion (CONFORME, REVISAR o ERROR). PMACONTROL
 ;;; vuelve a medir las areas dibujadas y las compara con sus rotulos.
 ;;; El limite superior del relleno en cada alero o caja sale de un bloque
@@ -29,7 +29,7 @@
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.8")
+(setq *PMA:VERSION* "1.9")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -65,6 +65,7 @@
     ("90-ETQ" 7 "Continuous" 13 "Rotulos de area")
     ("90-CMET" 7 "Continuous" 18 "Cuadros de metrado")
     ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")
+    ("95-OBS-POSPUESTA" 8 "Continuous" 18 "Observaciones pospuestas: no cuentan en el estado")
     ("00-CORTE-01_ENC_ENT" 150 "Continuous" -3 "Sombreado: encauzamiento de entrada")
     ("00-CORTE-02_EMB_ENT" 30 "Continuous" -3 "Sombreado: emboquillado de entrada")
     ("00-CORTE-03_ALE_ENT" 200 "Continuous" -3 "Sombreado: alero o caja de entrada")
@@ -73,6 +74,13 @@
     ("00-CORTE-06_EMB_SAL" 30 "Continuous" -3 "Sombreado: emboquillado de salida")
     ("00-CORTE-07_ENC_SAL" 150 "Continuous" -3 "Sombreado: encauzamiento de salida")
     ("00-CORTE-06_EMB_SAL_MURO" 220 "Continuous" -3 "Sombreado: emboquillado de salida que va en muros")
+    ("00-RELLENO-08_EMB_ENT" 72 "Continuous" -3 "Sombreado de relleno: bajo el emboquillado de entrada")
+    ("00-RELLENO-09_ALE_ENT" 94 "Continuous" -3 "Sombreado de relleno: alero o caja de entrada")
+    ("00-RELLENO-10_CENTRO" 82 "Continuous" -3 "Sombreado de relleno: centro")
+    ("00-RELLENO-11_ALE_SAL" 94 "Continuous" -3 "Sombreado de relleno: alero de salida")
+    ("00-RELLENO-12_EMB_SAL" 72 "Continuous" -3 "Sombreado de relleno: bajo el emboquillado de salida")
+    ("00-RELLENO-13_BASE" 64 "Continuous" -3 "Sombreado de relleno: bajo la base del centro")
+    ("00-RELLENO-12_EMB_SAL_MURO" 132 "Continuous" -3 "Sombreado de relleno: emboquillado de salida que va en muros")
     ("05-MCA-EXC-06_EMB_SAL" 220 "Continuous" -3 "Muro: emboquillado de salida, corte")
     ("05-MCA-RELL-12_EMB_SAL" 52 "Continuous" -3 "Muro: emboquillado de salida, relleno")
     ("95-EMET-CONF" 3 "Continuous" 18 "Estado del metrado: conforme")
@@ -137,7 +145,8 @@
       (entmake '((0 . "ENDBLK") (100 . "AcDbEntity") (8 . "0") (100 . "AcDbBlockEnd")))))
   (setq lst (mapcar 'car (PMA:capas-area)))
   (setq lst (append lst '("05-MCA-EXC-06_EMB_SAL" "05-MCA-RELL-12_EMB_SAL")))
-  (PMA:estado "MTR-1-CORTE" (cons *PMA:CAPA-REL* (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst)))
+  (PMA:estado "MTR-1-CORTE" (append (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst)
+                                    (vl-remove-if-not '(lambda (x) (wcmatch x (strcat *PMA:CAPA-REL* "*"))) (mapcar 'car *PMA:APOYO*))))
   (PMA:estado "MTR-2-RELLENO" (append (vl-remove-if '(lambda (x) (wcmatch x "*-RELL-*")) lst)
                                       (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*,00-MTR")) (mapcar 'car *PMA:APOYO*))))
   n)

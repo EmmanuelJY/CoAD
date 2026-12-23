@@ -177,7 +177,7 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 
 - Cada área es una polilínea cerrada en la capa de su zona. No se dejan otras líneas superpuestas a sus bordes (fondo, techo).
 - Las guías van en `00-MTR`: 10 m de alto en aleros y cajas, 12 m en emboquillados, o menos si salen del recuadro de la sección.
-- Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). El relleno va solo con su polilínea, porque se superpone al corte.
+- Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). Las áreas de relleno llevan el suyo en `00-RELLENO-…` (`00-RELLENO-08_EMB_ENT` a `00-RELLENO-13_BASE`), girado respecto al de corte porque se superponen.
 - El límite superior del relleno se dibuja en `00-RELLENO` con los bloques dinámicos `RELL-ALC-CAB-TMC`, `RELL-ALC-CAB-MC` y `RELL-ALC-CAJ`: se insertan en la base de la cara exterior, se ajustan (F, corona exterior y base de la pared) y se explotan.
 - El contorno de cada área usa los vértices reales de la estructura y las guías. No se aceptan escalones ni quiebres que no estén en el dibujo.
 - Los rótulos de área y partida van con texto de 0.125 m.
@@ -188,7 +188,7 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 El dibujo de criterios lleva una lámina de guía, para que quien mide no dependa de este documento. Tiene cinco partes:
 
 1. Áreas de corte (01 a 07) sobre una sección real, con guías y hatch.
-2. Áreas de relleno (08 a 13) sobre la misma sección, solo con polilíneas.
+2. Áreas de relleno (08 a 13) sobre la misma sección, con polilínea y hatch.
 3. Tabla por área: elemento, partida, límite superior, límite inferior y ancho.
 4. Fórmulas de volumen por partida, con el cálculo numérico de esa sección.
 5. Pasos para metrar una sección, hasta marcar su estado.
@@ -205,7 +205,7 @@ El dibujo de criterios lleva una lámina de guía, para que quien mide no depend
 5. Una zona con corte y ancho cero tiene su comentario.
 6. El volumen de la cama de 0.10 m (TMC) está en alguna partida.
 7. Cada área de corte es una sola figura, salvo donde el terreno baja del fondo.
-8. El área de cada hatch de corte es igual a la de su polilínea.
+8. El área de cada hatch, de corte o de relleno, es igual a la de su polilínea.
 9. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
 
 Con muchas alcantarillas se usa el control por secciones con recuadros de estado de las directivas generales (sección 3.6), con estas reglas:
@@ -213,14 +213,17 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Condición | Estado | Partida |
 |---|---|---|
 | No hay terreno en toda una zona de alero, caja o emboquillado | `ERROR` | 501.E, 502.A |
-| La subrasante corta la estructura | `ERROR` | 502.A |
+| La subrasante corta la estructura | `ERROR` (*) | 502.A |
 | Terreno, subrasante o encauzamiento completados en el preparativo | Nota con el largo, sin cambio de estado | 208.C, 501.E |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
 | Terreno bajo el fondo del centro: relleno 13 sumado | Nota, sin cambio de estado | 502.A |
 | Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
-| Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
+| Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` (*) | 501.E, 502.A |
+| Alto del rótulo distinto al dibujado (0.05 m) | `REVISAR` (*) | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
+
+(*) **Se puede posponer** cuando lo primero es emitir el reporte de metrado y el usuario lo indica. La observación pasa a la capa `95-OBS-POSPUESTA`, no cuenta en el estado y queda en una lista aparte de la hoja de cálculo. El volumen usa lo dibujado en la sección. No se borra: se revisa después.
 
 Las cotas Ce y Cs del rótulo no se comparan con el dibujo: para el metrado manda la estructura dibujada.
 
@@ -230,6 +233,8 @@ El dibujo de criterios lleva también una lámina con los casos de cierre: estad
 
 Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: puntos de la pieza (B, P, R y T), bloque ajustado sin explotar y límite explotado con su relleno. T es el punto F de la sección 3. Lleva un modelo por tipo de pieza y uno por cada forma de ubicar T.
 
+Una lámina más reúne ejemplos de relleno con hatch, sin el corte: caja, aleros, marco, plataforma que termina en un muro, y terreno por debajo del fondo o del emboquillado.
+
 ## 9. Pendiente de definir
 
 - Relleno bajo el fondo de los aleros cuando el terreno queda más abajo. Es poco volumen y no se cuenta.
@@ -237,6 +242,7 @@ Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: 
 
 ## Historial
 
+- 2026-12-23: hatch también en las áreas de relleno, lámina de ejemplos de relleno y observaciones pospuestas (secciones 7 y 8), por indicación del usuario.
 - 2026-12-23: donde la plataforma termina en un muro también va el bloque, con F en la corona de la pared, y el relleno del alero sube hasta esa línea. Antes llegaba solo al terreno natural. Por indicación del usuario.
 - 2026-12-23: el usuario confirma que el relleno entre la pared y la guía, que pasó a A10, se multiplica por el ancho del centro, aunque su corte use el ancho del alero o la caja.
 - 2026-12-23: el relleno del alero o la caja se separa del relleno del centro en la pared del lado de la vía (polilínea de la capa 0 del bloque), no en la guía. La franja de la base sigue en el alero o la caja (secciones 3 y 5). Por indicación del usuario, con dos secciones corregidas por él como referencia.
