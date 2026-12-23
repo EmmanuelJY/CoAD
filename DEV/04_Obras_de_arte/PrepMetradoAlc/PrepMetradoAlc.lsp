@@ -2,12 +2,12 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.5 2026-12-22
+;;; @version     1.6 2026-12-23
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
 ;;; @datos-dwg   XDATA "PMA" en cada objeto creado
-;;; @probado     Civil 3D 2026 (2026-12-22), funciones y un solo U; comandos sin probar
+;;; @probado     Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Prepara un DWG de secciones de alcantarillas para metrar corte y
 ;;; relleno: crea las capas de las 13 areas (TMC y MC) segun la norma de
@@ -19,11 +19,15 @@
 ;;; sombreado asociativo de las 7 areas de corte y un
 ;;; recuadro de estado por seccion (CONFORME, REVISAR o ERROR). PMACONTROL
 ;;; vuelve a medir las areas dibujadas y las compara con sus rotulos.
+;;; El limite superior del relleno en cada alero o caja sale de un bloque
+;;; dinamico (*PMA:BLOQUES-REL*) que se ajusta a la seccion y se explota.
+;;; Si el dibujo no tiene el bloque, se copia de otro dibujo abierto; si
+;;; tampoco esta alli, se dibuja la misma linea sin bloque.
 ;;; Antes de dibujar comprueba que cada seccion siga igual a los datos.
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.5")
+(setq *PMA:VERSION* "1.6")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -31,6 +35,9 @@
 (setq *PMA:BLOQUE-SEC* "00-TIT-ALC-SEC")             ; titulo de cada seccion
 (setq *PMA:ESTILO* "MTR-ALC")
 (setq *PMA:BLOQUE* "MTR_ALC_AREA")
+(setq *PMA:ESC-ROTULO* 0.5)            ; escala del rotulo de area y partida (1 = texto de 0.25 m)
+(setq *PMA:BLOQUES-REL* '("RELL-ALC-CAB-TMC" "RELL-ALC-CAB-MC" "RELL-ALC-CAJ")) ; limite superior del relleno
+(setq *PMA:CAPA-REL* "00-RELLENO")
 ;;; zona, concepto, color
 (setq *PMA:ZONAS*
   '(("01_ENC_ENT" "ENC" 150) ("02_EMB_ENT" "EXC" 30) ("03_ALE_ENT" "EXC" 32)
@@ -51,6 +58,7 @@
   '(("00-BSUP" 4 "Continuous" 18 "Techo del corte: menor entre terreno y subrasante")
     ("00-BINF" 4 "DASHED" 18 "Fondo de excavacion")
     ("00-MTR" 1 "Continuous" 18 "Guias de corte: limites de zona")
+    ("00-RELLENO" 2 "Continuous" -3 "Limite superior del relleno en alero o caja")
     ("90-ETQ" 7 "Continuous" 13 "Rotulos de area")
     ("90-CMET" 7 "Continuous" 18 "Cuadros de metrado")
     ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")
@@ -108,6 +116,7 @@
                  '(100 . "AcDbAttributeDefinition") (cons 3 pr) (cons 2 tag) (cons 70 (if inv 1 0)) '(74 . 2))))
 (defun PMA:preparar (/ n c lst)
   ;; capas, estilo, bloque y estados. Devuelve el numero de capas creadas
+  (PMA:traer-bloques)                     ; antes que las capas: el bloque trae la suya con sus propiedades
   (setq n 0 lst (append (PMA:capas-area) *PMA:APOYO*))
   (if (and layerstate-getnames (not (vl-catch-all-error-p (setq c (vl-catch-all-apply 'layerstate-getnames '())))))
     (if (not (member "MTR-0-ORIGINAL" c)) (vl-catch-all-apply 'layerstate-save (list "MTR-0-ORIGINAL" 255 nil))))
@@ -125,7 +134,7 @@
       (entmake '((0 . "ENDBLK") (100 . "AcDbEntity") (8 . "0") (100 . "AcDbBlockEnd")))))
   (setq lst (mapcar 'car (PMA:capas-area)))
   (setq lst (append lst '("05-MCA-EXC-06_EMB_SAL" "05-MCA-RELL-12_EMB_SAL")))
-  (PMA:estado "MTR-1-CORTE" (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst))
+  (PMA:estado "MTR-1-CORTE" (cons *PMA:CAPA-REL* (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst)))
   (PMA:estado "MTR-2-RELLENO" (append (vl-remove-if '(lambda (x) (wcmatch x "*-RELL-*")) lst)
                                       (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*,00-MTR")) (mapcar 'car *PMA:APOYO*))))
   n)
@@ -166,13 +175,14 @@
 (defun PMA:mio () (ssget "_X" '((-3 ("PMA")))))
 (defun PMA:atributo (tag val y inv p)
   (entmake (list '(0 . "ATTRIB") '(100 . "AcDbEntity") '(410 . "Model") '(8 . "90-ETQ") '(100 . "AcDbText")
-                 (list 10 (car p) (+ (cadr p) y) 0.0) '(40 . 0.25) (cons 1 val) (cons 7 *PMA:ESTILO*) '(72 . 1)
-                 (list 11 (car p) (+ (cadr p) y) 0.0) '(100 . "AcDbAttribute") (cons 2 tag) (cons 70 (if inv 1 0)) '(74 . 2))))
+                 (list 10 (car p) (+ (cadr p) (* y *PMA:ESC-ROTULO*)) 0.0) (cons 40 (* 0.25 *PMA:ESC-ROTULO*)) (cons 1 val) (cons 7 *PMA:ESTILO*) '(72 . 1)
+                 (list 11 (car p) (+ (cadr p) (* y *PMA:ESC-ROTULO*)) 0.0) '(100 . "AcDbAttribute") (cons 2 tag) (cons 70 (if inv 1 0)) '(74 . 2))))
 (defun PMA:rotulo (d / p)
   ;; fila B;alc;etiqueta;x,y;area;partida;ancho
   (setq p (PMA:num (nth 3 d)))
   (if (entmake (list '(0 . "INSERT") '(100 . "AcDbEntity") '(410 . "Model") '(8 . "90-ETQ") '(100 . "AcDbBlockReference")
-                     '(66 . 1) (cons 2 *PMA:BLOQUE*) (list 10 (car p) (cadr p) 0.0) (PMA:xd (cadr d) (nth 2 d))))
+                     '(66 . 1) (cons 2 *PMA:BLOQUE*) (list 10 (car p) (cadr p) 0.0)
+                     (cons 41 *PMA:ESC-ROTULO*) (cons 42 *PMA:ESC-ROTULO*) (cons 43 *PMA:ESC-ROTULO*) (PMA:xd (cadr d) (nth 2 d))))
     (progn (PMA:atributo "AREA" (nth 4 d) 0.2 nil p) (PMA:atributo "PARTIDA" (nth 5 d) -0.2 nil p)
       (PMA:atributo "ALC" (cadr d) -0.6 T p) (PMA:atributo "ANCHO" (nth 6 d) -1.0 T p)
       (entmake '((0 . "SEQEND") (100 . "AcDbEntity") (8 . "90-ETQ"))))))
@@ -192,8 +202,55 @@
       (setq a (entget (vlax-vla-object->ename o)))
       (entmod (append a (list (PMA:xd (cadr d) (nth 3 d)))))
       o)))
+(defun PMA:traer-bloques (/ doc bs falta c a)
+  ;; copia de otro dibujo abierto los bloques del limite superior que falten en este
+  (setq doc (vla-get-activedocument (vlax-get-acad-object)) bs (vla-get-blocks doc))
+  (foreach n *PMA:BLOQUES-REL*
+    (if (not (tblsearch "BLOCK" n))
+      (progn
+        (setq a nil)
+        (vlax-for d (vla-get-documents (vlax-get-acad-object))
+          (if (and (null a) (/= (vla-get-name d) (vla-get-name doc))
+                   (not (vl-catch-all-error-p (setq c (vl-catch-all-apply 'vla-item (list (vla-get-blocks d) n))))))
+            (progn
+              (setq a (vlax-make-safearray vlax-vbobject '(0 . 0)))
+              (vlax-safearray-put-element a 0 c)
+              (if (vl-catch-all-error-p (vl-catch-all-apply 'vla-copyobjects (list d a bs))) (setq a nil)))))
+        (if (not (tblsearch "BLOCK" n)) (setq falta (cons n falta))))))
+  falta)
+(defun PMA:prop (o n v / r)
+  ;; pone una propiedad dinamica; devuelve T si existe
+  (foreach p (vlax-invoke o 'getdynamicblockproperties)
+    (if (= (vla-get-propertyname p) n)
+      (progn (vla-put-value p (vlax-make-variant v (if (= n "Flip state1") vlax-vbinteger vlax-vbdouble))) (setq r T))))
+  r)
+(defun PMA:bloque-rel (d / o p k v r)
+  ;; fila K;alc;bloque;etiqueta;x,y;volteo;T=x,y P=x,y R=x,y;vertices. Ajusta, explota y rotula las piezas
+  (setq v (PMA:pts (nth 7 d)))
+  (if (tblsearch "BLOCK" (nth 2 d))
+    (progn
+      (setq p (PMA:num (nth 4 d)))
+      (setq o (vla-insertblock (vla-get-modelspace (vla-get-activedocument (vlax-get-acad-object)))
+                (vlax-3d-point (list (car p) (cadr p) 0.0)) (nth 2 d) 1.0 1.0 1.0 0.0))
+      (vla-put-layer o *PMA:CAPA-REL*)
+      (foreach s (PMA:split (nth 6 d) " ")
+        (setq k (substr s 1 1) p (PMA:num (substr s 3)))
+        (PMA:prop o (strcat k " X") (car p)) (PMA:prop o (strcat k " Y") (cadr p)))
+      (if (= (nth 5 d) "1") (PMA:prop o "Flip state1" 1))
+      (setq r (vlax-invoke o 'explode))
+      (vla-delete o)
+      (foreach x r
+        (if (and (= (vla-get-layer x) *PMA:CAPA-REL*) (= (length (vlax-get x 'coordinates)) (* 2 (length v))))
+          (vlax-put x 'coordinates (apply 'append v)))      ; ajuste fino a la seccion (milimetros)
+        (setq p (vlax-vla-object->ename x))
+        (entmod (append (entget p) (list (PMA:xd (cadr d) (nth 3 d))))))
+      (length r))
+    (if (entmakex (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 *PMA:CAPA-REL*)
+                                '(100 . "AcDbPolyline") (cons 90 (length v)) '(70 . 0))
+                          (mapcar '(lambda (q) (cons 10 q)) v) (list (PMA:xd (cadr d) (nth 3 d))))) 1 0)))
 (defun PMA:dibujar (dat ok / n p k ult rec)
   (regapp "PMA") (setq n 0)
+  (if (assoc "K" dat) (PMA:traer-bloques))
   (foreach d dat
     (cond
       ((not (member (cadr d) ok)) nil)
@@ -214,6 +271,7 @@
       ((= (car d) "H")
        ;; sombreado asociativo de los recintos A que van justo antes con la misma etiqueta
        (if (and rec (= ult (strcat (cadr d) "|" (nth 4 d))) (PMA:sombra d rec)) (setq n (1+ n))))
+      ((= (car d) "K") (setq n (+ n (PMA:bloque-rel d))))
       ((= (car d) "B") (if (PMA:rotulo d) (setq n (1+ n))))
       ((= (car d) "E")
        ;; texto de una linea: capa, x,y, altura, texto
@@ -229,9 +287,15 @@
                              (PMA:trocear (nth 4 d)) (list (PMA:xd (cadr d) (cond ((nth 5 d)) ("OBS"))))))
          (setq n (1+ n))))))
   n)
-(defun PMA:borrar (/ ss i n)
-  (setq n 0)
+(defun PMA:borrar (/ ss i n o)
+  ;; el empalme va en la capa de la subrasante, que puede estar bloqueada: se desbloquea solo mientras se borra
+  (setq n 0 o (vla-item (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))) "0"))
+  (if (tblsearch "LAYER" "_Subrasante")
+    (setq o (vla-item (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))) "_Subrasante")))
+  (setq i (vla-get-lock o)) (vla-put-lock o :vlax-false)
+  (setq o (list o i))
   (if (setq ss (PMA:mio)) (repeat (setq i (sslength ss)) (if (entdel (ssname ss (setq i (1- i)))) (setq n (1+ n)))))
+  (vla-put-lock (car o) (cadr o))
   n)
 ;;; ---------------- METRADO: AREAS, ROTULOS Y ESTADO ----------------
 (defun PMA:etiqueta (e / x) (if (setq x (cdr (assoc -3 (entget e '("PMA"))))) (mapcar 'cdr (cdr (car x)))))

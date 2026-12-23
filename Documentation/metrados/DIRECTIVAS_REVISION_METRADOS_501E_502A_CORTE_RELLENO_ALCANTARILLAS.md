@@ -9,7 +9,7 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas de co
 - Las áreas se miden en **una sección longitudinal por el eje de la alcantarilla**, una por progresiva.
 - **Volumen = área × ancho de excavación** de cada zona. No se usan áreas medias entre progresivas.
 - **Corte:** del terreno natural hasta el fondo de la excavación, sin pasar por encima de la subrasante. Lo que está más arriba es de explanaciones.
-- **Relleno:** desde la base de la estructura hasta la subrasante, menos el volumen que ocupa la estructura.
+- **Relleno:** desde la base de la estructura hasta la subrasante o el talud que baja a la estructura (sección 3), menos el volumen que ocupa la estructura.
 - Las paredes de la zanja son verticales en el sentido del ancho. No se suma talud lateral.
 
 ## 2. Zonas y áreas
@@ -37,7 +37,7 @@ El relleno va a 502.A. El encauzamiento no lleva relleno. El área 13 existe sol
 | Encauzamientos (01, 07) | Terreno natural | Línea de encauzamiento |
 
 - **En corte:** el centro se mide solo de la subrasante hacia abajo.
-- **En relleno:** el centro se mide solo del terreno hacia abajo. El relleno sí sube hasta la subrasante.
+- **En relleno:** el centro se mide solo del terreno hacia abajo. El relleno sí sube hasta la subrasante o el talud.
 - En MC no se suma el solado de 0.10 m. En TMC tampoco se suma otro desfase: la cama ya está en el dibujo.
 
 ### Guías de corte
@@ -50,11 +50,34 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 | Emboquillado (02, 06) | Vertical en su extremo exterior: al inicio en la entrada y al final en la salida |
 | Centro sin alero | Vertical en el extremo del cuerpo o en el límite de excavación del muro |
 
+- Toda guía baja **0.50 m por debajo** del fondo de excavación, para que se vea dónde corta.
+- El tramo horizontal de 0.50 m se dibuja solo en el lado exterior del alero o de la caja, donde es el fondo del área. En el lado del centro no va: queda por encima del fondo general.
 - Los 0.50 m se restan del emboquillado (02, 06) y del centro (04, 10).
 - **Pieza inclinada:** se parte de la esquina inferior girada, no del borde más saliente del muro.
 - El fondo del área sigue el contorno inferior de la pieza y el tramo horizontal de la guía. El área queda en **una sola figura, sin ranuras ni cavidades**. Solo se divide donde el terreno baja del fondo.
 - **Cierre vertical:** si el encauzamiento u otra área no cierra en su inicio o en su final, se completa o se limita con una línea vertical. La sección no cambia de estado por eso; se anota.
 - El mejoramiento bajo la estructura (207.B) se mide aparte, con su propia excavación en 501.E. No se incluye en 03, 04 ni 05.
+
+### Límite superior del relleno en aleros y cajas
+
+El relleno no llega a la corona de la pieza. Sube hasta el **punto F**, en la pared del lado de la vía, y de ahí sigue el talud hasta la subrasante.
+
+| Tramo | Alero (TMC o MC) | Caja |
+|---|---|---|
+| Sobre la pieza | Por la cara exterior hasta la mitad de su altura, y recto hasta F | Por el nivel del canal y su fondo, y de la pared interior hasta F |
+| De F hacia la vía (09, 11 y 10) | Talud hasta empalmar con la subrasante | Subrasante |
+
+El punto F se busca en este orden:
+
+1. El corte del **talud ya dibujado** con la pared del lado de la vía. En marcos, el talud se prolonga a través del parapeto.
+2. El corte de la **subrasante** con esa pared. Si hay varios, el primero viniendo de la vía.
+3. Si la subrasante no llega, se baja un **talud 1.5H:1V** desde su punto más cercano.
+4. Si la subrasante pasa por encima, F es la corona de la pared, y de ahí sube un talud 1.5H:1V hasta la subrasante.
+
+- F no pasa la corona del alero ni queda por debajo de la corona del tubo o de la losa. Si sale de ese tramo, se lleva a su límite.
+- Para empalmar se modifica el límite del relleno, no la subrasante del plano. El tramo que falta se dibuja con las propiedades de la subrasante.
+- El corte no cambia: sigue hasta el menor entre terreno y subrasante.
+- **Plataforma que termina en un muro, o muy por encima del alero:** el relleno del alero llega solo al terreno natural, sin pasar esta línea. Se deja como nota.
 
 ## 4. Anchos de excavación
 
@@ -91,7 +114,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 | Bajo la base del centro | A13 × ancho del centro. No se descuenta el cuerpo |
 
 - En los aleros **no** se multiplica A09 o A11 por el ancho: esas áreas incluyen la estructura.
-- Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En el sobreancho de 0.50 m es el área por todo el ancho de la excavación, menos el cuerpo que pasa por ese tramo. La altura llega a la subrasante o al terreno, sin pasar la corona del alero.
+- Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En el sobreancho de 0.50 m es el área por todo el ancho de la excavación, menos el cuerpo que pasa por ese tramo. El límite superior es el de la sección 3.
 - A08 y A12 son el relleno bajo el emboquillado, donde el terreno queda más bajo que su base (criterio por confirmar).
 - A13 va del terreno natural al fondo del centro (sección 3) y termina en las guías. No entra en la zona de los aleros: ahí A09 y A11 ya bajan hasta su propio fondo, y contarlo de nuevo duplicaría volumen.
 - El área exterior incluye las paredes de concreto, no solo la luz libre.
@@ -116,6 +139,9 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 - Cada área es una polilínea cerrada en la capa de su zona. No se dejan otras líneas superpuestas a sus bordes (fondo, techo).
 - Las guías van en `00-MTR`: 10 m de alto en aleros y cajas, 12 m en emboquillados, o menos si salen del recuadro de la sección.
 - Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). El relleno va solo con su polilínea, porque se superpone al corte.
+- El límite superior del relleno se dibuja en `00-RELLENO` con los bloques dinámicos `RELL-ALC-CAB-TMC`, `RELL-ALC-CAB-MC` y `RELL-ALC-CAJ`: se insertan en la base de la cara exterior, se ajustan (F, corona exterior y base de la pared) y se explotan.
+- El contorno de cada área usa los vértices reales de la estructura y las guías. No se aceptan escalones ni quiebres que no estén en el dibujo.
+- Los rótulos de área y partida van con texto de 0.125 m.
 - El hatch no va en la capa de la polilínea: una suma de áreas por capa contaría dos veces.
 
 ### Lámina de guía
@@ -156,6 +182,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
 | Terreno bajo el fondo del centro: relleno 13 sumado | Nota, sin cambio de estado | 502.A |
+| Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
 
@@ -166,6 +193,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 ## Historial
 
+- 2026-12-23: límite superior del relleno en aleros y cajas con el punto F, el talud 1.5H:1V y los bloques `RELL-ALC` (secciones 3 y 7). Guías 0.50 m más abajo del fondo y sin tramo horizontal en el lado del centro. Contornos con los vértices reales y rótulos a la mitad. Todo por indicación del usuario.
 - 2026-12-22: el relleno bajo la base del centro va en 502.A, por indicación del usuario. Se le da el área 13 y deja de ser observación.
 - 2026-12-22: lámina de guía en el dibujo de criterios (sección 7): partición en áreas, partidas, fórmulas y pasos, a pedido del usuario.
 - 2026-12-22: la poza de salida y su emboquillado pasan a emboquillado de muros, con total aparte, por indicación del usuario.

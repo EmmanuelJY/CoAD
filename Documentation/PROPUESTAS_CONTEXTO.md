@@ -85,3 +85,7 @@ DIRECTIVAS 4.4 dice `%APPDATA%\<Herramienta>`. ExportarDatos usa `%APPDATA%\CoAD
 ### P14. Probar plugins sin bloquear la compilación (para la skill de pruebas de P9)
 
 `NETLOAD` bloquea la DLL hasta cerrar AutoCAD y .NET no vuelve a cargar una DLL con el mismo nombre en la misma sesión. Para probar: copiar la DLL a una carpeta temporal con la estructura del bundle (`…\Contents\2026\X.dll`, `…\Contents\LISP`) y hacer `NETLOAD` de esa copia; para probar un cambio hace falta reiniciar AutoCAD. Antes de `NETLOAD`, comprobar que todos los dibujos estén guardados y, si no, pedir al usuario que guarde.
+
+### P15. Regla para bloques dinámicos que se ajustan y se explotan
+
+Propuesta de regla (DIRECTIVAS 4.2), usada en `DEV/04_Obras_de_arte/PrepMetradoAlc` 1.6: las propiedades se fijan por nombre con `getdynamicblockproperties`, se explota con `vla-explode` y se comprueban los vértices contra la geometría real antes de dejar el objeto. Si el dibujo no tiene el bloque, se copia de otro dibujo abierto con `CopyObjects` antes de crear las capas, para que traiga las suyas. Si no está en ninguno, se dibuja la misma línea sin bloque. Un objeto nuevo en una capa del plano lleva XDATA y no reemplaza al original.

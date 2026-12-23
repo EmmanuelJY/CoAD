@@ -470,7 +470,7 @@
       "tipo": "lisp",
       "area": "04_Obras_de_arte",
       "ruta": "DEV/04_Obras_de_arte/PrepMetradoAlc",
-      "version": "1.5",
+      "version": "1.6",
       "estado": "beta",
       "prefijo": "PMA",
       "comandos": [
@@ -484,7 +484,7 @@
         "PMAINFO",
         "PMAAYUDA"
       ],
-      "proposito": "Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 13 areas, lineas base, recintos con rotulo, hatch de corte, recuadro de estado por seccion y control de areas.",
+      "proposito": "Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 13 areas, lineas base, recintos con rotulo, hatch de corte, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas.",
       "archivos": [
         "PrepMetradoAlc.lsp",
         "plantilla_datos.txt",
@@ -496,7 +496,7 @@
         "2026",
         "2027"
       ],
-      "probado": "Civil 3D 2026 (2026-12-22), funciones y un solo U; comandos interactivos sin probar",
+      "probado": "Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md"
       ]
