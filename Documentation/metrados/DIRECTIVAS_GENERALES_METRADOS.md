@@ -226,7 +226,7 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 | Control | Si falla |
 |---|---|
 | La sección del plano es la misma que se calculó (posición y vértices) | Se omite y se informa |
-| Los datos cubren todo el recinto que se mide | `ERROR` |
+| Los datos cubren todo el recinto que se mide | `ERROR`, salvo que la directiva de la partida acepte cerrarlo con una línea vertical: entonces es solo una nota |
 | Rótulos, progresiva y cotas coinciden con el dibujo | `REVISAR`; `ERROR` si la diferencia es grande |
 | No hay áreas ni volúmenes negativos | `ERROR` |
 | La sección coincide con la planta (largo, piezas en cada extremo) | `REVISAR` |

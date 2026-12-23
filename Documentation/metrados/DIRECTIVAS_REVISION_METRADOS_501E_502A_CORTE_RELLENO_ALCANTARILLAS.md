@@ -20,7 +20,7 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas de co
 | Emboquillado de entrada | 02 | 08 | 501.E |
 | Alero o caja de entrada | 03 | 09 | 501.E |
 | Centro (cuerpo o tubería) | 04 | 10 | 501.E |
-| Alero de salida | 05 | 11 | 501.E |
+| Alero, caja o poza de salida | 05 | 11 | 501.E |
 | Emboquillado de salida | 06 | 12 | 501.E |
 | Encauzamiento de salida | 07 | – | 208.C |
 
@@ -38,6 +38,8 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 - **En corte:** el centro se mide solo de la subrasante hacia abajo.
 - **En relleno:** el centro se mide solo del terreno hacia abajo. El relleno sí sube hasta la subrasante.
 - El límite entre emboquillado y encauzamiento es la vertical al final del emboquillado.
+- **Sobreancho a lo largo:** los límites de cajas, aleros y pozas (03, 05, 09 y 11) van **0.50 m por fuera** de cada extremo del elemento. Ese tramo se resta del emboquillado (02, 06) y del centro (04, 10).
+- **Cierre vertical:** si el encauzamiento u otra área no cierra en su inicio o en su final, se completa o se limita con una línea vertical. La sección no cambia de estado por eso; se anota.
 - El mejoramiento bajo la estructura (207.B) se mide aparte, con su propia excavación en 501.E. No se incluye en 03, 04 ni 05.
 
 ## 4. Anchos de excavación
@@ -46,12 +48,14 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 |---|---|
 | Centro | Ancho exterior del cuerpo o diámetro + 2 × 0.45 m |
 | Caja receptora | Ancho exterior + 2 × 0.45 m |
+| Poza de salida | Ancho exterior + 2 × 0.45 m; su emboquillado, ancho + 2 × 0.20 m |
 | Aleros inclinados | Promedio de los tres anchos en planta, con 0.45 m de sobreancho por lado |
 | Aleros rectos | Ancho exterior + 2 × 0.45 m |
 | Emboquillado TMC | Ancho del emboquillado + 2 × 0.20 m, igual en entrada y salida |
 | Emboquillado MC | Ancho del emboquillado indicado en el plano |
 | Encauzamiento | Ancho del emboquillado contiguo, sin sobreancho en TMC |
 
+- Estos sobreanchos son en transversal. El de 0.50 m de la sección 3 es a lo largo del eje.
 - Los tres anchos del alero inclinado son el arranque (en el cabezal), el máximo y la punta.
 - Si la planta trae las estructuras como sólidos 3D, los anchos se miden en ellos y no se toman de otro proyecto. Se arma una tabla por tipo y se anota la alcantarilla que sale de ella.
 - El espesor de los muros se mide en la planta. No es igual al de la losa.
@@ -72,7 +76,7 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 | Emboquillados | A08 y A12 × ancho del emboquillado; en caja se suma el relleno lateral |
 
 - En los aleros **no** se multiplica A09 o A11 por el ancho: esas áreas incluyen la estructura.
-- Con 0.45 m por lado, el relleno del alero o de la caja es A09 o A11 × 0.90 m. La altura llega a la subrasante o al terreno, sin pasar la corona del alero.
+- Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En el sobreancho de 0.50 m es el área por todo el ancho de la excavación, menos el cuerpo que pasa por ese tramo. La altura llega a la subrasante o al terreno, sin pasar la corona del alero.
 - A08 y A12 son el relleno bajo el emboquillado, donde el terreno queda más bajo que su base (criterio por confirmar).
 - El área exterior incluye las paredes de concreto, no solo la luz libre.
 - Material de cantera (205.B) = 502.A, si todo el relleno viene de cantera.
@@ -85,11 +89,18 @@ El relleno va a 502.A. El encauzamiento no lleva relleno.
 |---|---|
 | Salida o entrada en muro (MCA, MCC, MSR, MG) | El corte y relleno del muro van en el metrado de muros. En la alcantarilla quedan el centro, hasta el límite de excavación del muro, y el emboquillado |
 | Alcantarilla dentro de un muro de suelo reforzado | El tramo cubierto por el muro se omite en 04 y 10. Tampoco se descuenta el cuerpo en esa longitud |
+| Poza de salida | Se metra como caja: la poza en 05 y su emboquillado escalonado en 06 |
 | Muro que cubre parte del centro | Se descuenta el tubo solo en la longitud medida, no en la total |
 
 Toda omisión lleva un comentario con el número del muro donde se metra.
 
-## 7. Controles
+## 7. Dibujo
+
+- Cada área es una polilínea cerrada en la capa de su zona.
+- Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). El relleno va solo con su polilínea, porque se superpone al corte.
+- El hatch no va en la capa de la polilínea: una suma de áreas por capa contaría dos veces.
+
+## 8. Controles
 
 1. Las doce áreas de la hoja coinciden con los rótulos de la sección.
 2. A04 no pasa de la subrasante.
@@ -97,31 +108,33 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 4. Los anchos de entrada y salida son iguales cuando la estructura es igual.
 5. Una zona con corte y ancho cero tiene su comentario.
 6. El volumen de la cama de 0.10 m está en alguna partida.
-7. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
+7. El área de cada hatch de corte es igual a la de su polilínea.
+8. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
 
 Con muchas alcantarillas se usa el control por secciones con recuadros de estado de las directivas generales (sección 3.6), con estas reglas:
 
 | Condición | Estado | Partida |
 |---|---|---|
-| El terreno no cubre un alero, caja o emboquillado (0.10 m) | `ERROR` | 501.E, 502.A |
+| No hay terreno en toda una zona de alero, caja o emboquillado | `ERROR` | 501.E, 502.A |
 | La subrasante corta la estructura | `ERROR` | 502.A |
-| Falta la línea de encauzamiento y hay terreno por encima | `ERROR` | 208.C |
-| Poza de salida sin ancho ni partida | `ERROR` | 501.E, 502.A |
 | Cotas del rótulo distintas del dibujo en más de 0.50 m | `ERROR` | 501.E, 502.A |
 | Las mismas cotas, entre 0.10 y 0.50 m | `REVISAR` | 501.E, 502.A |
-| Encauzamiento sin cerrar contra el terreno (0.15 m) | `REVISAR` | 208.C |
+| Sin línea de encauzamiento y con terreno por encima | `REVISAR` | 208.C |
+| Encauzamiento fuera del terreno dibujado: área cero | `REVISAR` | 208.C |
+| Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
 | Terreno bajo el fondo de excavación | `REVISAR` | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
 
-## 8. Pendiente de definir
+## 9. Pendiente de definir
 
-- Partida y ancho de la poza de salida.
+- Partida de la poza de salida (se usa 501.E).
 - Partida del relleno bajo la base cuando el terreno queda por debajo del fondo.
-- Ancho del centro en los extremos de los marcos, donde la base del cabezal es más ancha que la excavación.
+- Ancho del centro en los extremos de los marcos, donde la base del cabezal es más ancha que la excavación. El sobreancho de 0.50 m lo cubre solo en parte.
 
 ## Historial
 
+- 2026-12-22: sobreancho de 0.50 m a lo largo en cajas, aleros y pozas, cierre con línea vertical y hatch de las 7 áreas de corte, por indicación del usuario. Pozas medidas en planta. Nueva sección 7 (dibujo); controles pasa a la 8 y pendientes a la 9.
 - 2026-12-22: anchos medidos en los sólidos de la planta, estados por sección (sección 7) y lista de pendientes (sección 8), después de aplicarla a 328 alcantarillas.
 - 2026-12-22: versión inicial, validada por el usuario. Deducida de un metrado de 336 alcantarillas y de sus secciones.

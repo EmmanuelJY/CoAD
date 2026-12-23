@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.1 2026-12-22
+;;; @version     1.2 2026-12-22
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -15,14 +15,15 @@
 ;;; y dibuja desde un archivo de datos el fondo y el techo de excavacion,
 ;;; los limites de zona y las observaciones de cada seccion.
 ;;; No cambia ni borra nada de lo que ya existe en el dibujo.
-;;; Con PMAMETRADO dibuja las areas cerradas por zona, sus rotulos y un
+;;; Con PMAMETRADO dibuja las areas cerradas por zona, sus rotulos, el
+;;; sombreado asociativo de las 7 areas de corte y un
 ;;; recuadro de estado por seccion (CONFORME, REVISAR o ERROR). PMACONTROL
 ;;; vuelve a medir las areas dibujadas y las compara con sus rotulos.
 ;;; Antes de dibujar comprueba que cada seccion siga igual a los datos.
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.1")
+(setq *PMA:VERSION* "1.2")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -51,6 +52,13 @@
     ("90-ETQ" 7 "Continuous" 13 "Rotulos de area")
     ("90-CMET" 7 "Continuous" 18 "Cuadros de metrado")
     ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")
+    ("00-CORTE-01_ENC_ENT" 150 "Continuous" -3 "Sombreado: encauzamiento de entrada")
+    ("00-CORTE-02_EMB_ENT" 30 "Continuous" -3 "Sombreado: emboquillado de entrada")
+    ("00-CORTE-03_ALE_ENT" 200 "Continuous" -3 "Sombreado: alero o caja de entrada")
+    ("00-CORTE-04_CENTRO" 42 "Continuous" -3 "Sombreado: centro")
+    ("00-CORTE-05_ALE_SAL" 200 "Continuous" -3 "Sombreado: alero, caja o poza de salida")
+    ("00-CORTE-06_EMB_SAL" 30 "Continuous" -3 "Sombreado: emboquillado de salida")
+    ("00-CORTE-07_ENC_SAL" 150 "Continuous" -3 "Sombreado: encauzamiento de salida")
     ("95-EMET-CONF" 3 "Continuous" 18 "Estado del metrado: conforme")
     ("95-EMET-REV" 30 "Continuous" 18 "Estado del metrado: revisar")
     ("95-EMET-ERR" 1 "Continuous" 18 "Estado del metrado: error")))
@@ -112,7 +120,8 @@
       (entmake '((0 . "ENDBLK") (100 . "AcDbEntity") (8 . "0") (100 . "AcDbBlockEnd")))))
   (setq lst (mapcar 'car (PMA:capas-area)))
   (PMA:estado "MTR-1-CORTE" (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst))
-  (PMA:estado "MTR-2-RELLENO" (vl-remove-if '(lambda (x) (wcmatch x "*-RELL-*")) lst))
+  (PMA:estado "MTR-2-RELLENO" (append (vl-remove-if '(lambda (x) (wcmatch x "*-RELL-*")) lst)
+                                      (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*")) (mapcar 'car *PMA:APOYO*))))
   n)
 ;;; ---------------- COMPROBAR SECCIONES ----------------
 (defun PMA:actual (/ ss i d r)
@@ -161,7 +170,23 @@
     (progn (PMA:atributo "AREA" (nth 4 d) 0.2 nil p) (PMA:atributo "PARTIDA" (nth 5 d) -0.2 nil p)
       (PMA:atributo "ALC" (cadr d) -0.6 T p) (PMA:atributo "ANCHO" (nth 6 d) -1.0 T p)
       (entmake '((0 . "SEQEND") (100 . "AcDbEntity") (8 . "90-ETQ"))))))
-(defun PMA:dibujar (dat ok / n p)
+(defun PMA:sombra (d rec / o a)
+  ;; fila H;alc;capa;etiqueta;etiqueta del recinto;patron;escala;angulo
+  (if (setq o (vla-addhatch (vla-get-modelspace (vla-get-activedocument (vlax-get-acad-object))) 0 (nth 5 d) :vlax-true))
+    (progn
+      (foreach e rec
+        (setq a (vlax-make-safearray vlax-vbobject '(0 . 0)))
+        (vlax-safearray-put-element a 0 (vlax-ename->vla-object e))
+        (vla-appendouterloop o a))
+      (vla-put-patternscale o (atof (nth 6 d)))
+      (vla-put-patternangle o (* pi (/ (atof (nth 7 d)) 180.0)))
+      (vla-put-layer o (nth 2 d))
+      (vla-put-color o 256)
+      (vla-evaluate o)
+      (setq a (entget (vlax-vla-object->ename o)))
+      (entmod (append a (list (PMA:xd (cadr d) (nth 3 d)))))
+      o)))
+(defun PMA:dibujar (dat ok / n p k ult rec)
   (regapp "PMA") (setq n 0)
   (foreach d dat
     (cond
@@ -175,10 +200,14 @@
       ((= (car d) "A")
        ;; recinto cerrado; el campo 6 es el ancho de linea (recuadros)
        (setq p (PMA:pts (nth 4 d)))
-       (if (entmakex (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d))
+       (if (/= (setq k (strcat (cadr d) "|" (nth 3 d))) ult) (setq ult k rec nil))
+       (if (setq k (entmakex (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d))
                                    '(100 . "AcDbPolyline") (cons 90 (length p)) '(70 . 1) (cons 43 (atof (cond ((nth 5 d)) ("0")))))
-                             (mapcar '(lambda (q) (cons 10 q)) p) (list (PMA:xd (cadr d) (nth 3 d)))))
-         (setq n (1+ n))))
+                             (mapcar '(lambda (q) (cons 10 q)) p) (list (PMA:xd (cadr d) (nth 3 d))))))
+         (setq n (1+ n) rec (cons k rec))))
+      ((= (car d) "H")
+       ;; sombreado asociativo de los recintos A que van justo antes con la misma etiqueta
+       (if (and rec (= ult (strcat (cadr d) "|" (nth 4 d))) (PMA:sombra d rec)) (setq n (1+ n))))
       ((= (car d) "B") (if (PMA:rotulo d) (setq n (1+ n))))
       ((= (car d) "E")
        ;; texto de una linea: capa, x,y, altura, texto
@@ -218,6 +247,16 @@
         (setq r (subst (if (= (cdr (assoc 0 (entget e))) "INSERT")
                          (list k (cadr a) (atof (cadr (PMA:split (cdr (assoc 1 (entget (entnext e)))) "="))))
                          (list k (+ (cadr a) (vla-get-area (vlax-ename->vla-object e))) (caddr a))) a r)))))
+  r)
+(defun PMA:medir-sombra (/ x k a r e v)
+  ;; ((alc|zona area-recintos area-sombreado) ...) solo de las zonas con sombreado
+  (setq a (PMA:medir))
+  (foreach e (PMA:met)
+    (setq x (PMA:etiqueta e))
+    (if (wcmatch (cadr x) "MET-H##")
+      (progn
+        (setq k (strcat (car x) "|A" (substr (cadr x) 6)) v (vl-catch-all-apply 'vla-get-area (list (vlax-ename->vla-object e))))
+        (setq r (cons (list k (cadr (assoc k a)) (if (vl-catch-all-error-p v) nil v)) r)))))
   r)
 (defun PMA:difieren (lst)
   (vl-remove-if '(lambda (a) (and (caddr a) (<= (abs (- (cadr a) (caddr a))) *PMA:TOL-AREA*))) lst))
@@ -259,6 +298,9 @@
   (setq m (PMA:medir) d (PMA:difieren m))
   (princ (strcat "\nZonas medidas: " (itoa (length m)) ". Con diferencia o sin rotulo: " (itoa (length d)) "."))
   (foreach a d (princ (strcat "\n" (car a) "  medida " (rtos (cadr a) 2 2) "  rotulo " (if (caddr a) (rtos (caddr a) 2 2) "falta"))))
+  (setq m (PMA:medir-sombra) d (PMA:difieren m))
+  (princ (strcat "\nSombreados: " (itoa (length m)) ". Con diferencia: " (itoa (length d)) "."))
+  (foreach a d (princ (strcat "\n" (car a))))
   (princ))
 (defun c:PMABORRAMET (/ l k)
   (if (setq l (PMA:met))
