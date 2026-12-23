@@ -100,7 +100,7 @@ El punto F se busca en este orden:
 - F no pasa la corona del alero ni queda por debajo de la corona del tubo o de la losa. Si sale de ese tramo, se lleva a su límite.
 - Para empalmar se modifica el límite del relleno, no la subrasante del plano. El tramo que falta se dibuja con las propiedades de la subrasante.
 - El corte no cambia: sigue hasta el menor entre terreno y subrasante.
-- **Plataforma que termina en un muro, o muy por encima del alero:** el relleno del alero llega solo al terreno natural, sin pasar esta línea. Se deja como nota.
+- **Plataforma que termina en un muro, o muy por encima del alero:** también se coloca el bloque, con F en la corona de la pared. No hay empalme con la subrasante: detrás de la pared, el relleno va en el metrado del muro. Se deja como nota.
 
 ### Límite entre 09 u 11 y 10
 
@@ -115,7 +115,7 @@ La **pared del lado de la vía** separa el relleno del alero o de la caja del re
 - En TMC la franja de la base termina en el fondo de la cama. La cama no es relleno.
 - En marcos, si la base del alero y la del cuerpo están al mismo nivel, no queda franja: la pared es todo el límite.
 - La guía de 0.50 m sigue separando las áreas de **corte**.
-- Donde la plataforma termina en un muro y el centro no llega a la pared, la separación no se aplica.
+- Donde la plataforma termina en un muro y el centro no llega a la pared, 09 u 11 termina igual en la pared. Lo que queda detrás no pasa a 10.
 
 ## 4. Anchos de excavación
 
@@ -237,6 +237,7 @@ Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: 
 
 ## Historial
 
+- 2026-12-23: donde la plataforma termina en un muro también va el bloque, con F en la corona de la pared, y el relleno del alero sube hasta esa línea. Antes llegaba solo al terreno natural. Por indicación del usuario.
 - 2026-12-23: el usuario confirma que el relleno entre la pared y la guía, que pasó a A10, se multiplica por el ancho del centro, aunque su corte use el ancho del alero o la caja.
 - 2026-12-23: el relleno del alero o la caja se separa del relleno del centro en la pared del lado de la vía (polilínea de la capa 0 del bloque), no en la guía. La franja de la base sigue en el alero o la caja (secciones 3 y 5). Por indicación del usuario, con dos secciones corregidas por él como referencia.
 - 2026-12-23: preparativo de cierre de terreno, subrasante y encauzamiento (sección 3) y lámina de casos, a pedido del usuario. Reglas sacadas de comparar 328 secciones con un archivo guía resuelto a mano: el área de corte difiere en 0.1 %. El encauzamiento no pasa de la subrasante.
