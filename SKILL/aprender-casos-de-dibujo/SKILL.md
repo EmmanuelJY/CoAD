@@ -36,7 +36,9 @@ Si la familia ya existe, se usan sus parámetros y solo se pregunta lo que cambi
 3. Comparar línea por línea lo que se agregó, se cortó o se movió. Las diferencias menores que la tolerancia de dibujo no cuentan.
 4. Agrupar por lo que tenía el estado inicial, no por la forma del resultado: dónde termina cada línea y qué queda encima o debajo.
 5. Escribir la regla y **probarla contra toda la guía**. Anotar en cuántos extremos acierta. Los que fallan son otro caso, o se quedan como `guia`.
-6. Comparar el total de áreas del cálculo con el de la guía antes de dibujar.
+6. Antes de comparar alturas, medir si la línea de la guía está desfasada en toda la sección y descontar ese desfase.
+7. Comparar el **resultado final** con la guía, extremo por extremo, no solo el total: un total parecido puede esconder un orden de reglas equivocado.
+8. Comparar el total de áreas del cálculo con el de la guía antes de dibujar.
 
 Una regla que falla en muchos extremos no se fuerza: se busca qué dato los separa.
 
@@ -66,6 +68,7 @@ Una regla que falla en muchos extremos no se fuerza: se busca qué dato los sepa
 | Familia | Para qué | Archivos |
 |---|---|---|
 | `cierre_secciones` | Cerrar subrasante, terreno y encauzamiento antes de medir corte y relleno | `casos/cierre_secciones.json`, `scripts/cierre.py` |
+| `llegada_subrasante` | Unir la subrasante con la pared de cajas y aleros, para el límite superior del relleno | `casos/llegada_subrasante.json` |
 
 Resumen de `cierre_secciones`, en este orden: primero el terreno (T), luego la subrasante (S) y al final el encauzamiento (E).
 

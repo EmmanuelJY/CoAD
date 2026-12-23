@@ -45,6 +45,14 @@ Antes de medir se completan tres líneas en cada extremo de la sección, en este
 | Encauzamiento | No llega al terreno | Se prolonga su último tramo hasta el terreno o hasta donde este termina (E2) |
 | | No existe y el terreno queda sobre el emboquillado | Horizontal desde el lomo del emboquillado; va en 208.C (E3) |
 
+Tres situaciones no tienen regla. Se resuelven mirando la misma sección en el archivo guía:
+
+| Caso | Situación | Cómo lo resuelve el archivo guía |
+|---|---|---|
+| G1 | La subrasante se corta antes del cabezal | Se prolonga con su pendiente hasta pasar el cabezal y ahí sube en vertical |
+| G2 | El terreno salió por el tope de la ventana y solo pasa el encauzamiento | Unas veces sigue la pendiente del terreno y otras cierra con una vertical |
+| G3 | El encauzamiento no nace en la esquina del emboquillado | Se vuelve a trazar desde esa esquina |
+
 - La línea del talud de relleno sobre el alero limita el **relleno**, no el corte.
 - Si una sección no entra en estas reglas, se mira su solución en el archivo guía del proyecto. Si se puede escribir como instrucción, pasa a ser regla. Si no, se guarda su estado inicial y su estado final en la lámina de casos.
 - Los cierres se dibujan como objetos nuevos en la capa de la línea que completan. El plano original no se modifica.
@@ -55,7 +63,7 @@ Antes de medir se completan tres líneas en cada extremo de la sección, en este
 | Zona | Límite superior | Límite inferior |
 |---|---|---|
 | Centro (04) | El más bajo entre terreno natural y subrasante | TMC: línea de la cama dibujada bajo el tubo. MC: base del cuerpo, sin desfase |
-| Aleros y caja (03, 05) | Terreno natural; donde hay explanación, su talud o la subrasante | Contorno inferior de la estructura con su uña, sin desfase |
+| Aleros y caja (03, 05) | El más bajo entre terreno natural y subrasante, con su talud de corte | Contorno inferior de la estructura con su uña, sin desfase |
 | Emboquillados (02, 06) | Igual que los aleros | Fondo del emboquillado y de su uña |
 | Encauzamientos (01, 07) | El más bajo entre terreno natural y subrasante | Línea de encauzamiento |
 
@@ -102,6 +110,9 @@ Cómo se une la subrasante con esa pared, en orden. Se aplica el primer caso que
 | 5 | L3 | La subrasante no toca la pared y hay un talud dibujado | Se deja la subrasante donde corta al talud y se baja por él. En marcos, el talud se prolonga a través del parapeto |
 | 6 | L6 | No toca la pared y no hay talud dibujado | Talud **1.5H:1V** desde su punto más cercano |
 
+- **L7:** hay muro si la subrasante baja a plomo más de 1.50 m junto a la pared, o si la plataforma queda más de 1.50 m por encima de la corona.
+- **L5:** es cuneta si sus paredes son verticales, tiene fondo plano y entre 0.25 y 0.90 m de profundidad.
+- **L6:** si la plataforma queda más alta que la corona, sigue a nivel y baja a 1.5H:1V hasta la corona.
 - Una subrasante que solo roza la corona de la pared no la toca: se pasa a L3 o L6.
 - Una cuneta cerrada antes de la pared se respeta: el relleno sigue su fondo.
 - **Decisiones caso por caso.** Si el archivo guía se aparta de la regla, se sigue el archivo guía y se anota: baja por el talud aunque la subrasante toque la pared (L8), o cubre una cuneta cerrada (L9).
@@ -190,6 +201,7 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 - El límite superior del relleno se dibuja en `00-RELLENO` con los bloques dinámicos `RELL-ALC-CAB-TMC`, `RELL-ALC-CAB-MC` y `RELL-ALC-CAJ`: se insertan en la base de la cara exterior, se ajustan (F, corona exterior y base de la pared) y se explotan.
 - El contorno de cada área usa los vértices reales de la estructura y las guías. No se aceptan escalones ni quiebres que no estén en el dibujo.
 - Los rótulos de área y partida van con texto de 0.125 m.
+- Los hatch de corte y de relleno se ven por separado con los estados de capas `MTR-1-CORTE`, `MTR-2-RELLENO` y `MTR-3-METRADO`.
 - El hatch no va en la capa de la polilínea: una suma de áreas por capa contaría dos veces.
 
 ### Lámina de guía
@@ -222,7 +234,8 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Condición | Estado | Partida |
 |---|---|---|
 | No hay terreno en toda una zona de alero, caja o emboquillado | `ERROR` | 501.E, 502.A |
-| La subrasante corta la estructura | `ERROR` (*) | 502.A |
+| Cuerpo dibujado incompleto: falta una cara de la losa o del muro | `ERROR` | 501.E, 502.A |
+| La subrasante corta la estructura en la calzada (0.02 m) | `ERROR` (*) | 502.A |
 | Terreno, subrasante o encauzamiento completados en el preparativo | Nota con el largo, sin cambio de estado | 208.C, 501.E |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
@@ -233,8 +246,12 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Progresiva del membrete distinta a la de la sección (0.05 m) | `REVISAR` (*) | 501.E, 502.A |
 | Cuerpo que no está en la planta: anchos según su tipo | `REVISAR` (*) | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
+| Salida sin alero, emboquillado ni poza | `REVISAR` | 501.E |
+| Poza que no está en la planta: ancho igual al de las otras | `REVISAR` | 501.E, 502.A |
+| Poza y su emboquillado pasados a muros | Nota con sus volúmenes, sin cambio de estado | 501.E |
+| Volumen por metro del centro lejos del común de su tipo (3.5 desviaciones robustas) | Nota si lo explica la altura sobre la estructura o un terreno cercano al fondo. Si no, `REVISAR` | 501.E, 502.A |
 
-(*) **Se puede posponer** cuando lo primero es emitir el reporte de metrado y el usuario lo indica. La observación pasa a la capa `95-OBS-POSPUESTA`, no cuenta en el estado y queda en una lista aparte de la hoja de cálculo. El volumen usa lo dibujado en la sección. No se borra: se revisa después.
+(*) **Se puede posponer** cuando lo primero es emitir el reporte de metrado y el usuario lo indica. La observación pasa a la capa `95-OBS-POSPUESTA`, no cuenta en el estado y queda en una lista aparte de la hoja de cálculo. El volumen usa lo dibujado en la sección y el reporte, la progresiva del membrete. No se borra: se revisa después.
 
 Las cotas Ce y Cs del rótulo no se comparan con el dibujo: para el metrado manda la estructura dibujada.
 
@@ -250,11 +267,15 @@ Una lámina más reúne ejemplos de relleno con hatch, sin el corte: caja, alero
 
 ## 9. Pendiente de definir
 
+- Sobreancho de los emboquillados: hoy 0.20 m por lado en TMC y ninguno en MC. Falta confirmar si también pasan a 0.45 m.
+- A08 y A12 como relleno bajo el emboquillado (sección 5).
+- Muros sin número en el dibujo: falta la lista con sus progresivas, o decidir que quede como nota.
 - Relleno bajo el fondo de los aleros cuando el terreno queda más abajo. Es poco volumen y no se cuenta.
 - Ancho del centro en los extremos de los marcos, donde la base del cabezal es más ancha que la excavación. El sobreancho de 0.50 m lo cubre solo en parte.
 
 ## Historial
 
+- 2026-12-23: repaso completo contra lo aplicado en 328 secciones. Se agregan los casos G1 a G3, las medidas que separan L5, L6 y L7, cinco controles, los estados de capas y tres pendientes. Se corrige el límite superior del corte en aleros y cajas: el talud de relleno no lo limita.
 - 2026-12-23: nueve casos de llegada de la subrasante a cajas y aleros (sección 3), sacados de comparar 571 extremos en el original, el archivo guía y el final. **Cambia el orden:** si la subrasante toca la pared, manda sobre el talud dibujado. Sale la regla de subir un talud desde la corona, porque el archivo guía no la usa.
 - 2026-12-23: hatch también en las áreas de relleno, lámina de ejemplos de relleno y observaciones pospuestas (secciones 7 y 8), por indicación del usuario.
 - 2026-12-23: donde la plataforma termina en un muro también va el bloque, con F en la corona de la pared, y el relleno del alero sube hasta esa línea. Antes llegaba solo al terreno natural. Por indicación del usuario.

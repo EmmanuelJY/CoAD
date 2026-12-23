@@ -1,0 +1,80 @@
+{
+  "familia": "llegada_subrasante",
+  "descripcion": "Unir la subrasante con la pared del lado de la via en cajas y aleros, para el limite superior del relleno",
+  "parametros": {
+    "capa_subrasante": "_Subrasante",
+    "capa_talud": "A03_EMBO",
+    "capa_pared": "A01_CABE",
+    "talud_relleno": "1.5H:1V",
+    "prolongacion_max": 0.45,
+    "cuneta_prof_min": 0.25,
+    "cuneta_prof_max": 0.9,
+    "muro_alto_min": 1.5,
+    "igual_a_guia": 0.05
+  },
+  "orden": [
+    "L7",
+    "L5",
+    "L4",
+    "L1",
+    "L2",
+    "L3",
+    "L6"
+  ],
+  "casos": [
+    {
+      "codigo": "L1",
+      "tipo": "regla",
+      "si": "La subrasante toca la pared",
+      "hacer": "Cortarla en la pared. Con varios cortes, el primero viniendo de la via"
+    },
+    {
+      "codigo": "L2",
+      "tipo": "regla",
+      "si": "La subrasante toca la pared y tambien hay un talud dibujado",
+      "hacer": "Manda la subrasante. El talud no se usa"
+    },
+    {
+      "codigo": "L3",
+      "tipo": "regla",
+      "si": "La subrasante no toca la pared y hay un talud dibujado",
+      "hacer": "Dejar la subrasante donde corta al talud y bajar por el hasta la pared"
+    },
+    {
+      "codigo": "L4",
+      "tipo": "regla",
+      "si": "Junto a la pared la subrasante sube mas de 1:1 (talud de corte)",
+      "hacer": "La subida no cuenta. Prolongar la plataforma con su pendiente hasta la pared si faltan menos de prolongacion_max. Si la subida no llega a la pared y hay talud dibujado, es L3"
+    },
+    {
+      "codigo": "L5",
+      "tipo": "regla",
+      "si": "Cuneta de paredes verticales y fondo plano, abierta contra la pared",
+      "hacer": "Recta al nivel de la plataforma por encima de la cuneta. Una cuneta cerrada antes de la pared se respeta"
+    },
+    {
+      "codigo": "L6",
+      "tipo": "regla",
+      "si": "No toca la pared y no hay talud dibujado",
+      "hacer": "Talud de relleno desde su punto mas cercano. Si la plataforma queda mas alta que la corona, seguir a nivel y bajar hasta la corona"
+    },
+    {
+      "codigo": "L7",
+      "tipo": "regla",
+      "si": "La plataforma termina en un muro o pasa muy por encima de la corona",
+      "hacer": "No unir. El limite del relleno llega a la corona de la pared"
+    },
+    {
+      "codigo": "L8",
+      "tipo": "guia",
+      "si": "La subrasante toca la pared, pero el archivo guia baja por el talud dibujado",
+      "hacer": "Seguir el archivo guia"
+    },
+    {
+      "codigo": "L9",
+      "tipo": "guia",
+      "si": "Cuneta cerrada antes de la pared que el archivo guia cubre",
+      "hacer": "Seguir el archivo guia"
+    }
+  ]
+}
