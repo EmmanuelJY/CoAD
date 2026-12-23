@@ -75,7 +75,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 
 - Toda guía baja **0.50 m por debajo** del fondo de excavación, para que se vea dónde corta.
 - El tramo horizontal de 0.50 m se dibuja solo en el lado exterior del alero o de la caja, donde es el fondo del área. En el lado del centro no va: queda por encima del fondo general.
-- Los 0.50 m se restan del emboquillado (02, 06) y del centro (04, 10).
+- En corte, los 0.50 m se restan del emboquillado (02, 06) y del centro (04). En relleno no: el límite entre el alero o la caja y el centro es la pared, no la guía (ver «Límite entre 09 u 11 y 10»).
 - **Pieza inclinada:** se parte de la esquina inferior girada, no del borde más saliente del muro.
 - El fondo del área sigue el contorno inferior de la pieza y el tramo horizontal de la guía. El área queda en **una sola figura, sin ranuras ni cavidades**. Solo se divide donde el terreno baja del fondo.
 - **Cierre vertical:** si después del preparativo un área sigue sin cerrar en su inicio o en su final, se limita con una línea vertical. La sección no cambia de estado por eso; se anota.
@@ -87,7 +87,7 @@ El relleno no llega a la corona de la pieza. Sube hasta el **punto F**, en la pa
 
 | Tramo | Alero (TMC o MC) | Caja |
 |---|---|---|
-| Sobre la pieza | Por la cara exterior hasta la mitad de su altura, y recto hasta F | Por el nivel del canal y su fondo, y de la pared interior hasta F |
+| Sobre la pieza | Por la cara exterior hasta la mitad de su altura, y recto hasta F | Bajo la losa del canal hasta la cara exterior, sube por ella y sigue la línea del bloque hasta F |
 | De F hacia la vía (09, 11 y 10) | Talud hasta empalmar con la subrasante | Subrasante |
 
 El punto F se busca en este orden:
@@ -101,6 +101,21 @@ El punto F se busca en este orden:
 - Para empalmar se modifica el límite del relleno, no la subrasante del plano. El tramo que falta se dibuja con las propiedades de la subrasante.
 - El corte no cambia: sigue hasta el menor entre terreno y subrasante.
 - **Plataforma que termina en un muro, o muy por encima del alero:** el relleno del alero llega solo al terreno natural, sin pasar esta línea. Se deja como nota.
+
+### Límite entre 09 u 11 y 10
+
+La **pared del lado de la vía** separa el relleno del alero o de la caja del relleno del centro. En los bloques `RELL-ALC` es la polilínea de la capa 0: baja de F a la base de la pared y sigue hasta el borde de la base.
+
+| Parte | Va en |
+|---|---|
+| De la pared hacia afuera | Alero o caja (09, 11) |
+| De la pared a la guía de 0.50 m, por encima de la base | Centro (10) |
+| Franja de la base que sobresale hacia la vía, hasta la guía de 0.50 m | Alero o caja (09, 11) |
+
+- En TMC la franja de la base termina en el fondo de la cama. La cama no es relleno.
+- En marcos, si la base del alero y la del cuerpo están al mismo nivel, no queda franja: la pared es todo el límite.
+- La guía de 0.50 m sigue separando las áreas de **corte**.
+- Donde la plataforma termina en un muro y el centro no llega a la pared, la separación no se aplica.
 
 ## 4. Anchos de excavación
 
@@ -137,7 +152,8 @@ El punto F se busca en este orden:
 | Bajo la base del centro | A13 × ancho del centro. No se descuenta el cuerpo |
 
 - En los aleros **no** se multiplica A09 o A11 por el ancho: esas áreas incluyen la estructura.
-- Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En el sobreancho de 0.50 m es el área por todo el ancho de la excavación, menos el cuerpo que pasa por ese tramo. El límite superior es el de la sección 3.
+- Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En la franja de la base, hasta la guía, es el área por todo el ancho de la excavación. El límite superior es el de la sección 3.
+- La parte entre la pared y la guía ya está en A10: se multiplica por el ancho del centro, y el cuerpo se descuenta en toda su longitud hasta la pared.
 - A08 y A12 son el relleno bajo el emboquillado, donde el terreno queda más bajo que su base (criterio por confirmar).
 - A13 va del terreno natural al fondo del centro (sección 3) y termina en las guías. No entra en la zona de los aleros: ahí A09 y A11 ya bajan hasta su propio fondo, y contarlo de nuevo duplicaría volumen.
 - El área exterior incluye las paredes de concreto, no solo la luz libre.
@@ -221,6 +237,7 @@ Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: 
 
 ## Historial
 
+- 2026-12-23: el relleno del alero o la caja se separa del relleno del centro en la pared del lado de la vía (polilínea de la capa 0 del bloque), no en la guía. La franja de la base sigue en el alero o la caja (secciones 3 y 5). Por indicación del usuario, con dos secciones corregidas por él como referencia.
 - 2026-12-23: preparativo de cierre de terreno, subrasante y encauzamiento (sección 3) y lámina de casos, a pedido del usuario. Reglas sacadas de comparar 328 secciones con un archivo guía resuelto a mano: el área de corte difiere en 0.1 %. El encauzamiento no pasa de la subrasante.
 - 2026-12-23: límite superior del relleno en aleros y cajas con el punto F, el talud 1.5H:1V y los bloques `RELL-ALC` (secciones 3 y 7). Guías 0.50 m más abajo del fondo y sin tramo horizontal en el lado del centro. Contornos con los vértices reales y rótulos a la mitad. Todo por indicación del usuario.
 - 2026-12-22: el relleno bajo la base del centro va en 502.A, por indicación del usuario. Se le da el área 13 y deja de ser observación.
