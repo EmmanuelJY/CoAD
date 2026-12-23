@@ -1,8 +1,8 @@
-# PrepMetradoAlc v1.9: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v2.0: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
-Crea las capas de las 13 áreas de la directiva [501.E y 502.A](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md), con el estilo de texto, el bloque de rótulo y los estados de capas. Luego dibuja en cada sección las guías de corte (y, si el archivo las trae, líneas de fondo y techo u observaciones), a partir de un archivo de datos. Con un segundo archivo dibuja las áreas cerradas de las 13 zonas, sus rótulos, un hatch en cada una de las 7 áreas de corte y un recuadro de estado por sección (`CONFORME`, `REVISAR`, `ERROR`). En aleros y cajas dibuja el límite superior del relleno con un bloque dinámico que se ajusta a la sección y se explota. No cambia lo que ya existe.
+Crea las capas de las 12 áreas de la directiva [501.E y 502.A](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md), con el estilo de texto, el bloque de rótulo y los estados de capas. Luego dibuja en cada sección las guías de corte (y, si el archivo las trae, líneas de fondo y techo u observaciones), a partir de un archivo de datos. Con un segundo archivo dibuja las áreas cerradas de las 12 zonas, sus rótulos, un hatch en cada área, un recuadro de estado por sección (`CONFORME`, `REVISAR`, `ERROR`), la cota de longitud de la alcantarilla y los códigos de los elementos de entrada y salida. En aleros y cajas dibuja el límite superior del relleno con un bloque dinámico que se ajusta a la sección y se explota. No cambia lo que ya existe.
 
 ## Uso
 
@@ -10,7 +10,8 @@ Crea las capas de las 13 áreas de la directiva [501.E y 502.A](../../../Documen
 2. `PMA` y elige el archivo de datos. Sin datos, usa `PMACAPAS`.
 3. La rutina dice cuántas secciones coinciden con los datos y pide confirmación. Las que cambiaron se omiten.
 4. `PMAMETRADO` y elige el archivo del metrado.
-5. `PMACONTROL` vuelve a medir las áreas y lista las que no coinciden con su rótulo. Úsalo también después de editar un recinto a mano.
+5. Si el metrado cambia después, `PMACAMBIA` y elige el archivo de cambios: reemplaza solo lo que cambió.
+6. `PMACONTROL` vuelve a medir las áreas y lista las que no coinciden con su rótulo. Úsalo también después de editar un recinto a mano.
 
 ## Comandos
 
@@ -20,6 +21,7 @@ Crea las capas de las 13 áreas de la directiva [501.E y 502.A](../../../Documen
 | `PMACAPAS` | Capas, estilo, bloque y estados de capas |
 | `PMADIBUJA` | Líneas base y observaciones desde el archivo de datos |
 | `PMAMETRADO` | Áreas, rótulos, hatch de corte y de relleno, y recuadros de estado desde el archivo del metrado |
+| `PMACAMBIA` | Quita los objetos que nombra el archivo de cambios y dibuja los nuevos. Omite las secciones editadas a mano |
 | `PMACONTROL` | Compara el área de cada recinto con su rótulo y con su hatch (0.02 m²) |
 | `PMABORRAMET` | Borra solo las áreas, rótulos, hatch y recuadros |
 | `PMABORRA` | Borra todos los objetos creados por la rutina |
@@ -34,12 +36,13 @@ Crea las capas de las 13 áreas de la directiva [501.E y 502.A](../../../Documen
 | `…-ENC-01_ENC_ENT`, `…-ENC-07_ENC_SAL` | Encauzamientos (208.C) |
 | `…-EXC-02_EMB_ENT` a `…-EXC-06_EMB_SAL` | Corte (501.E) |
 | `…-RELL-08_EMB_ENT` a `…-RELL-12_EMB_SAL` | Relleno (502.A) |
-| `…-RELL-13_BASE` | Relleno bajo la base del centro (502.A) |
 | `00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL` | Hatch de las 7 áreas de corte |
-| `00-RELLENO-08_EMB_ENT` a `00-RELLENO-13_BASE`, `00-RELLENO-12_EMB_SAL_MURO` | Hatch de las áreas de relleno |
+| `00-RELLENO-08_EMB_ENT` a `00-RELLENO-12_EMB_SAL`, `00-RELLENO-12_EMB_SAL_MURO` | Hatch de las áreas de relleno |
 | `00-BINF`, `00-BSUP`, `00-MTR` | Fondo, techo y guías de corte. Con las áreas ya dibujadas, el fondo y el techo sobran: se superponen a sus bordes |
 | `05-MCA-EXC-06_EMB_SAL`, `05-MCA-RELL-12_EMB_SAL`, `00-CORTE-06_EMB_SAL_MURO` | Poza y emboquillado de salida que van en muros |
 | `00-RELLENO` | Límite superior del relleno en aleros y cajas |
+| `90-LONG` | Cota alineada con la longitud de la alcantarilla |
+| `90-ELEM` | Códigos del elemento de entrada y de salida |
 | `90-ETQ`, `90-CMET`, `95-OBS-ABIERTA` | Rótulos, cuadros y observaciones |
 | `95-OBS-POSPUESTA` | Observaciones que se dejan para después y no cuentan en el estado |
 | `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR` | Recuadros de estado |
@@ -59,7 +62,9 @@ Texto con `;`, una fila por elemento. Ejemplo en `plantilla_datos.txt`.
 | `A` | alcantarilla; capa; etiqueta; vértices del recinto cerrado; ancho de línea |
 | `H` | alcantarilla; capa; etiqueta; etiqueta del recinto; patrón; escala; ángulo en grados. Va justo después de las filas `A` de su zona |
 | `B` | alcantarilla; etiqueta; punto; `A04=22.72`; partida; ancho de excavación |
-| `E` | alcantarilla; capa; punto; altura; texto de una línea |
+| `E` | alcantarilla; capa; punto; altura; texto de una línea; etiqueta (opcional) |
+| `D` | alcantarilla; capa; etiqueta; inicio, fin y posición de la línea de cota; altura del texto; texto (`<>` es la medida) |
+| `X` | alcantarilla; etiqueta que se reemplaza (`*` = todas las de esa alcantarilla); área actual de sus recintos, 0 si no hay que comprobarla. Solo en el archivo de cambios |
 
 En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-ESTADO`, `MET-OBS`) y también va la fila `C` de cada sección. Ejemplo en `plantilla_metrado.txt`.
 
@@ -73,6 +78,8 @@ En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-EST
 | Bloque explotado | Los vértices se llevan a los del archivo de datos: el bloque tiene milímetros de diferencia con algunas secciones |
 | Empalme con la subrasante | Va en `_Subrasante` como objeto nuevo, con etiqueta `EMPALME`. La subrasante original no se toca. `PMABORRA` desbloquea esa capa y las de los cierres solo mientras borra |
 | Cierres de terreno, subrasante y encauzamiento | Van como filas `P` en la capa de la línea que completan (`*PMA:CAPAS-CIERRE*`), con etiqueta `CIERRE-TN`, `CIERRE-SR` o `CIERRE-EN`. El original no se toca. Las reglas están en la directiva, sección 3 |
+| Relleno bajo la base del centro | Es parte de A10: va como otro recinto con la etiqueta `MET-A10` y el rótulo lleva la suma |
+| Recinto editado a mano antes de `PMACAMBIA` | Si su área no es la que espera el archivo (0.02 m²), esa sección se omite completa y se informa |
 | Tamaño del rótulo | `*PMA:ESC-ROTULO*` en `CONFIGURACION`: 0.5 da texto de 0.125 m |
 | Hatch de corte y de relleno | Va en capas `00-CORTE-…` y `00-RELLENO-…`, separadas de las `05-…`: así una suma de áreas por capa no cuenta dos veces. Es asociativo: si se edita la polilínea, el hatch la sigue |
 | Corte y relleno en la misma zona | Las áreas se superponen. El hatch de relleno se gira respecto al de corte. `MTR-1-CORTE` y `MTR-2-RELLENO` muestran uno solo |
@@ -80,7 +87,7 @@ En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-EST
 
 ## Datos en el DWG
 
-XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`, `GUIA`, `GUIA-H`, `SUP-E`, `SUP-S`, `EMPALME`, `CIERRE-TN`, `CIERRE-SR`, `CIERRE-EN`, `LIMITE`, `OBS`, `MET-A01`, `MET-H01`…).
+XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`, `GUIA`, `GUIA-H`, `SUP-E`, `SUP-S`, `EMPALME`, `CIERRE-TN`, `CIERRE-SR`, `CIERRE-EN`, `LIMITE`, `OBS`, `MET-A01`, `MET-H01`…, `MET-LONG`, `MET-ENT`, `MET-SAL`).
 
 ## Pruebas
 
@@ -94,7 +101,8 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-23, v1.7: borrado de 13 773 objetos en 1 s, con capas de cierre bloqueadas que vuelven a quedar bloqueadas, y dibujo de 14 361 en 59 s. Las 3041 áreas coinciden con sus rótulos (diferencia máxima 0.009 m²) y los 2084 hatch con sus polilíneas. Los objetos originales y el estado de las capas no cambian.
 - 2026-12-23, v1.8: en el dibujo de criterios, 8 bloques ajustados sin explotar y 8 explotados, con el mismo límite de relleno. Los objetos del usuario no cambian.
 - 2026-12-23, v1.9: 957 hatch de relleno nuevos en el dibujo de 328 secciones. Los 3041 hatch tienen la misma área que sus polilíneas. Los tres estados de capas se probaron con las capas nuevas.
-- **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACONTROL`) y los que borran.
+- 2026-12-23, v2.0: en el dibujo de 328 secciones, cambio de 159 objetos por 1100 en 5 s. Las 3019 áreas coinciden con los datos, las 328 cotas con la longitud calculada (0.005 m) y no se omitió ninguna sección. En un dibujo vacío: la sección editada a mano se omite y un solo `U` deja todo como estaba.
+- **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACAMBIA`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
 
@@ -104,6 +112,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 2.0 (2026-12-23): comando `PMACAMBIA`, cota de longitud (fila `D`, capa `90-LONG`) y códigos de entrada y salida (capa `90-ELEM`). El relleno bajo la base pasa a A10 y se quitan las capas de la zona 13.
 - 1.9 (2026-12-23): capas `00-RELLENO-…` para el hatch de relleno y `95-OBS-POSPUESTA` para observaciones que no cuentan en el estado.
 - 1.8 (2026-12-23): campo opcional en la fila `K` para dejar el bloque ajustado y sin explotar.
 - 1.7 (2026-12-23): cierres de terreno, subrasante y encauzamiento, ancho de línea opcional en la fila `P` y desbloqueo de las tres capas al borrar.

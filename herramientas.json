@@ -470,7 +470,7 @@
       "tipo": "lisp",
       "area": "04_Obras_de_arte",
       "ruta": "DEV/04_Obras_de_arte/PrepMetradoAlc",
-      "version": "1.9",
+      "version": "2.0",
       "estado": "beta",
       "prefijo": "PMA",
       "comandos": [
@@ -478,13 +478,14 @@
         "PMACAPAS",
         "PMADIBUJA",
         "PMAMETRADO",
+        "PMACAMBIA",
         "PMACONTROL",
         "PMABORRAMET",
         "PMABORRA",
         "PMAINFO",
         "PMAAYUDA"
       ],
-      "proposito": "Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 13 areas, lineas base, recintos con rotulo, hatch de corte, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas.",
+      "proposito": "Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas.",
       "archivos": [
         "PrepMetradoAlc.lsp",
         "plantilla_datos.txt",

@@ -1,16 +1,16 @@
 ;;; =====================================================================
-;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
+;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.9 2026-12-23
+;;; @version     2.0 2026-12-23
 ;;; @prefijo     PMA
-;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
+;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
 ;;; @datos-dwg   XDATA "PMA" en cada objeto creado
-;;; @probado     Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos sin probar
+;;; @probado     Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Prepara un DWG de secciones de alcantarillas para metrar corte y
-;;; relleno: crea las capas de las 13 areas (TMC y MC) segun la norma de
+;;; relleno: crea las capas de las 12 areas (TMC y MC) segun la norma de
 ;;; capas, el estilo de texto, el bloque de rotulo y los estados de capas,
 ;;; y dibuja desde un archivo de datos el fondo y el techo de excavacion,
 ;;; los limites de zona y las observaciones de cada seccion.
@@ -23,13 +23,17 @@
 ;;; dinamico (*PMA:BLOQUES-REL*) que se ajusta a la seccion y se explota.
 ;;; Si el dibujo no tiene el bloque, se copia de otro dibujo abierto; si
 ;;; tampoco esta alli, se dibuja la misma linea sin bloque.
+;;; Tambien pone la cota de longitud de cada alcantarilla (cota alineada
+;;; sobre la linea de fondo) y los codigos del elemento de entrada y salida.
+;;; PMACAMBIA aplica un archivo de cambios sobre lo ya dibujado: quita solo
+;;; los objetos que ese archivo nombra y dibuja los nuevos.
 ;;; Los cierres (terreno completado, subrasante y encauzamiento
 ;;; prolongados) van en las capas de esas lineas, como objetos nuevos.
 ;;; Antes de dibujar comprueba que cada seccion siga igual a los datos.
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.9")
+(setq *PMA:VERSION* "2.0")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -37,6 +41,7 @@
 (setq *PMA:BLOQUE-SEC* "00-TIT-ALC-SEC")             ; titulo de cada seccion
 (setq *PMA:ESTILO* "MTR-ALC")
 (setq *PMA:BLOQUE* "MTR_ALC_AREA")
+(setq *PMA:COTA* "MTR-ALC-LONG")         ; estilo de cota de la longitud
 (setq *PMA:ESC-ROTULO* 0.5)            ; escala del rotulo de area y partida (1 = texto de 0.25 m)
 (setq *PMA:BLOQUES-REL* '("RELL-ALC-CAB-TMC" "RELL-ALC-CAB-MC" "RELL-ALC-CAJ")) ; limite superior del relleno
 (setq *PMA:CAPA-REL* "00-RELLENO")
@@ -46,16 +51,14 @@
   '(("01_ENC_ENT" "ENC" 150) ("02_EMB_ENT" "EXC" 30) ("03_ALE_ENT" "EXC" 32)
     ("04_CENTRO" "EXC" 30) ("05_ALE_SAL" "EXC" 32) ("06_EMB_SAL" "EXC" 30)
     ("07_ENC_SAL" "ENC" 150) ("08_EMB_ENT" "RELL" 52) ("09_ALE_ENT" "RELL" 54)
-    ("10_CENTRO" "RELL" 52) ("11_ALE_SAL" "RELL" 54) ("12_EMB_SAL" "RELL" 52)
-    ("13_BASE" "RELL" 54)))
+    ("10_CENTRO" "RELL" 52) ("11_ALE_SAL" "RELL" 54) ("12_EMB_SAL" "RELL" 52)))
 (setq *PMA:DESC*
   '(("01_ENC_ENT" . "Encauzamiento de entrada") ("02_EMB_ENT" . "Emboquillado de entrada, corte")
     ("03_ALE_ENT" . "Alero o caja de entrada, corte") ("04_CENTRO" . "Centro, corte")
     ("05_ALE_SAL" . "Alero de salida, corte") ("06_EMB_SAL" . "Emboquillado de salida, corte")
     ("07_ENC_SAL" . "Encauzamiento de salida") ("08_EMB_ENT" . "Emboquillado de entrada, relleno")
     ("09_ALE_ENT" . "Alero o caja de entrada, relleno") ("10_CENTRO" . "Centro, relleno")
-    ("11_ALE_SAL" . "Alero de salida, relleno") ("12_EMB_SAL" . "Emboquillado de salida, relleno")
-    ("13_BASE" . "Bajo la base del centro, relleno")))
+    ("11_ALE_SAL" . "Alero de salida, relleno") ("12_EMB_SAL" . "Emboquillado de salida, relleno")))
 ;;; capas de apoyo: nombre, color, tipo de linea, grosor, descripcion
 (setq *PMA:APOYO*
   '(("00-BSUP" 4 "Continuous" 18 "Techo del corte: menor entre terreno y subrasante")
@@ -64,6 +67,8 @@
     ("00-RELLENO" 2 "Continuous" -3 "Limite superior del relleno en alero o caja")
     ("90-ETQ" 7 "Continuous" 13 "Rotulos de area")
     ("90-CMET" 7 "Continuous" 18 "Cuadros de metrado")
+    ("90-LONG" 1 "Continuous" 13 "Cota de longitud de la alcantarilla")
+    ("90-ELEM" 5 "Continuous" 18 "Codigos del elemento de entrada y salida")
     ("95-OBS-ABIERTA" 1 "Continuous" 18 "Observaciones abiertas")
     ("95-OBS-POSPUESTA" 8 "Continuous" 18 "Observaciones pospuestas: no cuentan en el estado")
     ("00-CORTE-01_ENC_ENT" 150 "Continuous" -3 "Sombreado: encauzamiento de entrada")
@@ -79,7 +84,6 @@
     ("00-RELLENO-10_CENTRO" 82 "Continuous" -3 "Sombreado de relleno: centro")
     ("00-RELLENO-11_ALE_SAL" 94 "Continuous" -3 "Sombreado de relleno: alero de salida")
     ("00-RELLENO-12_EMB_SAL" 72 "Continuous" -3 "Sombreado de relleno: bajo el emboquillado de salida")
-    ("00-RELLENO-13_BASE" 64 "Continuous" -3 "Sombreado de relleno: bajo la base del centro")
     ("00-RELLENO-12_EMB_SAL_MURO" 132 "Continuous" -3 "Sombreado de relleno: emboquillado de salida que va en muros")
     ("05-MCA-EXC-06_EMB_SAL" 220 "Continuous" -3 "Muro: emboquillado de salida, corte")
     ("05-MCA-RELL-12_EMB_SAL" 52 "Continuous" -3 "Muro: emboquillado de salida, relleno")
@@ -261,6 +265,28 @@
     (if (entmakex (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 *PMA:CAPA-REL*)
                                 '(100 . "AcDbPolyline") (cons 90 (length v)) '(70 . 0))
                           (mapcar '(lambda (q) (cons 10 q)) v) (list (PMA:xd (cadr d) (nth 3 d))))) 1 0)))
+(defun PMA:cota (d / doc p s nu o)
+  ;; fila D;alc;capa;etiqueta;x1,y1 x2,y2 x3,y3;altura;texto   cota alineada; <> es la medida
+  (setq doc (vla-get-activedocument (vlax-get-acad-object))
+        p (mapcar '(lambda (q) (vlax-3d-point (list (car q) (cadr q) 0.0))) (PMA:pts (nth 4 d)))
+        nu (not (tblsearch "DIMSTYLE" *PMA:COTA*))
+        s (vla-add (vla-get-dimstyles doc) *PMA:COTA*))
+  (if (setq o (vla-adddimaligned (vla-get-modelspace doc) (car p) (cadr p) (caddr p)))
+    (progn
+      (vla-put-stylename o *PMA:COTA*)
+      (if nu
+        (progn
+          (foreach v (list (list 'TextStyle *PMA:ESTILO*) (list 'ScaleFactor 1.0) (list 'TextHeight (atof (nth 5 d)))
+                           (list 'ArrowheadSize (* 0.7 (atof (nth 5 d)))) (list 'TextGap 0.1) (list 'ExtensionLineExtend 0.15)
+                           (list 'ExtensionLineOffset 0.1) (list 'UnitsFormat 2) (list 'PrimaryUnitsPrecision 2) (list 'LinearScaleFactor 1.0)
+                           (list 'DecimalSeparator ".") (list 'VerticalTextPosition 1) (list 'TextInsideAlign :vlax-false)
+                           (list 'SuppressTrailingZeros :vlax-false))
+            (vl-catch-all-apply 'vlax-put-property (cons o v)))
+          (vla-copyfrom s o)))
+      (vla-put-layer o (nth 2 d)) (vla-put-color o 256) (vla-put-textoverride o (nth 6 d))
+      (setq p (entget (vlax-vla-object->ename o)))
+      (entmod (append p (list (PMA:xd (cadr d) (nth 3 d)))))
+      o)))
 (defun PMA:dibujar (dat ok / n p k ult rec)
   (regapp "PMA") (setq n 0)
   (if (assoc "K" dat) (PMA:traer-bloques))
@@ -286,13 +312,14 @@
        ;; sombreado asociativo de los recintos A que van justo antes con la misma etiqueta
        (if (and rec (= ult (strcat (cadr d) "|" (nth 4 d))) (PMA:sombra d rec)) (setq n (1+ n))))
       ((= (car d) "K") (setq n (+ n (PMA:bloque-rel d))))
+      ((= (car d) "D") (if (PMA:cota d) (setq n (1+ n))))
       ((= (car d) "B") (if (PMA:rotulo d) (setq n (1+ n))))
       ((= (car d) "E")
-       ;; texto de una linea: capa, x,y, altura, texto
+       ;; texto de una linea: capa, x,y, altura, texto; el campo 7, si existe, es la etiqueta
        (setq p (PMA:num (nth 3 d)))
        (if (entmakex (list '(0 . "TEXT") '(100 . "AcDbEntity") '(410 . "Model") (cons 8 (nth 2 d)) '(100 . "AcDbText")
                            (list 10 (car p) (cadr p) 0.0) (cons 40 (atof (nth 4 d))) (cons 1 (nth 5 d)) (cons 7 *PMA:ESTILO*)
-                           '(100 . "AcDbText") (PMA:xd (cadr d) "MET-ESTADO")))
+                           '(100 . "AcDbText") (PMA:xd (cadr d) (cond ((nth 6 d)) ("MET-ESTADO")))))
          (setq n (1+ n))))
       ((= (car d) "T")
        (setq p (PMA:num (nth 3 d)))
@@ -301,6 +328,33 @@
                              (PMA:trocear (nth 4 d)) (list (PMA:xd (cadr d) (cond ((nth 5 d)) ("OBS"))))))
          (setq n (1+ n))))))
   n)
+(defun PMA:cambiar (dat / k a ss i e x v l s mal n ok)
+  ;; filas X;alc;etiqueta;area: objetos que se reemplazan. Etiqueta * = todos los de ese alc.
+  ;; Si el area de los recintos no es la esperada, fueron editados a mano: esa alc se omite completa.
+  ;; Devuelve (borrados dibujados omitidas)
+  (foreach d dat
+    (if (= (car d) "X")
+      (setq a (assoc (cadr d) k) v (cons (nth 2 d) (atof (cond ((nth 3 d)) ("0"))))
+            k (if a (subst (cons (car a) (cons v (cdr a))) a k) (cons (list (cadr d) v) k)))))
+  (if (setq ss (PMA:mio))
+    (repeat (setq i (sslength ss))
+      (setq e (ssname ss (setq i (1- i))) x (PMA:etiqueta e))
+      (if (and (setq a (assoc (car x) k)) (or (setq v (assoc (cadr x) (cdr a))) (assoc "*" (cdr a))))
+        (progn
+          (setq l (cons (cons (car x) e) l))
+          (if (and v (> (cdr v) 0.0) (= (cdr (assoc 0 (entget e))) "LWPOLYLINE"))
+            (setq n (strcat (car x) "|" (cadr x)) a (assoc n s) v (+ (if a (cadr a) 0.0) (vla-get-area (vlax-ename->vla-object e)))
+                  s (if a (subst (list n v) a s) (cons (list n v) s))))))))
+  (foreach a k
+    (foreach v (cdr a)
+      (if (and (> (cdr v) 0.0) (not (member (car a) mal))
+               (> (abs (- (cdr v) (cond ((cadr (assoc (strcat (car a) "|" (car v)) s))) (0.0)))) *PMA:TOL-AREA*))
+        (setq mal (cons (car a) mal)))))
+  (if (assoc "C" dat) (foreach a (cadr (PMA:comprobar dat)) (if (not (member a mal)) (setq mal (cons a mal)))))
+  (foreach d dat (if (and (not (member (car d) '("C" "X"))) (not (member (cadr d) ok)) (not (member (cadr d) mal))) (setq ok (cons (cadr d) ok))))
+  (setq n 0)
+  (foreach a l (if (and (not (member (car a) mal)) (entdel (cdr a))) (setq n (1+ n))))
+  (list n (PMA:dibujar dat ok) mal))
 (defun PMA:borrar (/ ss i n o)
   ;; los cierres van en capas del dibujo que pueden estar bloqueadas: se desbloquean solo mientras se borra
   (setq n 0 o (mapcar '(lambda (c) (setq c (vla-item (vla-get-layers (vla-get-activedocument (vlax-get-acad-object))) c)) (cons c (vla-get-lock c)))
@@ -376,6 +430,14 @@
         (if (/= k "No")
           (princ (strcat "\n" (itoa (PMA:con-undo '(progn (PMA:preparar) (PMA:dibujar dat (car r))))) " objetos creados."))))))
   (princ))
+(defun c:PMACAMBIA (/ f dat r)
+  (setq f (getfiled "Archivo de cambios" "" "txt" 0))
+  (if (and f (setq dat (PMA:leer f)))
+    (progn
+      (setq r (PMA:con-undo '(progn (PMA:preparar) (PMA:cambiar dat))))
+      (princ (strcat "\nObjetos reemplazados: " (itoa (car r)) ". Dibujados: " (itoa (cadr r)) ". Omitidas por cambios a mano: " (itoa (length (caddr r))) "."))
+      (foreach x (caddr r) (princ (strcat " " x)))))
+  (princ))
 (defun c:PMACONTROL (/ m d)
   (setq m (PMA:medir) d (PMA:difieren m))
   (princ (strcat "\nZonas medidas: " (itoa (length m)) ". Con diferencia o sin rotulo: " (itoa (length d)) "."))
@@ -402,6 +464,6 @@
       (if (setq a (assoc c r)) (setq r (subst (cons c (1+ (cdr a))) a r)) (setq r (cons (cons c 1) r))))) r)
 (defun c:PMAINFO () (foreach x (PMA:conteo) (princ (strcat "\n" (car x) ": " (itoa (cdr x))))) (princ))
 (defun c:PMAAYUDA ()
-  (princ "\nPMA capas y dibujo | PMACAPAS solo capas, estilo, bloque y estados | PMADIBUJA lineas y observaciones | PMAMETRADO areas, rotulos y recuadros de estado | PMACONTROL compara areas y rotulos | PMABORRAMET quita solo el metrado | PMABORRA quita todo lo dibujado | PMAINFO conteo por capa") (princ))
+  (princ "\nPMA capas y dibujo | PMACAPAS solo capas, estilo, bloque y estados | PMADIBUJA lineas y observaciones | PMAMETRADO areas, rotulos y recuadros de estado | PMACAMBIA reemplaza solo lo que cambio | PMACONTROL compara areas y rotulos | PMABORRAMET quita solo el metrado | PMABORRA quita todo lo dibujado | PMAINFO conteo por capa") (princ))
 (princ (strcat "\nPrepMetradoAlc " *PMA:VERSION* " cargado. PMA prepara el metrado de alcantarillas; PMAAYUDA lista los comandos."))
 (princ)

@@ -236,6 +236,7 @@ Cada extremo lleva el código del elemento que tiene dibujado:
 - El límite superior del relleno se dibuja en `00-RELLENO` con los bloques dinámicos `RELL-ALC-CAB-TMC`, `RELL-ALC-CAB-MC` y `RELL-ALC-CAJ`: se insertan en la base de la cara exterior, se ajustan (F, corona exterior y base de la pared) y se explotan.
 - El contorno de cada área usa los vértices reales de la estructura y las guías. No se aceptan escalones ni quiebres que no estén en el dibujo.
 - Los rótulos de área y partida van con texto de 0.125 m.
+- Si el metrado cambia cuando ya está dibujado, se reemplaza solo lo que cambió. Una sección cuyo recinto se editó a mano no se toca: se informa y se revisa.
 - La longitud va como cota alineada, paralela a la línea de fondo y debajo de la estructura, en `90-LONG`. El texto es la medida de la cota (`L = <> m`), no un número escrito a mano.
 - El código de cada extremo va debajo de la cota, en `90-ELEM`, con las palabras Entrada o Salida.
 - Los hatch de corte y de relleno se ven por separado con los estados de capas `MTR-1-CORTE`, `MTR-2-RELLENO` y `MTR-3-METRADO`.
