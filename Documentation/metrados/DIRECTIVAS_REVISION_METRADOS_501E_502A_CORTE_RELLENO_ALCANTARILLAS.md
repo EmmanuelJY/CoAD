@@ -198,8 +198,6 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 |---|---|---|
 | No hay terreno en toda una zona de alero, caja o emboquillado | `ERROR` | 501.E, 502.A |
 | La subrasante corta la estructura | `ERROR` | 502.A |
-| Cotas del rótulo distintas del dibujo en más de 0.50 m | `ERROR` | 501.E, 502.A |
-| Las mismas cotas, entre 0.10 y 0.50 m | `REVISAR` | 501.E, 502.A |
 | Terreno, subrasante o encauzamiento completados en el preparativo | Nota con el largo, sin cambio de estado | 208.C, 501.E |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
@@ -207,6 +205,8 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
+
+Las cotas Ce y Cs del rótulo no se comparan con el dibujo: para el metrado manda la estructura dibujada.
 
 ### Lámina de casos
 
