@@ -19,7 +19,7 @@ La rutina **no calcula** el trazo: dibuja y vuelve a medir lo que trae el archiv
 
 1. Deja los archivos `<dibujo>_PERF.txt` en la carpeta de los DWG o en una subcarpeta.
 2. `MPFLOTE` y elige uno de ellos.
-3. Junto a los datos se crea una copia `<dibujo>_MTR.dwg` de cada uno. El original no se modifica y una copia que ya existe no se toca.
+3. Junto a los datos se guarda una copia `<dibujo>_MTR.dwg` de cada uno. El original no se modifica y una copia que ya existe no se toca.
 
 ## Comandos
 
@@ -68,7 +68,7 @@ Si el marco no existe o cambió de posición (0.002 m), la sección se omite y s
 
 ## Probado
 
-Civil 3D 2027 (2026-12-23): lectura, dibujo sobre copias, guardado y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
+AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
 
 ## Historial
 

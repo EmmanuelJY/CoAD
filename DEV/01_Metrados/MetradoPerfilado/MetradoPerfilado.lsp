@@ -139,23 +139,23 @@
   (vla-StartUndoMark mpf-d) (setq mpf-r (eval mpf-f)) (vla-EndUndoMark mpf-d) mpf-r)
 ;;; ---------------- LOTE: copias sin abrirlas en pantalla ----------------
 (defun MPF:copia (dwg dir dat / dbx r out med)
-  ;; copia dwg -> dir\*_MTR.dwg y dibuja en la copia. Devuelve texto de resultado
+  ;; lee dwg y guarda el resultado en dir\*_MTR.dwg. El original solo se lee.
+  ;; No se copia primero: un programa de sincronizacion puede bloquear la copia recien creada
   (setq out (strcat dir "\\" (vl-filename-base dwg) "_MTR.dwg"))
   (cond
     ((findfile out) "ya existe la copia _MTR, no se toca")
-    ((not (vl-file-copy dwg out)) "no se pudo copiar")
     (T
       (setq dbx (vla-GetInterfaceObject (vlax-get-acad-object) (strcat "ObjectDBX.AxDbDocument." (substr (getvar "ACADVER") 1 2)))
             r (vl-catch-all-apply
                 '(lambda ()
-                   (vla-Open dbx out)
+                   (vla-Open dbx dwg)
                    (setq r (MPF:dibujar dbx dat) med (MPF:difieren dat (MPF:medir dbx)))
                    (vla-SaveAs dbx out)
                    (strcat (itoa (car r)) " objetos, " (itoa (length (cadr r))) " secciones omitidas, "
                            (itoa (length med)) " longitudes distintas"))))
       (vlax-release-object dbx) (gc)
       (if (vl-catch-all-error-p r)
-        (progn (vl-file-delete out) (strcat "ERROR, copia retirada: " (vl-catch-all-error-message r)))
+        (progn (if (findfile out) (vl-file-delete out)) (strcat "ERROR, sin copia: " (vl-catch-all-error-message r)))
         r))))
 ;;; ---------------- COMANDOS ----------------
 (defun c:MPF (/ f dat r)
