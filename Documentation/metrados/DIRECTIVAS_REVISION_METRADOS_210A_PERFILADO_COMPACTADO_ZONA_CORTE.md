@@ -63,6 +63,8 @@ Se aplican en este orden:
 
 Se trabaja siempre en una copia (`…_MTR.dwg`). El archivo original no se modifica.
 
+Cuando la copia ya existe, **es el archivo de trabajo**: las correcciones se hacen directamente en ella y no se vuelve a generar desde el original. Una sección corregida a mano no se reemplaza: se vuelve a medir y se actualizan su marco y la hoja.
+
 | Capa | Contenido |
 |---|---|
 | `02-PERF` | Trazo final de la partida, uno o varios por sección |
@@ -116,4 +118,5 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 
 ## Historial
 
+- 2026-12-23: la copia `_MTR` pasa a ser el archivo de trabajo (sección 5), por indicación del usuario.
 - 2026-12-23: versión inicial. Regla principal, margen de inclinación, recortes por relleno y muros, y marcos de estado, por indicación del usuario. Los valores de espesor, ancho e inclinación salen de aplicarla a unas 6 700 secciones.
