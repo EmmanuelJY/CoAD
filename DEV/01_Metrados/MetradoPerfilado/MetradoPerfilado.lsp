@@ -1,0 +1,206 @@
+;;; =====================================================================
+;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCONTROL, MPFBORRA, MPFAYUDA)
+;;; ---------------------------------------------------------------------
+;;; @herramienta MetradoPerfilado
+;;; @version     1.0 2026-12-23
+;;; @prefijo     MPF
+;;; @comandos    MPF, MPFLOTE, MPFCONTROL, MPFBORRA, MPFAYUDA
+;;; @requiere    (nada)
+;;; @datos-dwg   XDATA "MPF" en los objetos creados
+;;; @probado     ver README.md
+;;; ---------------------------------------------------------------------
+;;; Dibuja el metrado de la partida 210.A (perfilado y compactado en zona
+;;; de corte) en secciones transversales, desde un archivo de datos:
+;;;   - los trazos de subrasante en corte, en la capa 02-PERF
+;;;   - un recuadro por seccion con su estado: CONFORME, REVISAR o ERROR
+;;;   - la longitud, el motivo y las notas debajo del recuadro
+;;; No modifica ni borra objetos que no haya creado la rutina.
+;;;
+;;; Uso: APPLOAD -> MetradoPerfilado.lsp -> MPF (dibujo abierto)
+;;;      o MPFLOTE (carpeta completa, sobre copias *_MTR.dwg)
+;;; =====================================================================
+(vl-load-com)
+(setq *MPF:VERSION* "1.0 2026-12-23")
+;;; ---------------- CONFIGURACION ----------------
+(setq *MPF:CAPA* "02-PERF")            ; trazos de la partida 210.A
+(setq *MPF:CAPA-MARCO* "LOTE_MARCOS")  ; marcos de seccion del dibujo
+(setq *MPF:MARGEN* 0.60)               ; separacion entre el marco y el recuadro
+(setq *MPF:ALTO* 0.90)                 ; altura de texto
+(setq *MPF:TOL* 0.002)                 ; tolerancia de posicion del marco
+(setq *MPF:TOL-L* 0.01)                ; tolerancia de longitud en MPFCONTROL
+(setq *MPF:CAPAS*                      ; nombre, color, grosor
+  '(("02-PERF" 6 40) ("95-EMET-CONF" 3 50) ("95-EMET-REV" 30 50)
+    ("95-EMET-ERR" 1 50) ("95-OBS-ABIERTA" 1 18) ("90-ETQ" 7 13)))
+(setq *MPF:ESTADOS* '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR")))
+;;; ---------------- UTILIDADES ----------------
+(defun MPF:partir (s d / p r)
+  (while (setq p (vl-string-search d s))
+    (setq r (cons (substr s 1 p) r) s (substr s (+ p 1 (strlen d)))))
+  (reverse (cons s r)))
+(defun MPF:nums (s) (mapcar 'atof (MPF:partir s ",")))
+(defun MPF:doc () (vla-get-ActiveDocument (vlax-get-acad-object)))
+(defun MPF:arr (l) (vlax-make-variant (vlax-safearray-fill (vlax-make-safearray vlax-vbDouble (cons 0 (1- (length l)))) l)))
+(defun MPF:leer (f / h l r c)
+  ;; ((prog estado handle (x0 y0 x1 y1) long (trazo ...) motivo nota) ...)
+  (if (setq h (open f "r"))
+    (progn
+      (while (setq l (read-line h))
+        (setq c (MPF:partir l ";"))
+        (if (and (= (car c) "S") (>= (length c) 9))
+          (setq r (cons (list (nth 1 c) (nth 2 c) (nth 3 c) (MPF:nums (nth 4 c)) (atof (nth 5 c))
+                              (if (= (nth 6 c) "") nil
+                                (mapcar '(lambda (tr) (apply 'append (mapcar 'MPF:nums (MPF:partir tr " ")))) (MPF:partir (nth 6 c) "|")))
+                              (nth 7 c) (nth 8 c)) r))))
+      (close h)))
+  (reverse r))
+(defun MPF:capas (doc / ls o)
+  (setq ls (vla-get-Layers doc))
+  (foreach c *MPF:CAPAS*
+    (if (vl-catch-all-error-p (vl-catch-all-apply 'vla-Item (list ls (car c))))
+      (progn
+        (setq o (vla-Add ls (car c)))
+        (vla-put-Color o (cadr c))
+        (vla-put-LineWeight o (caddr c))
+        (vla-put-Plottable o :vlax-false))))
+  (vl-catch-all-apply 'vla-Add (list (vla-get-RegisteredApplications doc) "MPF")))
+(defun MPF:marca (o prog tag / ty va)
+  (setq ty (vlax-make-safearray vlax-vbInteger '(0 . 2)) va (vlax-make-safearray vlax-vbVariant '(0 . 2)))
+  (vlax-safearray-fill ty '(1001 1000 1000))
+  (vlax-safearray-fill va (list "MPF" prog tag))
+  (vla-SetXData o ty va) o)
+(defun MPF:xd (o / ty va)
+  (vla-GetXData o "MPF" 'ty 'va)
+  (if va (mapcar 'vlax-variant-value (vlax-safearray->list va))))
+(defun MPF:mios (doc / r)
+  (vlax-for o (vla-get-ModelSpace doc)
+    (if (and (or (= (vla-get-Layer o) *MPF:CAPA*) (wcmatch (vla-get-Layer o) "95-EMET-*,95-OBS-ABIERTA,90-ETQ")) (MPF:xd o))
+      (setq r (cons o r))))
+  r)
+(defun MPF:marco-igual (doc s / o c x y b)
+  ;; el marco de la seccion existe y esta donde dicen los datos
+  (setq o (vl-catch-all-apply 'vla-HandleToObject (list doc (nth 2 s))) b (nth 3 s))
+  (if (and (not (vl-catch-all-error-p o)) (= (vla-get-ObjectName o) "AcDbPolyline") (= (vla-get-Layer o) *MPF:CAPA-MARCO*))
+    (progn
+      (setq c (vlax-safearray->list (vlax-variant-value (vla-get-Coordinates o))))
+      (while c (setq x (cons (car c) x) y (cons (cadr c) y) c (cddr c)))
+      (vl-every '(lambda (a z) (<= (abs (- a z)) *MPF:TOL*))
+                (list (apply 'min x) (apply 'min y) (apply 'max x) (apply 'max y)) b))))
+(defun MPF:texto (ms p txt ancho capa prog tag / o)
+  (setq o (vla-AddMText ms (vlax-3d-point (list (car p) (cadr p) 0.0)) ancho txt))
+  (vla-put-Layer o capa) (vla-put-Height o *MPF:ALTO*)
+  (MPF:marca o prog tag))
+(defun MPF:seccion (ms s / b g o capa n)
+  (setq b (nth 3 s) g *MPF:MARGEN* capa (cdr (assoc (cadr s) *MPF:ESTADOS*)) n 0)
+  (foreach tr (nth 5 s)
+    (setq o (vla-AddLightWeightPolyline ms (MPF:arr tr)) n (1+ n))
+    (vla-put-Layer o *MPF:CAPA*) (MPF:marca o (car s) "TRAZO"))
+  (setq o (vla-AddLightWeightPolyline ms
+            (MPF:arr (list (- (nth 0 b) g) (- (nth 1 b) g) (+ (nth 2 b) g) (- (nth 1 b) g)
+                           (+ (nth 2 b) g) (+ (nth 3 b) g) (- (nth 0 b) g) (+ (nth 3 b) g)))))
+  (vla-put-Closed o :vlax-true) (vla-put-Layer o capa) (vla-put-ConstantWidth o 0.15)
+  (MPF:marca o (car s) "ESTADO")
+  (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g 0.4))
+             (strcat (car s) "   " (cadr s) "   210.A  L=" (rtos (nth 4 s) 2 2) " m") (- (nth 2 b) (nth 0 b)) capa (car s) "ROTULO")
+  (setq n (+ n 2))
+  (if (/= (nth 6 s) "")
+    (progn (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g 2.0)) (nth 6 s) (- (nth 2 b) (nth 0 b)) "95-OBS-ABIERTA" (car s) "MOTIVO") (setq n (1+ n))))
+  (if (/= (nth 7 s) "")
+    (progn (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g (if (/= (nth 6 s) "") 5.0 2.0))) (nth 7 s) (- (nth 2 b) (nth 0 b)) "90-ETQ" (car s) "NOTA") (setq n (1+ n))))
+  n)
+(defun MPF:dibujar (doc dat / ms n mal)
+  ;; devuelve (objetos (progresivas omitidas))
+  (setq ms (vla-get-ModelSpace doc) n 0)
+  (MPF:capas doc)
+  (foreach s dat
+    (if (MPF:marco-igual doc s) (setq n (+ n (MPF:seccion ms s))) (setq mal (cons (car s) mal))))
+  (list n (reverse mal)))
+(defun MPF:medir (doc / r a x)
+  ;; ((progresiva . suma de trazos) ...)
+  (foreach o (MPF:mios doc)
+    (setq x (MPF:xd o))
+    (if (not (assoc (cadr x) r)) (setq r (cons (cons (cadr x) 0.0) r)))
+    (if (= (caddr x) "TRAZO")
+      (setq a (assoc (cadr x) r) r (subst (cons (car a) (+ (cdr a) (vla-get-Length o))) a r))))
+  r)
+(defun MPF:difieren (dat med / a r)
+  (foreach s dat
+    (setq a (assoc (car s) med))
+    (if (or (null a) (> (abs (- (cdr a) (nth 4 s))) *MPF:TOL-L*)) (setq r (cons (list (car s) (nth 4 s) (cdr a)) r))))
+  (reverse r))
+(defun MPF:conteo (dat)
+  (apply 'strcat (mapcar '(lambda (e) (strcat " " (car e) ": " (itoa (length (vl-remove-if-not '(lambda (s) (= (cadr s) (car e))) dat))) ".")) *MPF:ESTADOS*)))
+(defun MPF:confirmar (msg) (initget "Si No") (/= (getkword (strcat msg " [Si/No] <Si>: ")) "No"))
+(defun MPF:con-undo (mpf-f / *error* mpf-d mpf-r)
+  (setq mpf-d (MPF:doc))
+  (defun *error* (m)
+    (vla-EndUndoMark mpf-d)
+    (if (not (wcmatch (strcase m) "*CANCEL*,*EXIT*,*QUIT*,*BREAK*")) (princ (strcat "\nError: " m)))
+    (princ))
+  (vla-StartUndoMark mpf-d) (setq mpf-r (eval mpf-f)) (vla-EndUndoMark mpf-d) mpf-r)
+;;; ---------------- LOTE: copias sin abrirlas en pantalla ----------------
+(defun MPF:copia (dwg dir dat / dbx r out med)
+  ;; copia dwg -> dir\*_MTR.dwg y dibuja en la copia. Devuelve texto de resultado
+  (setq out (strcat dir "\\" (vl-filename-base dwg) "_MTR.dwg"))
+  (cond
+    ((findfile out) "ya existe la copia _MTR, no se toca")
+    ((not (vl-file-copy dwg out)) "no se pudo copiar")
+    (T
+      (setq dbx (vla-GetInterfaceObject (vlax-get-acad-object) (strcat "ObjectDBX.AxDbDocument." (substr (getvar "ACADVER") 1 2)))
+            r (vl-catch-all-apply
+                '(lambda ()
+                   (vla-Open dbx out)
+                   (setq r (MPF:dibujar dbx dat) med (MPF:difieren dat (MPF:medir dbx)))
+                   (vla-SaveAs dbx out)
+                   (strcat (itoa (car r)) " objetos, " (itoa (length (cadr r))) " secciones omitidas, "
+                           (itoa (length med)) " longitudes distintas"))))
+      (vlax-release-object dbx) (gc)
+      (if (vl-catch-all-error-p r)
+        (progn (vl-file-delete out) (strcat "ERROR, copia retirada: " (vl-catch-all-error-message r)))
+        r))))
+;;; ---------------- COMANDOS ----------------
+(defun c:MPF (/ f dat r)
+  (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
+    (if (MPF:mios (MPF:doc)) (princ "\nYa hay objetos MPF. Use MPFBORRA antes de volver a dibujar.")
+      (progn
+        (princ (strcat "\nSecciones: " (itoa (length dat)) "." (MPF:conteo dat)))
+        (if (MPF:confirmar "\nDibujar?")
+          (progn
+            (setq r (MPF:con-undo '(MPF:dibujar (MPF:doc) dat)))
+            (princ (strcat "\n" (itoa (car r)) " objetos creados. Secciones omitidas porque el marco cambio: " (itoa (length (cadr r))) "."))
+            (foreach x (cadr r) (princ (strcat " " x))))))))
+  (princ))
+(defun c:MPFLOTE (/ f dir l dwg)
+  (princ "\nLos datos <dibujo>_PERF.txt van en la carpeta de los DWG o en una subcarpeta. Ahi se guardan las copias.")
+  (if (setq f (getfiled "Elija uno de los archivos _PERF.txt" "" "txt" 0))
+    (progn
+      (setq dir (vl-filename-directory f) l (vl-directory-files dir "*_PERF.txt" 1))
+      (princ (strcat "\nPlan: " (itoa (length l)) " dibujos. Se crea una copia _MTR.dwg de cada uno; los originales no cambian."))
+      (if (MPF:confirmar "\nContinuar?")
+        (foreach x l
+          (setq dwg (strcat "\\" (substr x 1 (- (strlen x) 9)) ".dwg")
+                dwg (cond ((findfile (strcat dir dwg))) ((findfile (strcat (vl-filename-directory dir) dwg)))))
+          (princ (strcat "\n" x ": " (if dwg (MPF:copia dwg dir (MPF:leer (strcat dir "\\" x))) "no se encontro su DWG")))))))
+  (princ))
+(defun c:MPFCONTROL (/ f dat r)
+  (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
+    (progn
+      (setq r (MPF:difieren dat (MPF:medir (MPF:doc))))
+      (princ (strcat "\nSecciones con longitud distinta a los datos: " (itoa (length r)) " de " (itoa (length dat)) "."))
+      (foreach x r (princ (strcat "\n  " (car x) "  datos " (rtos (cadr x) 2 2) "  dibujo " (if (caddr x) (rtos (caddr x) 2 2) "sin dibujar"))))))
+  (princ))
+(defun c:MPFBORRA (/ l)
+  (if (setq l (MPF:mios (MPF:doc)))
+    (if (MPF:confirmar (strcat "\nBorrar " (itoa (length l)) " objetos creados por MPF?"))
+      (progn (MPF:con-undo '(foreach o l (vla-Delete o))) (princ "\nBorrados.")))
+    (princ "\nNo hay objetos MPF."))
+  (princ))
+(defun c:MPFAYUDA ()
+  (princ (strcat "\n--- MetradoPerfilado " *MPF:VERSION* " ---"
+    "\nMPF         Dibuja trazos y recuadros de estado en el dibujo activo"
+    "\nMPFLOTE     Lo mismo en una carpeta, sobre copias _MTR.dwg"
+    "\nMPFCONTROL  Vuelve a medir y compara con los datos"
+    "\nMPFBORRA    Borra solo lo creado por la rutina"
+    "\nMPFAYUDA    Esta lista"))
+  (princ))
+(princ (strcat "\nMetradoPerfilado " *MPF:VERSION* " cargado. MPF dibuja - MPFAYUDA lista los comandos."))
+(princ)

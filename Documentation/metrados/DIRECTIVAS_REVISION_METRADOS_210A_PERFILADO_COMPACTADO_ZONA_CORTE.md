@@ -1,0 +1,119 @@
+# Directivas para metrar perfilado y compactado en zona de corte
+
+Partida **210.A Perfilado y compactado en zona de corte (m²)**. Valen para metrados que salen de secciones transversales de un corredor.
+
+Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas del perfilado. Documento vivo. Historial al final.
+
+## 1. Regla general
+
+- Se mide **la superficie de la subrasante que queda debajo del paquete de pavimento**: el plano que recibe la base o la subbase, sobre el que después va el pavimento asfáltico o rígido.
+- En cada sección se mide la **longitud del trazo** (m) sobre la línea de subrasante, con su inclinación. No se usa la proyección horizontal.
+- Solo cuenta la parte **en corte**: donde el terreno natural está más alto que la subrasante.
+- **Área = longitud media de dos secciones seguidas × distancia entre ellas.**
+- No es el contorno completo de la explanación. Taludes, cunetas, banquetas y relleno quedan fuera.
+
+## 2. Qué línea es la subrasante
+
+La subrasante es el tramo casi horizontal de la **línea inferior** del corredor que tiene encima el paquete de pavimento. Se acepta si cumple las tres condiciones:
+
+| Condición | Valor |
+|---|---|
+| Espesor de paquete encima (de la subrasante a la rasante) | De 0.30 a 1.30 m en al menos el 60 % del ancho. Desde 0.15 m si el tramo mide 2.50 m o más |
+| Ancho mínimo del tramo | 1.00 m en la vía principal, 1.50 m en una plataforma lateral |
+| Inclinación | Según la tabla siguiente |
+
+**Margen de inclinación**
+
+| Inclinación | Qué se hace |
+|---|---|
+| Hasta 10 % | Se mide. Cubre el bombeo y el peralte |
+| Más de 10 % y hasta 25 % | Se mide solo si soporta el pavimento, y la sección queda en `REVISAR` |
+| Más de 25 % | No se mide. Es cuneta o talud |
+
+- Un extremo más inclinado, sin al menos 0.25 m de paquete encima, no es parte del trazo.
+- Un quiebre en el eje no corta el trazo: los dos lados del bombeo son uno solo.
+- **No cuentan:** cunetas y su fondo plano, veredas, banquetas de talud, separador central y fondo de excavación de muros o alcantarillas.
+- Si el dibujo tiene un contorno de explanación de otro nivel, se usa el del proyecto (`O-SECC-OBJ-PROY`). El de metrado (`00-MTR-PERF`) se usa solo si falta el del proyecto.
+
+## 3. Recortes
+
+Se aplican en este orden:
+
+| Orden | Zona | Qué se hace |
+|---|---|---|
+| 1 | Relleno: terreno igual o más bajo que la subrasante | Se quita. El corte va en el cruce exacto del terreno con la subrasante |
+| 2 | Corte o relleno de un muro | Se quita el ancho que ocupa la excavación del muro a la altura de la subrasante, incluidos sus taludes |
+
+- Una sección a media ladera deja solo el lado en corte. Si el terreno cruza varias veces, quedan varios trazos y se suman.
+- La excavación del muro se reconoce por su base horizontal y sus lados inclinados, por un solo lado inclinado, o por la caja que baja del contorno de metrado.
+- Si hay muro y no está dibujada su excavación, no se inventa un ancho: se mide sin recorte y queda en `REVISAR`.
+- El perfilado del fondo del muro va en el metrado del muro.
+
+## 4. Cálculo
+
+**Área del tramo** = (L1 + L2) / 2 × distancia entre progresivas
+
+**Ejemplo inventado:** L1 = 9.00 m, L2 = 7.00 m y 10 m entre secciones. Área = (9.00 + 7.00) / 2 × 10 = **80.00 m²**.
+
+- Una sección toda en relleno vale 0.00 y entra en el promedio.
+- Una sección en `ERROR` no vale cero: se salta y el promedio se hace entre las dos vecinas válidas. Se informa cuántos m² salen de esa interpolación.
+- El total se entrega con el desglose por estado.
+
+## 5. Dibujo
+
+Se trabaja siempre en una copia (`…_MTR.dwg`). El archivo original no se modifica.
+
+| Capa | Contenido |
+|---|---|
+| `02-PERF` | Trazo final de la partida, uno o varios por sección |
+| `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR` | Marco de estado y rótulo con progresiva, estado y longitud |
+| `95-OBS-ABIERTA` | Motivo de cada `REVISAR` y `ERROR` |
+| `90-ETQ` | Notas que no cambian el estado |
+
+- El trazo que ya traía el dibujo (`00-MTR-PERF` o parecido) se conserva en su capa, para comparar. No se suma con el nuevo.
+- Una sola línea por tramo. Un trazo duplicado o superpuesto cuenta dos veces al medir por capa.
+
+Lo dibuja la rutina `MetradoPerfilado` (`MPF` en el dibujo abierto, `MPFLOTE` en copias de varios archivos, `MPFCONTROL` para volver a medir).
+
+## 6. Marcos de estado por sección
+
+Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del que ya tenga la sección.
+
+| Condición | Estado |
+|---|---|
+| No hay línea de proyecto en la sección | `ERROR` |
+| No se encuentra un tramo con paquete de pavimento | `ERROR` |
+| No hay línea de terreno | `ERROR` |
+| Inclinación mayor de 10 % en un tramo que soporta pavimento | `REVISAR` |
+| Plataforma lateral: intersección, acceso o segunda calzada | `REVISAR`: puede estar ya en el metrado de intersecciones |
+| Muro a menos de 3 m del trazo, sin excavación dibujada | `REVISAR` |
+| La subrasante llega al borde de la ventana de dibujo | `REVISAR`: puede faltar ancho |
+| El terreno no cubre todo el ancho de la subrasante | `REVISAR` |
+| Dos líneas de terreno en la misma sección | `REVISAR` |
+| Recorte por muro | Nota con los metros quitados, sin cambio de estado |
+| Sección toda en relleno | Nota, sin cambio de estado |
+| Trazo de menos de 0.30 m | Nota, sin cambio de estado |
+| Rótulo de corte en 0.00 y subrasante en corte | Nota, sin cambio de estado: el dato por revisar es de la partida de corte |
+
+## 7. Controles
+
+1. La longitud medida en el dibujo es igual a la de la hoja (0.01 m).
+2. Ninguna sección tiene trazos duplicados ni superpuestos.
+3. Ningún trazo queda por encima del terreno.
+4. Ningún trazo pasa por una cuneta, un talud o el separador central.
+5. Todas las secciones tienen marco y estado.
+6. La distancia entre secciones seguidas es la del corredor. Un salto mayor se informa.
+7. La longitud no pasa del ancho de plataforma. Si es mucho mayor, el trazo es el contorno completo y no la subrasante.
+8. Las plataformas laterales no están también en el metrado de intersecciones o accesos.
+
+## 8. Pendiente de definir
+
+- **Mejoramiento (207.A):** si se perfila la subrasante o el fondo del reemplazo. Hoy se mide la subrasante.
+- **Plataformas laterales:** si van en el corredor o en el metrado de intersecciones. Hoy se miden y quedan en `REVISAR`.
+- **Tramos sobre puentes:** falta la lista de progresivas para descontarlos.
+- **Muros sin excavación dibujada:** falta el ancho que se quita.
+- **Límites de 10 % y 25 %:** valores propuestos, por confirmar.
+
+## Historial
+
+- 2026-12-23: versión inicial. Regla principal, margen de inclinación, recortes por relleno y muros, y marcos de estado, por indicación del usuario. Los valores de espesor, ancho e inclinación salen de aplicarla a unas 6 700 secciones.

@@ -1,0 +1,4 @@
+# Datos de MetradoPerfilado. Valores inventados. Solo se leen las lineas que empiezan con S;
+S;10+000;CONFORME;2A1;0.0000,0.0000,40.0000,25.0000;9.00;15.5000,12.0000 20.0000,12.0900 24.5000,12.0000;;
+S;10+010;REVISAR;2A2;50.0000,0.0000,90.0000,25.0000;7.00;65.5000,12.0000 68.5000,12.0000|70.0000,12.0000 74.0000,12.0000;Muro sin excavacion dibujada;
+S;10+020;ERROR;2A3;100.0000,0.0000,140.0000,25.0000;0.00;;Sin linea de terreno;

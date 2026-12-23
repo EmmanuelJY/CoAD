@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-22.
+Actualizado: 2026-12-23.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -14,6 +14,7 @@ Actualizado: 2026-12-22.
 | [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.4.11 | beta | `VMX` | `Pestana Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia, historial de notas por celda con markdown (una entrada por revision) e indice de partidas con avance, diferencias y notas (doble clic para ir); guarda reglas, avance y notas dentro del libro. Ventana Procesar objetos: unidad comun, concatenar con + u otro signo, formato e insertar en la formula. Anclas (nombres ocultos) para que reglas, notas y avance sigan a su celda; analisis automatico; espejo .vmx.json; servidor MCP en :7791 para que Claude proponga vinculos sin escribir celdas. |
 | [EstadosCAD](DEV/01_Metrados/EstadosCAD) | Plugin .NET | 1.0.0 | estable | `EST` | `ESTADOS`, `ESTTODO`, `ESTPROCESO`, `ESTCOMPLETO`… | Paleta acoplable para clasificar objetos en grupos con estados To Do / Process / Complete guardados en el DWG. |
 | [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.2.5 | sin-probar | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. |
+| [MetradoPerfilado](DEV/01_Metrados/MetradoPerfilado) | LISP | 1.0 | beta | `MPF` | `MPF`, `MPFLOTE`, `MPFCONTROL`, `MPFBORRA`… | Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. |
 
 ### 02 Geologia: Leyendas y codigos geologicos
 
@@ -91,4 +92,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `LG` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

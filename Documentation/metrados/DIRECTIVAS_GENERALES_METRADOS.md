@@ -8,6 +8,7 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`
 - `DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`
 - `DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`
+- `DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`
 
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
@@ -241,10 +242,17 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 
 **Archivo guía:** si existe el mismo dibujo resuelto a mano, el resultado final se compara con él extremo por extremo o sección por sección, no solo por el total. Lo que se repite se escribe como regla en la directiva de la partida; lo demás se guarda como caso. Ver la skill `aprender-casos-de-dibujo`.
 
-Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`).
+**Longitudes por sección:** valen los mismos estados cuando la sección da una longitud y no un área. Antes de medir se identifica qué línea recibe la partida y después se recorta por terreno y por muros. Un trazo mucho más largo que la plataforma suele ser un contorno de trabajo, no el metrado.
+
+**Secciones en `ERROR` en un promedio:** no valen cero. Se saltan, se promedia entre las vecinas válidas y se informa cuánto del total sale así.
+
+**Datos de otra partida:** si al controlar una partida aparece un dato dudoso de otra, se deja como nota y en el reporte. No cambia el estado de la sección.
+
+Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para perfilado en corte, `MetradoPerfilado` (`MPFLOTE` y `MPFCONTROL`).
 
 ## Historial
 
+- 2026-12-23: se agrega la directiva 210.A y, en la sección 3.6, las longitudes por sección, las secciones en `ERROR` dentro de un promedio y los datos dudosos de otra partida.
 - 2026-12-23: en la sección 3.6 se agregan las observaciones pospuestas y la comparación con un archivo guía.
 - 2026-12-22: se agrega la sección 3.6 (**control por secciones con recuadros de estado**): estados `CONFORME`, `REVISAR` y `ERROR`, controles mínimos, secciones complejas y nueva medición en AutoCAD. Obligatoria en metrados con muchas secciones.
 - 2026-12-19: se incorporan **`VMX 0.4.3` / `VMT 0.2.2`**: **ficha persistente por objeto** dentro del libro (`Objeto`, `Capa`, `Medida`, `Texto`, `Valor extraído` y columna editable **`Comentario`** vía `vmt_objeto` o `vmt_regla_poner.objetos`) visible sin tener AutoCAD abierto, y aviso automático de dibujo distinto protegiendo la caché guardada.

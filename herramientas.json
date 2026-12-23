@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-22",
+  "_actualizado": "2026-12-23",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -248,6 +248,36 @@
         "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"
       ],
       "area": "01_Metrados"
+    },
+    {
+      "id": "MetradoPerfilado",
+      "tipo": "lisp",
+      "area": "01_Metrados",
+      "ruta": "DEV/01_Metrados/MetradoPerfilado",
+      "version": "1.0",
+      "estado": "beta",
+      "prefijo": "MPF",
+      "comandos": [
+        "MPF",
+        "MPFLOTE",
+        "MPFCONTROL",
+        "MPFBORRA",
+        "MPFAYUDA"
+      ],
+      "proposito": "Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes.",
+      "archivos": [
+        "MetradoPerfilado.lsp",
+        "plantilla_datos.txt"
+      ],
+      "requiere": [],
+      "datos_dwg": "XDATA MPF en los objetos creados",
+      "acad": [
+        "2027"
+      ],
+      "probado": "Civil 3D 2027 (2026-12-23), dibujo por lote sobre copias y nueva medicion; comandos interactivos sin probar",
+      "docs": [
+        "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md"
+      ]
     },
     {
       "id": "LeyendaGGCOD",
