@@ -1,4 +1,4 @@
-# MetradoPerfilado v1.0: trazos y marcos de estado de la partida 210.A en secciones transversales
+# MetradoPerfilado v1.1: trazos y marcos de estado de la partida 210.A en secciones transversales
 
 ## Qué hace
 
@@ -21,12 +21,18 @@ La rutina **no calcula** el trazo: dibuja y vuelve a medir lo que trae el archiv
 2. `MPFLOTE` y elige uno de ellos.
 3. Junto a los datos se guarda una copia `<dibujo>_MTR.dwg` de cada uno. El original no se modifica y una copia que ya existe no se toca.
 
+**Corregir un `_MTR.dwg` ya dibujado**
+
+1. Abre el dibujo, usa `MPFCAMBIA` y elige su archivo `_CAMBIOS.txt`.
+2. Solo se reemplazan las secciones de ese archivo. Una sección editada a mano no se toca: se informa.
+
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
 | `MPF` | Dibuja trazos y marcos en el dibujo activo |
 | `MPFLOTE` | Lo mismo en una carpeta, sobre copias `_MTR.dwg`, sin abrirlas en pantalla |
+| `MPFCAMBIA` | Reemplaza solo las secciones de un archivo de cambios |
 | `MPFCONTROL` | Vuelve a medir y compara con los datos (0.01 m) |
 | `MPFBORRA` | Borra solo lo creado por la rutina |
 | `MPFAYUDA` | Lista de comandos |
@@ -57,6 +63,7 @@ Texto ASCII, una línea por sección, campos separados por `;`. El modelo está 
 | 7 | Trazos: vértices `x,y` separados por espacio; varios trazos separados por `\|` |
 | 8 | Motivos |
 | 9 | Notas |
+| 10 | Solo en `_CAMBIOS.txt`: longitud anterior (m). Si el dibujo mide otra cosa, la sección se editó a mano |
 
 Si el marco no existe o cambió de posición (0.002 m), la sección se omite y se informa.
 
@@ -68,8 +75,9 @@ Si el marco no existe o cambió de posición (0.002 m), la sección se omite y s
 
 ## Probado
 
-AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
+AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado, reemplazo de secciones y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
 
 ## Historial
 
+- 1.1 (2026-12-23): `MPFCAMBIA` reemplaza solo las secciones que cambiaron.
 - 1.0 (2026-12-23): versión inicial.

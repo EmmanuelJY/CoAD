@@ -244,7 +244,9 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 
 **Longitudes por sección:** valen los mismos estados cuando la sección da una longitud y no un área. Antes de medir se identifica qué línea recibe la partida y después se recorta por terreno y por muros. Un trazo mucho más largo que la plataforma suele ser un contorno de trabajo, no el metrado.
 
-**Secciones en `ERROR` en un promedio:** no valen cero. Se saltan, se promedia entre las vecinas válidas y se informa cuánto del total sale así.
+**Secciones en `ERROR` en un promedio:** no valen cero. Con medida parcial suman esa medida; sin medida se saltan y se promedia entre las vecinas. En los dos casos se informa aparte cuánto del total sale así.
+
+**Usar la geometría que ya existe:** antes de dibujar un trazo se busca en el plano la línea que ya lo define, también en capas apagadas o congeladas. Se comprueba que cubre todo lo que pide la partida y se recorta. Si no lo cubre, la sección es `ERROR`: no se completa por suposición.
 
 **Datos de otra partida:** si al controlar una partida aparece un dato dudoso de otra, se deja como nota y en el reporte. No cambia el estado de la sección.
 
@@ -252,6 +254,7 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 
 ## Historial
 
+- 2026-12-23: en la sección 3.6 se agrega usar primero la geometría existente, buscándola también en capas ocultas.
 - 2026-12-23: se agrega la directiva 210.A y, en la sección 3.6, las longitudes por sección, las secciones en `ERROR` dentro de un promedio y los datos dudosos de otra partida.
 - 2026-12-23: en la sección 3.6 se agregan las observaciones pospuestas y la comparación con un archivo guía.
 - 2026-12-22: se agrega la sección 3.6 (**control por secciones con recuadros de estado**): estados `CONFORME`, `REVISAR` y `ERROR`, controles mínimos, secciones complejas y nueva medición en AutoCAD. Obligatoria en metrados con muchas secciones.

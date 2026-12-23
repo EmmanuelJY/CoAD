@@ -14,6 +14,28 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas del p
 
 ## 2. Qué línea es la subrasante
 
+### Primero, usar la polilínea que ya existe
+
+El trazo no se dibuja desde cero: se **recorta de la polilínea que define la subrasante**.
+
+1. Se busca en todas las capas, también en las apagadas y congeladas. Suele ser el contorno inferior del par que trae cada sección en `O-SECC-OBJ-PROY`; el contorno superior es la rasante.
+2. Si no está, se usa `00-MTR-PERF` cuando coincide con ese contorno, y se deja una nota.
+3. Se comprueba que sirve, comparándola con el fondo de la capa más baja del pavimento (`O-CORR-OBJ-SUBBASE-LINEA`):
+
+| Resultado | Qué se hace |
+|---|---|
+| Cubre todo el ancho del pavimento, al nivel del fondo de la subbase | Se usa |
+| No cubre todo el ancho: faltan más de 0.10 m | `ERROR` |
+| Pasa más de 0.05 m por encima del fondo de la subbase | `ERROR` |
+| No existe | `ERROR` |
+| Queda más de 0.25 m por debajo de la subbase | `REVISAR` |
+| La sección no tiene capas de pavimento | Se comprueba con el contorno superior y se deja una nota |
+
+- Un `ERROR` de cobertura suele indicar que el contorno y las capas de pavimento son de dos versiones del diseño. Se corrige volviendo a sacar el contorno, no alargando el trazo a mano.
+- Solo se recorta el contorno inferior. Un tramo del contorno superior no es perfilado, aunque sea casi horizontal.
+
+### Qué parte de la polilínea se mide
+
 La subrasante es el tramo casi horizontal de la **línea inferior** del corredor que tiene encima el paquete de pavimento. Se acepta si cumple las tres condiciones:
 
 | Condición | Valor |
@@ -56,7 +78,8 @@ Se aplican en este orden:
 **Ejemplo inventado:** L1 = 9.00 m, L2 = 7.00 m y 10 m entre secciones. Área = (9.00 + 7.00) / 2 × 10 = **80.00 m²**.
 
 - Una sección toda en relleno vale 0.00 y entra en el promedio.
-- Una sección en `ERROR` no vale cero: se salta y el promedio se hace entre las dos vecinas válidas. Se informa cuántos m² salen de esa interpolación.
+- Una sección en `ERROR` con trazo suma lo que mide su polilínea, como dato parcial, y su área se informa aparte.
+- Una sección en `ERROR` sin trazo no vale cero: se salta y el promedio se hace entre las dos vecinas con medida.
 - El total se entrega con el desglose por estado.
 
 ## 5. Dibujo
@@ -75,7 +98,7 @@ Cuando la copia ya existe, **es el archivo de trabajo**: las correcciones se hac
 - El trazo que ya traía el dibujo (`00-MTR-PERF` o parecido) se conserva en su capa, para comparar. No se suma con el nuevo.
 - Una sola línea por tramo. Un trazo duplicado o superpuesto cuenta dos veces al medir por capa.
 
-Lo dibuja la rutina `MetradoPerfilado` (`MPF` en el dibujo abierto, `MPFLOTE` en copias de varios archivos, `MPFCONTROL` para volver a medir).
+Lo dibuja la rutina `MetradoPerfilado` (`MPF` en el dibujo abierto, `MPFLOTE` en copias de varios archivos, `MPFCAMBIA` para reemplazar solo las secciones que cambiaron, `MPFCONTROL` para volver a medir).
 
 ## 6. Marcos de estado por sección
 
@@ -83,7 +106,9 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 
 | Condición | Estado |
 |---|---|
-| No hay línea de proyecto en la sección | `ERROR` |
+| No hay polilínea de subrasante en la sección | `ERROR` |
+| La polilínea no cubre todo el pavimento, o pasa por encima del fondo de la subbase (sección 2) | `ERROR` |
+| La polilínea queda más de 0.25 m por debajo de la subbase | `REVISAR` |
 | No se encuentra un tramo con paquete de pavimento | `ERROR` |
 | No hay línea de terreno | `ERROR` |
 | Inclinación mayor de 10 % en un tramo que soporta pavimento | `REVISAR` |
@@ -114,9 +139,10 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 - **Plataformas laterales:** si van en el corredor o en el metrado de intersecciones. Hoy se miden y quedan en `REVISAR`.
 - **Tramos sobre puentes:** falta la lista de progresivas para descontarlos.
 - **Muros sin excavación dibujada:** falta el ancho que se quita.
-- **Límites de 10 % y 25 %:** valores propuestos, por confirmar.
+- **Límites de 10 % y 25 %, y tolerancias de la sección 2** (0.10, 0.05 y 0.25 m): valores propuestos, por confirmar.
 
 ## Historial
 
+- 2026-12-23: el trazo se recorta de la polilínea de subrasante existente, buscada también en capas ocultas. Si no cubre todo el pavimento, la sección es `ERROR` (secciones 2, 4 y 6). Por indicación del usuario.
 - 2026-12-23: la copia `_MTR` pasa a ser el archivo de trabajo (sección 5), por indicación del usuario.
 - 2026-12-23: versión inicial. Regla principal, margen de inclinación, recortes por relleno y muros, y marcos de estado, por indicación del usuario. Los valores de espesor, ancho e inclinación salen de aplicarla a unas 6 700 secciones.

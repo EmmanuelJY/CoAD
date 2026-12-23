@@ -254,12 +254,13 @@
       "tipo": "lisp",
       "area": "01_Metrados",
       "ruta": "DEV/01_Metrados/MetradoPerfilado",
-      "version": "1.0",
+      "version": "1.1",
       "estado": "beta",
       "prefijo": "MPF",
       "comandos": [
         "MPF",
         "MPFLOTE",
+        "MPFCAMBIA",
         "MPFCONTROL",
         "MPFBORRA",
         "MPFAYUDA"
@@ -274,7 +275,7 @@
       "acad": [
         "2027"
       ],
-      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias y nueva medicion; comandos interactivos sin probar",
+      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; comandos interactivos sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md"
       ]

@@ -1,10 +1,10 @@
 ;;; =====================================================================
-;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCONTROL, MPFBORRA, MPFAYUDA)
+;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta MetradoPerfilado
-;;; @version     1.0 2026-12-23
+;;; @version     1.1 2026-12-23
 ;;; @prefijo     MPF
-;;; @comandos    MPF, MPFLOTE, MPFCONTROL, MPFBORRA, MPFAYUDA
+;;; @comandos    MPF, MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA
 ;;; @requiere    (nada)
 ;;; @datos-dwg   XDATA "MPF" en los objetos creados
 ;;; @probado     ver README.md
@@ -20,7 +20,7 @@
 ;;;      o MPFLOTE (carpeta completa, sobre copias *_MTR.dwg)
 ;;; =====================================================================
 (vl-load-com)
-(setq *MPF:VERSION* "1.0 2026-12-23")
+(setq *MPF:VERSION* "1.1 2026-12-23")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *MPF:CAPA* "02-PERF")            ; trazos de la partida 210.A
 (setq *MPF:CAPA-MARCO* "LOTE_MARCOS")  ; marcos de seccion del dibujo
@@ -41,7 +41,7 @@
 (defun MPF:doc () (vla-get-ActiveDocument (vlax-get-acad-object)))
 (defun MPF:arr (l) (vlax-make-variant (vlax-safearray-fill (vlax-make-safearray vlax-vbDouble (cons 0 (1- (length l)))) l)))
 (defun MPF:leer (f / h l r c)
-  ;; ((prog estado handle (x0 y0 x1 y1) long (trazo ...) motivo nota) ...)
+  ;; ((prog estado handle (x0 y0 x1 y1) long (trazo ...) motivo nota long-anterior) ...)
   (if (setq h (open f "r"))
     (progn
       (while (setq l (read-line h))
@@ -50,7 +50,7 @@
           (setq r (cons (list (nth 1 c) (nth 2 c) (nth 3 c) (MPF:nums (nth 4 c)) (atof (nth 5 c))
                               (if (= (nth 6 c) "") nil
                                 (mapcar '(lambda (tr) (apply 'append (mapcar 'MPF:nums (MPF:partir tr " ")))) (MPF:partir (nth 6 c) "|")))
-                              (nth 7 c) (nth 8 c)) r))))
+                              (nth 7 c) (nth 8 c) (if (nth 9 c) (atof (nth 9 c)))) r))))
       (close h)))
   (reverse r))
 (defun MPF:capas (doc / ls o)
@@ -157,6 +157,42 @@
       (if (vl-catch-all-error-p r)
         (progn (if (findfile out) (vl-file-delete out)) (strcat "ERROR, sin copia: " (vl-catch-all-error-message r)))
         r))))
+;;; ---------------- CAMBIOS: reemplaza solo las secciones que trae el archivo ----------------
+(defun MPF:cambiar (doc dat / l med a mano faltan bien r)
+  ;; el campo 10 de los datos es la longitud anterior: si el dibujo mide otra cosa, la seccion
+  ;; se edito a mano y no se toca. Devuelve (objetos (sin marco) (editadas a mano))
+  (setq l (MPF:mios doc) med (MPF:medir doc))
+  (foreach s dat
+    (setq a (cdr (assoc (car s) med)))
+    (cond
+      ((not (MPF:marco-igual doc s)) (setq faltan (cons (car s) faltan)))
+      ((and a (nth 8 s) (> (abs (- a (nth 8 s))) *MPF:TOL-L*)) (setq mano (cons (car s) mano)))
+      (T (setq bien (cons s bien)))))
+  (foreach o l (if (assoc (cadr (MPF:xd o)) bien) (vla-Delete o)))
+  (setq r (MPF:dibujar doc (reverse bien)))
+  (list (car r) (reverse faltan) (reverse mano)))
+(defun MPF:cambia-lote (dwg dat / dbx r tmp med ok)
+  ;; aplica los cambios en un _MTR.dwg que no esta abierto. Guarda aparte y solo entonces reemplaza
+  (setq tmp (strcat (vl-filename-directory dwg) "\\" (vl-filename-base dwg) "_nuevo.dwg"))
+  (cond
+    ((not (findfile dwg)) "no se encontro el dibujo")
+    ((findfile (strcat (substr dwg 1 (- (strlen dwg) 3)) "dwl")) "el dibujo esta abierto: use MPFCAMBIA")
+    ((findfile tmp) "hay un _nuevo.dwg de un intento anterior: reviselo primero")
+    (T
+      (setq dbx (vla-GetInterfaceObject (vlax-get-acad-object) (strcat "ObjectDBX.AxDbDocument." (substr (getvar "ACADVER") 1 2)))
+            r (vl-catch-all-apply
+                '(lambda ()
+                   (vla-Open dbx dwg)
+                   (setq r (MPF:cambiar dbx dat) med (length (MPF:difieren dat (MPF:medir dbx))))
+                   (vla-SaveAs dbx tmp) (setq ok T) r)))
+      (vlax-release-object dbx) (gc)
+      (cond
+        ((not ok) (if (findfile tmp) (vl-file-delete tmp))
+          (strcat "ERROR, sin cambios: " (if (vl-catch-all-error-p r) (vl-catch-all-error-message r) "")))
+        ((not (vl-file-delete dwg)) (strcat "no se pudo reemplazar; el resultado quedo en " tmp))
+        ((not (vl-file-rename tmp dwg)) (strcat "no se pudo renombrar " tmp))
+        (T (strcat (itoa (length dat)) " secciones, " (itoa (car r)) " objetos, " (itoa (length (cadr r))) " sin marco, "
+                   (itoa (length (caddr r))) " editadas a mano sin tocar, " (itoa med) " longitudes distintas"))))))
 ;;; ---------------- COMANDOS ----------------
 (defun c:MPF (/ f dat r)
   (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
@@ -181,6 +217,14 @@
                 dwg (cond ((findfile (strcat dir dwg))) ((findfile (strcat (vl-filename-directory dir) dwg)))))
           (princ (strcat "\n" x ": " (if dwg (MPF:copia dwg dir (MPF:leer (strcat dir "\\" x))) "no se encontro su DWG")))))))
   (princ))
+(defun c:MPFCAMBIA (/ f dat r)
+  (if (and (setq f (getfiled "Cambios de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
+    (if (MPF:confirmar (strcat "\nReemplazar " (itoa (length dat)) " secciones?" ))
+      (progn
+        (setq r (MPF:con-undo '(MPF:cambiar (MPF:doc) dat)))
+        (princ (strcat "\n" (itoa (car r)) " objetos creados. Sin marco: " (itoa (length (cadr r))) ". Editadas a mano, sin tocar: " (itoa (length (caddr r))) "."))
+        (foreach x (append (cadr r) (caddr r)) (princ (strcat " " x))))))
+  (princ))
 (defun c:MPFCONTROL (/ f dat r)
   (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
     (progn
@@ -198,6 +242,7 @@
   (princ (strcat "\n--- MetradoPerfilado " *MPF:VERSION* " ---"
     "\nMPF         Dibuja trazos y recuadros de estado en el dibujo activo"
     "\nMPFLOTE     Lo mismo en una carpeta, sobre copias _MTR.dwg"
+    "\nMPFCAMBIA   Reemplaza solo las secciones de un archivo de cambios"
     "\nMPFCONTROL  Vuelve a medir y compara con los datos"
     "\nMPFBORRA    Borra solo lo creado por la rutina"
     "\nMPFAYUDA    Esta lista"))
