@@ -23,8 +23,9 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas de co
 | Alero o caja de salida | 05 | 11 | 501.E |
 | Emboquillado de salida | 06 | 12 | 501.E |
 | Encauzamiento de salida | 07 | – | 208.C |
+| Bajo la base del centro | – | 13 | – |
 
-El relleno va a 502.A. El encauzamiento no lleva relleno.
+El relleno va a 502.A. El encauzamiento no lleva relleno. El área 13 existe solo donde el terreno queda más abajo que el fondo del centro.
 
 ## 3. Límites del corte
 
@@ -87,10 +88,12 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 | Centro | A10 × ancho del centro − área exterior del cuerpo o tubo × longitud |
 | Aleros o caja | Área en planta del espacio entre la estructura y el borde de excavación × altura promedio de relleno |
 | Emboquillados | A08 y A12 × ancho del emboquillado; en caja se suma el relleno lateral |
+| Bajo la base del centro | A13 × ancho del centro. No se descuenta el cuerpo |
 
 - En los aleros **no** se multiplica A09 o A11 por el ancho: esas áreas incluyen la estructura.
 - Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En el sobreancho de 0.50 m es el área por todo el ancho de la excavación, menos el cuerpo que pasa por ese tramo. La altura llega a la subrasante o al terreno, sin pasar la corona del alero.
 - A08 y A12 son el relleno bajo el emboquillado, donde el terreno queda más bajo que su base (criterio por confirmar).
+- A13 va del terreno natural al fondo del centro (sección 3) y termina en las guías. No entra en la zona de los aleros: ahí A09 y A11 ya bajan hasta su propio fondo, y contarlo de nuevo duplicaría volumen.
 - El área exterior incluye las paredes de concreto, no solo la luz libre.
 - Material de cantera (205.B) = 502.A, si todo el relleno viene de cantera.
 
@@ -103,6 +106,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 | Salida o entrada en muro (MCA, MCC, MSR, MG) | El corte y relleno del muro van en el metrado de muros. En la alcantarilla quedan el centro, hasta el límite de excavación del muro, y el emboquillado |
 | Alcantarilla dentro de un muro de suelo reforzado | El tramo cubierto por el muro se omite en 04 y 10. Tampoco se descuenta el cuerpo en esa longitud |
 | Poza al pie del muro y su emboquillado escalonado | Se metran juntos como **emboquillado** (06 y 12), con un total **aparte que va en muros**. No suman en 501.E ni 502.A de la alcantarilla. Sin guías de 0.50 m: solo la vertical en su extremo exterior. El encauzamiento sigue en la alcantarilla |
+| Terreno más bajo que el fondo del centro | No hay corte en ese tramo. El vacío hasta el fondo es relleno (13), en 502.A |
 | Muro que cubre parte del centro | Se descuenta el tubo solo en la longitud medida, no en la total |
 
 Toda omisión lleva un comentario con el número del muro donde se metra.
@@ -119,7 +123,7 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 El dibujo de criterios lleva una lámina de guía, para que quien mide no dependa de este documento. Tiene cinco partes:
 
 1. Áreas de corte (01 a 07) sobre una sección real, con guías y hatch.
-2. Áreas de relleno (08 a 12) sobre la misma sección, solo con polilíneas.
+2. Áreas de relleno (08 a 13) sobre la misma sección, solo con polilíneas.
 3. Tabla por área: elemento, partida, límite superior, límite inferior y ancho.
 4. Fórmulas de volumen por partida, con el cálculo numérico de esa sección.
 5. Pasos para metrar una sección, hasta marcar su estado.
@@ -129,7 +133,7 @@ El dibujo de criterios lleva una lámina de guía, para que quien mide no depend
 
 ## 8. Controles
 
-1. Las doce áreas de la hoja coinciden con los rótulos de la sección.
+1. Las trece áreas de la hoja coinciden con los rótulos de la sección.
 2. A04 no pasa de la subrasante.
 3. Ningún relleno del centro es negativo.
 4. Los anchos de entrada y salida son iguales cuando la estructura es igual.
@@ -151,17 +155,18 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Encauzamiento fuera del terreno dibujado: área cero | `REVISAR` | 208.C |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
-| Terreno bajo el fondo de excavación | `REVISAR` | 502.A |
+| Terreno bajo el fondo del centro: relleno 13 sumado | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
 
 ## 9. Pendiente de definir
 
-- Partida del relleno bajo la base cuando el terreno queda por debajo del fondo.
+- Relleno bajo el fondo de los aleros cuando el terreno queda más abajo. Es poco volumen y no se cuenta.
 - Ancho del centro en los extremos de los marcos, donde la base del cabezal es más ancha que la excavación. El sobreancho de 0.50 m lo cubre solo en parte.
 
 ## Historial
 
+- 2026-12-22: el relleno bajo la base del centro va en 502.A, por indicación del usuario. Se le da el área 13 y deja de ser observación.
 - 2026-12-22: lámina de guía en el dibujo de criterios (sección 7): partición en áreas, partidas, fórmulas y pasos, a pedido del usuario.
 - 2026-12-22: la poza de salida y su emboquillado pasan a emboquillado de muros, con total aparte, por indicación del usuario.
 - 2026-12-22: el usuario confirma 0.45 m por lado en transversal; los 0.50 m valen solo a lo largo del eje.

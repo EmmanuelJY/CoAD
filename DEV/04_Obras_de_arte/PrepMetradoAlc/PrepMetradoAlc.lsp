@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.4 2026-12-22
+;;; @version     1.5 2026-12-22
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -10,7 +10,7 @@
 ;;; @probado     Civil 3D 2026 (2026-12-22), funciones y un solo U; comandos sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Prepara un DWG de secciones de alcantarillas para metrar corte y
-;;; relleno: crea las capas de las 12 areas (TMC y MC) segun la norma de
+;;; relleno: crea las capas de las 13 areas (TMC y MC) segun la norma de
 ;;; capas, el estilo de texto, el bloque de rotulo y los estados de capas,
 ;;; y dibuja desde un archivo de datos el fondo y el techo de excavacion,
 ;;; los limites de zona y las observaciones de cada seccion.
@@ -23,7 +23,7 @@
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.4")
+(setq *PMA:VERSION* "1.5")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -36,14 +36,16 @@
   '(("01_ENC_ENT" "ENC" 150) ("02_EMB_ENT" "EXC" 30) ("03_ALE_ENT" "EXC" 32)
     ("04_CENTRO" "EXC" 30) ("05_ALE_SAL" "EXC" 32) ("06_EMB_SAL" "EXC" 30)
     ("07_ENC_SAL" "ENC" 150) ("08_EMB_ENT" "RELL" 52) ("09_ALE_ENT" "RELL" 54)
-    ("10_CENTRO" "RELL" 52) ("11_ALE_SAL" "RELL" 54) ("12_EMB_SAL" "RELL" 52)))
+    ("10_CENTRO" "RELL" 52) ("11_ALE_SAL" "RELL" 54) ("12_EMB_SAL" "RELL" 52)
+    ("13_BASE" "RELL" 54)))
 (setq *PMA:DESC*
   '(("01_ENC_ENT" . "Encauzamiento de entrada") ("02_EMB_ENT" . "Emboquillado de entrada, corte")
     ("03_ALE_ENT" . "Alero o caja de entrada, corte") ("04_CENTRO" . "Centro, corte")
     ("05_ALE_SAL" . "Alero de salida, corte") ("06_EMB_SAL" . "Emboquillado de salida, corte")
     ("07_ENC_SAL" . "Encauzamiento de salida") ("08_EMB_ENT" . "Emboquillado de entrada, relleno")
     ("09_ALE_ENT" . "Alero o caja de entrada, relleno") ("10_CENTRO" . "Centro, relleno")
-    ("11_ALE_SAL" . "Alero de salida, relleno") ("12_EMB_SAL" . "Emboquillado de salida, relleno")))
+    ("11_ALE_SAL" . "Alero de salida, relleno") ("12_EMB_SAL" . "Emboquillado de salida, relleno")
+    ("13_BASE" . "Bajo la base del centro, relleno")))
 ;;; capas de apoyo: nombre, color, tipo de linea, grosor, descripcion
 (setq *PMA:APOYO*
   '(("00-BSUP" 4 "Continuous" 18 "Techo del corte: menor entre terreno y subrasante")
