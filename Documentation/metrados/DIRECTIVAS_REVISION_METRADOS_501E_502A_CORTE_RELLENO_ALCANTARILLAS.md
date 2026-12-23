@@ -68,7 +68,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 | Emboquillado MC | Ancho del emboquillado indicado en el plano |
 | Encauzamiento | Ancho del emboquillado contiguo, sin sobreancho en TMC |
 
-- Estos sobreanchos son en transversal. El de 0.50 m de la sección 3 es a lo largo del eje.
+- Estos sobreanchos son en transversal: **0.45 m por lado** en centro, cajas, aleros y pozas. El de 0.50 m de las guías (sección 3) es solo a lo largo del eje; no se usa en el ancho.
 - Los tres anchos del alero inclinado son el arranque (en el cabezal), el máximo y la punta.
 - Si la planta trae las estructuras como sólidos 3D, los anchos se miden en ellos y no se toman de otro proyecto. Se arma una tabla por tipo y se anota la alcantarilla que sale de ella.
 - El espesor de los muros se mide en la planta. No es igual al de la losa.
@@ -150,6 +150,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 ## Historial
 
+- 2026-12-22: el usuario confirma 0.45 m por lado en transversal; los 0.50 m valen solo a lo largo del eje.
 - 2026-12-22: guías de corte (sección 3), área en una sola figura en piezas inclinadas y fondo de los marcos sin el desfase de 0.10 m, por indicación del usuario y según su dibujo de criterios.
 - 2026-12-22: sobreancho de 0.50 m a lo largo en cajas, aleros y pozas, cierre con línea vertical y hatch de las 7 áreas de corte, por indicación del usuario. Pozas medidas en planta. Nueva sección 7 (dibujo); controles pasa a la 8 y pendientes a la 9.
 - 2026-12-22: anchos medidos en los sólidos de la planta, estados por sección (sección 7) y lista de pendientes (sección 8), después de aplicarla a 328 alcantarillas.
