@@ -88,7 +88,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-22, v1.4: 11 900 objetos en el mismo dibujo, sin diferencias de área. Pulsar ESC durante el dibujo (unos 20 s) lo corta a medias: deshaga con `U` y repita.
 - 2026-12-22, v1.5: en el mismo dibujo, 22 áreas nuevas en la zona 13 y 2947 áreas iguales a sus rótulos. Si los estados de capas ya existían, no incluyen la capa nueva: hay que volver a guardarlos.
 - 2026-12-23, v1.6: en el mismo dibujo, 562 bloques ajustados y explotados, 124 empalmes y 13 773 objetos en 41 s. Las 2947 áreas coinciden con sus rótulos (diferencia máxima 0.009 m²) y los 1990 hatch con sus polilíneas.
-- **Sin probar en AutoCAD todavía:** los cambios de la v1.7 (ancho en la fila `P` y desbloqueo de las capas de cierre).
+- 2026-12-23, v1.7: borrado de 13 773 objetos en 1 s, con capas de cierre bloqueadas que vuelven a quedar bloqueadas, y dibujo de 14 361 en 59 s. Las 3041 áreas coinciden con sus rótulos (diferencia máxima 0.009 m²) y los 2084 hatch con sus polilíneas. Los objetos originales y el estado de las capas no cambian.
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
