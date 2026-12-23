@@ -83,20 +83,29 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 
 ### Límite superior del relleno en aleros y cajas
 
-El relleno no llega a la corona de la pieza. Sube hasta el **punto F**, en la pared del lado de la vía, y de ahí sigue el talud hasta la subrasante.
+El relleno no llega a la corona de la pieza. Sube hasta el **punto F**, en la pared del lado de la vía, y de ahí sigue hasta la subrasante según los casos de abajo.
 
 | Tramo | Alero (TMC o MC) | Caja |
 |---|---|---|
 | Sobre la pieza | Por la cara exterior hasta la mitad de su altura, y recto hasta F | Bajo la losa del canal hasta la cara exterior, sube por ella y sigue la línea del bloque hasta F |
-| De F hacia la vía (09, 11 y 10) | Talud hasta empalmar con la subrasante | Subrasante |
+| De F hacia la vía (09, 11 y 10) | Subrasante o talud, según el caso | Subrasante |
 
-El punto F se busca en este orden:
+Cómo se une la subrasante con esa pared, en orden. Se aplica el primer caso que se cumpla:
 
-1. El corte del **talud ya dibujado** con la pared del lado de la vía. En marcos, el talud se prolonga a través del parapeto.
-2. El corte de la **subrasante** con esa pared. Si hay varios, el primero viniendo de la vía.
-3. Si la subrasante no llega, se baja un **talud 1.5H:1V** desde su punto más cercano.
-4. Si la subrasante pasa por encima, F es la corona de la pared, y de ahí sube un talud 1.5H:1V hasta la subrasante.
+| Orden | Caso | Cómo viene | Cómo se resuelve |
+|---|---|---|---|
+| 1 | L7 | La plataforma termina en un muro, o pasa muy por encima del alero | No se une. F va en la corona de la pared |
+| 2 | L5 | Una cuneta de paredes verticales queda abierta contra la pared | Recta al nivel de la plataforma por encima de la cuneta, hasta la pared |
+| 3 | L4 | Junto a la pared, la subrasante sube como talud de corte (más de 1:1) | La subida no cuenta. La plataforma se prolonga con su pendiente hasta la pared, si faltan menos de 0.45 m. Si la subida no llega a la pared y hay un talud dibujado, es L3 |
+| 4 | L1 | La subrasante toca la pared | Se corta ahí. Si hay varios cortes, vale el primero viniendo de la vía |
+| 4 | L2 | La subrasante toca la pared y además hay un talud dibujado | Manda la subrasante. El talud dibujado no se usa |
+| 5 | L3 | La subrasante no toca la pared y hay un talud dibujado | Se deja la subrasante donde corta al talud y se baja por él. En marcos, el talud se prolonga a través del parapeto |
+| 6 | L6 | No toca la pared y no hay talud dibujado | Talud **1.5H:1V** desde su punto más cercano |
 
+- Una subrasante que solo roza la corona de la pared no la toca: se pasa a L3 o L6.
+- Una cuneta cerrada antes de la pared se respeta: el relleno sigue su fondo.
+- **Decisiones caso por caso.** Si el archivo guía se aparta de la regla, se sigue el archivo guía y se anota: baja por el talud aunque la subrasante toque la pared (L8), o cubre una cuneta cerrada (L9).
+- Antes de comparar con un archivo guía, se mide si su subrasante está desfasada en altura en toda la sección. Ese desfase se descuenta.
 - F no pasa la corona del alero ni queda por debajo de la corona del tubo o de la losa. Si sale de ese tramo, se lleva a su límite.
 - Para empalmar se modifica el límite del relleno, no la subrasante del plano. El tramo que falta se dibuja con las propiedades de la subrasante.
 - El corte no cambia: sigue hasta el menor entre terreno y subrasante.
@@ -235,6 +244,8 @@ El dibujo de criterios lleva también una lámina con los casos de cierre: estad
 
 Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: puntos de la pieza (B, P, R y T), bloque ajustado sin explotar y límite explotado con su relleno. T es el punto F de la sección 3. Lleva un modelo por tipo de pieza y uno por cada forma de ubicar T.
 
+Otra lámina muestra cómo llega la subrasante a la pared (L1 a L9), con el mismo extremo en tres estados: original, archivo guía y final. La hoja de cálculo lista el caso de cada extremo, con la altura en los tres estados.
+
 Una lámina más reúne ejemplos de relleno con hatch, sin el corte: caja, aleros, marco, plataforma que termina en un muro, y terreno por debajo del fondo o del emboquillado.
 
 ## 9. Pendiente de definir
@@ -244,6 +255,7 @@ Una lámina más reúne ejemplos de relleno con hatch, sin el corte: caja, alero
 
 ## Historial
 
+- 2026-12-23: nueve casos de llegada de la subrasante a cajas y aleros (sección 3), sacados de comparar 571 extremos en el original, el archivo guía y el final. **Cambia el orden:** si la subrasante toca la pared, manda sobre el talud dibujado. Sale la regla de subir un talud desde la corona, porque el archivo guía no la usa.
 - 2026-12-23: hatch también en las áreas de relleno, lámina de ejemplos de relleno y observaciones pospuestas (secciones 7 y 8), por indicación del usuario.
 - 2026-12-23: donde la plataforma termina en un muro también va el bloque, con F en la corona de la pared, y el relleno del alero sube hasta esa línea. Antes llegaba solo al terreno natural. Por indicación del usuario.
 - 2026-12-23: el usuario confirma que el relleno entre la pared y la guía, que pasó a A10, se multiplica por el ancho del centro, aunque su corte use el ancho del alero o la caja.
