@@ -278,7 +278,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | La subrasante corta la estructura en la calzada (0.02 m) | `ERROR` (*) | 502.A |
 | Terreno, subrasante o encauzamiento completados en el preparativo | Nota con el largo, sin cambio de estado | 208.C, 501.E |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
-| Muro sin su número | `REVISAR` | 501.E, 502.A |
+| Muro sin su número | `REVISAR` (*) | 501.E, 502.A |
 | Terreno bajo el fondo del centro: su relleno se suma a A10 | Nota, sin cambio de estado | 502.A |
 | Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` (*) | 501.E, 502.A |
@@ -317,6 +317,7 @@ La lámina de inventario muestra un modelo de cada elemento de entrada y salida,
 
 ## Historial
 
+- 2026-12-23: la falta del número de muro también se puede posponer (sección 8), por indicación del usuario.
 - 2026-12-23: el relleno bajo la base deja de ser el área 13 y pasa a ser parte de A10. Códigos de entrada y salida (sección 6), con PD agregado. Se separan la longitud de la alcantarilla y el tramo que se descuenta en el centro (sección 5), y la longitud se acota en el dibujo. Por indicación del usuario.
 - 2026-12-23: repaso completo contra lo aplicado en 328 secciones. Se agregan los casos G1 a G3, las medidas que separan L5, L6 y L7, cinco controles, los estados de capas y tres pendientes. Se corrige el límite superior del corte en aleros y cajas: el talud de relleno no lo limita.
 - 2026-12-23: nueve casos de llegada de la subrasante a cajas y aleros (sección 3), sacados de comparar 571 extremos en el original, el archivo guía y el final. **Cambia el orden:** si la subrasante toca la pared, manda sobre el talud dibujado. Sale la regla de subir un talud desde la corona, porque el archivo guía no la usa.
