@@ -237,6 +237,7 @@ Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: 
 
 ## Historial
 
+- 2026-12-23: el usuario confirma que el relleno entre la pared y la guía, que pasó a A10, se multiplica por el ancho del centro, aunque su corte use el ancho del alero o la caja.
 - 2026-12-23: el relleno del alero o la caja se separa del relleno del centro en la pared del lado de la vía (polilínea de la capa 0 del bloque), no en la guía. La franja de la base sigue en el alero o la caja (secciones 3 y 5). Por indicación del usuario, con dos secciones corregidas por él como referencia.
 - 2026-12-23: preparativo de cierre de terreno, subrasante y encauzamiento (sección 3) y lámina de casos, a pedido del usuario. Reglas sacadas de comparar 328 secciones con un archivo guía resuelto a mano: el área de corte difiere en 0.1 %. El encauzamiento no pasa de la subrasante.
 - 2026-12-23: límite superior del relleno en aleros y cajas con el punto F, el talud 1.5H:1V y los bloques `RELL-ALC` (secciones 3 y 7). Guías 0.50 m más abajo del fondo y sin tramo horizontal en el lado del centro. Contornos con los vértices reales y rótulos a la mitad. Todo por indicación del usuario.
