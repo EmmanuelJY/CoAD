@@ -23,9 +23,10 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas de co
 | Alero o caja de salida | 05 | 11 | 501.E |
 | Emboquillado de salida | 06 | 12 | 501.E |
 | Encauzamiento de salida | 07 | – | 208.C |
-| Bajo la base del centro | – | 13 | – |
 
-El relleno va a 502.A. El encauzamiento no lleva relleno. El área 13 existe solo donde el terreno queda más abajo que el fondo del centro.
+El relleno va a 502.A. El encauzamiento no lleva relleno.
+
+**Una zona puede tener varios recintos.** Todos llevan el mismo número y el área de la zona es la suma. Pasa cuando el terreno corta el fondo y parte el corte en dos, y en el centro cuando el terreno queda más abajo que el fondo: el relleno bajo la base es un segundo recinto de A10, no un área aparte.
 
 ## 3. Límites del corte
 
@@ -166,20 +167,32 @@ La **pared del lado de la vía** separa el relleno del alero o de la caja del re
 
 | Zona | Volumen |
 |---|---|
-| Centro | A10 × ancho del centro − área exterior del cuerpo o tubo × longitud |
+| Centro | A10 × ancho del centro − área exterior del cuerpo o tubo × tramo de cuerpo dentro del relleno del centro |
 | Aleros o caja | Área en planta del espacio entre la estructura y el borde de excavación × altura promedio de relleno |
 | Emboquillados | A08 y A12 × ancho del emboquillado; en caja se suma el relleno lateral |
-| Bajo la base del centro | A13 × ancho del centro. No se descuenta el cuerpo |
 
 - En los aleros **no** se multiplica A09 o A11 por el ancho: esas áreas incluyen la estructura.
 - Con 0.45 m por lado, el relleno junto al alero o la caja es A09 o A11 × 0.90 m. En la franja de la base, hasta la guía, es el área por todo el ancho de la excavación. El límite superior es el de la sección 3.
 - La parte entre la pared y la guía ya está en A10: se multiplica por el ancho del centro, y el cuerpo se descuenta en toda su longitud hasta la pared.
 - A08 y A12 son el relleno bajo el emboquillado, donde el terreno queda más bajo que su base (criterio por confirmar).
-- A13 va del terreno natural al fondo del centro (sección 3) y termina en las guías. No entra en la zona de los aleros: ahí A09 y A11 ya bajan hasta su propio fondo, y contarlo de nuevo duplicaría volumen.
+- El relleno bajo la base va del terreno natural al fondo del centro (sección 3), termina en las guías y se suma a A10. Usa el mismo ancho y no lleva otro descuento del cuerpo. No entra en la zona de los aleros: ahí A09 y A11 ya bajan hasta su propio fondo, y contarlo de nuevo duplicaría volumen.
 - El área exterior incluye las paredes de concreto, no solo la luz libre.
 - Material de cantera (205.B) = 502.A, si todo el relleno viene de cantera.
 
-**Ejemplo inventado, TMC de 1.22 m y 10 m de largo:** A10 = 15.00 m², ancho 2.12 m, área del tubo 1.17 m². Relleno del centro = 15.00 × 2.12 − 1.17 × 10 = **20.10 m³**.
+### Longitud de la alcantarilla
+
+Son dos medidas distintas y no se intercambian:
+
+| Medida | Cómo se toma | Para qué |
+|---|---|---|
+| **Longitud** | Sobre la línea de fondo del tubo o marco (capa `DATOS`), con su pendiente, de pared a pared de los cabezales | Reporte y partidas por metro |
+| **Cuerpo que se descuenta en el centro** | Solo el tramo de cuerpo que está dentro del relleno del centro: no cuenta lo que cubre un muro ni lo que queda sobre la subrasante o el límite del muro | Relleno del centro |
+
+- La segunda es menor o igual que la primera. En una alcantarilla con suelo reforzado puede ser la cuarta parte.
+- Si el tubo dibujado no llega a la pared, manda la línea de fondo, y se revisa cuando la diferencia pasa de 0.10 m.
+- La longitud en la planta se usa para comparar (sección 8), no para el reporte.
+
+**Ejemplo inventado, TMC de 1.22 m y 10 m de cuerpo dentro del relleno:** A10 = 15.00 m², ancho 2.12 m, área del tubo 1.17 m². Relleno del centro = 15.00 × 2.12 − 1.17 × 10 = **20.10 m³**.
 
 ## 6. Casos especiales
 
@@ -188,19 +201,43 @@ La **pared del lado de la vía** separa el relleno del alero o de la caja del re
 | Salida o entrada en muro (MCA, MCC, MSR, MG) | El corte y relleno del muro van en el metrado de muros. En la alcantarilla quedan el centro, hasta el límite de excavación del muro, y el emboquillado |
 | Alcantarilla dentro de un muro de suelo reforzado | El tramo cubierto por el muro se omite en 04 y 10. Tampoco se descuenta el cuerpo en esa longitud |
 | Poza al pie del muro y su emboquillado escalonado | Se metran juntos como **emboquillado** (06 y 12), con un total **aparte que va en muros**. No suman en 501.E ni 502.A de la alcantarilla. Sin guías de 0.50 m: solo la vertical en su extremo exterior. El encauzamiento sigue en la alcantarilla |
-| Terreno más bajo que el fondo del centro | No hay corte en ese tramo. El vacío hasta el fondo es relleno (13), en 502.A |
+| Terreno más bajo que el fondo del centro | No hay corte en ese tramo. El vacío hasta el fondo es relleno del centro (se suma a A10), en 502.A |
 | Muro que cubre parte del centro | Se descuenta el tubo solo en la longitud medida, no en la total |
 
 Toda omisión lleva un comentario con el número del muro donde se metra.
+
+### Elementos de entrada y salida
+
+Cada extremo lleva el código del elemento que tiene dibujado:
+
+| Código | Elemento | Cómo se reconoce en la sección |
+|---|---|---|
+| AR | Alero recto | En planta, el ancho no cambia del arranque a la punta. Sin ejemplo todavía |
+| AI | Alero inclinado | En planta se abre del arranque hacia la punta. En sección, la corona baja hacia afuera |
+| CR | Caja receptora | Dos paredes y losa, con el canal de la cuneta que llega a una de ellas |
+| CI | Caja intermedia | Caja entre dos tramos de cuerpo. Sin ejemplo todavía |
+| CT | Caja toma | Sin ejemplo todavía |
+| MCA | Muro de concreto armado | Pantalla delgada con zapata. El cuerpo termina en la pantalla |
+| CU | Muro de concreto ciclópeo | Sin ejemplo todavía |
+| MSR | Muro de suelo reforzado | Bloque con líneas de geomalla a cada metro |
+| PD | Poza disipadora | Al pie del muro, con emboquillado escalonado. Código agregado |
+| NP | No presenta | El extremo no tiene ningún elemento |
+
+- Si en un extremo hay dos elementos, van los dos códigos unidos con `+`: `MCA+PD`, `AI+MSR`.
+- Entrada y salida salen del sentido del agua, no del lado del dibujo.
+- También se buscan muros dibujados sueltos, fuera de su bloque: no aparecen al leer solo los bloques.
+- Un elemento que no está en la tabla recibe un código nuevo y un modelo en la lámina de inventario.
 
 ## 7. Dibujo
 
 - Cada área es una polilínea cerrada en la capa de su zona. No se dejan otras líneas superpuestas a sus bordes (fondo, techo).
 - Las guías van en `00-MTR`: 10 m de alto en aleros y cajas, 12 m en emboquillados, o menos si salen del recuadro de la sección.
-- Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). Las áreas de relleno llevan el suyo en `00-RELLENO-…` (`00-RELLENO-08_EMB_ENT` a `00-RELLENO-13_BASE`), girado respecto al de corte porque se superponen.
+- Cada una de las 7 áreas de corte lleva además un hatch en su capa `00-CORTE-…` (`00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL`). Las áreas de relleno llevan el suyo en `00-RELLENO-…` (`00-RELLENO-08_EMB_ENT` a `00-RELLENO-12_EMB_SAL`), girado respecto al de corte porque se superponen.
 - El límite superior del relleno se dibuja en `00-RELLENO` con los bloques dinámicos `RELL-ALC-CAB-TMC`, `RELL-ALC-CAB-MC` y `RELL-ALC-CAJ`: se insertan en la base de la cara exterior, se ajustan (F, corona exterior y base de la pared) y se explotan.
 - El contorno de cada área usa los vértices reales de la estructura y las guías. No se aceptan escalones ni quiebres que no estén en el dibujo.
 - Los rótulos de área y partida van con texto de 0.125 m.
+- La longitud va como cota alineada, paralela a la línea de fondo y debajo de la estructura, en `90-LONG`. El texto es la medida de la cota (`L = <> m`), no un número escrito a mano.
+- El código de cada extremo va debajo de la cota, en `90-ELEM`, con las palabras Entrada o Salida.
 - Los hatch de corte y de relleno se ven por separado con los estados de capas `MTR-1-CORTE`, `MTR-2-RELLENO` y `MTR-3-METRADO`.
 - El hatch no va en la capa de la polilínea: una suma de áreas por capa contaría dos veces.
 
@@ -209,7 +246,7 @@ Toda omisión lleva un comentario con el número del muro donde se metra.
 El dibujo de criterios lleva una lámina de guía, para que quien mide no dependa de este documento. Tiene cinco partes:
 
 1. Áreas de corte (01 a 07) sobre una sección real, con guías y hatch.
-2. Áreas de relleno (08 a 13) sobre la misma sección, con polilínea y hatch.
+2. Áreas de relleno (08 a 12) sobre la misma sección, con polilínea y hatch.
 3. Tabla por área: elemento, partida, límite superior, límite inferior y ancho.
 4. Fórmulas de volumen por partida, con el cálculo numérico de esa sección.
 5. Pasos para metrar una sección, hasta marcar su estado.
@@ -219,7 +256,7 @@ El dibujo de criterios lleva una lámina de guía, para que quien mide no depend
 
 ## 8. Controles
 
-1. Las trece áreas de la hoja coinciden con los rótulos de la sección.
+1. Las doce áreas de la hoja coinciden con los rótulos de la sección.
 2. A04 no pasa de la subrasante.
 3. Ningún relleno del centro es negativo.
 4. Los anchos de entrada y salida son iguales cuando la estructura es igual.
@@ -228,6 +265,8 @@ El dibujo de criterios lleva una lámina de guía, para que quien mide no depend
 7. Cada área de corte es una sola figura, salvo donde el terreno baja del fondo.
 8. El área de cada hatch, de corte o de relleno, es igual a la de su polilínea.
 9. Ningún volumen aparece a la vez en alcantarillas, muros y explanaciones.
+10. La longitud del reporte es igual a la cota de la sección, y no es menor que el tramo de cuerpo que se descuenta.
+11. Los dos extremos de cada sección tienen código.
 
 Con muchas alcantarillas se usa el control por secciones con recuadros de estado de las directivas generales (sección 3.6), con estas reglas:
 
@@ -239,7 +278,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | Terreno, subrasante o encauzamiento completados en el preparativo | Nota con el largo, sin cambio de estado | 208.C, 501.E |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
-| Terreno bajo el fondo del centro: relleno 13 sumado | Nota, sin cambio de estado | 502.A |
+| Terreno bajo el fondo del centro: su relleno se suma a A10 | Nota, sin cambio de estado | 502.A |
 | Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` (*) | 501.E, 502.A |
 | Alto del rótulo distinto al dibujado (0.05 m) | `REVISAR` (*) | 501.E, 502.A |
@@ -265,6 +304,8 @@ Otra lámina muestra cómo llega la subrasante a la pared (L1 a L9), con el mism
 
 Una lámina más reúne ejemplos de relleno con hatch, sin el corte: caja, aleros, marco, plataforma que termina en un muro, y terreno por debajo del fondo o del emboquillado.
 
+La lámina de inventario muestra un modelo de cada elemento de entrada y salida, con su código, su cantidad y un ejemplo de la cota de longitud. Los códigos sin ejemplo quedan en la tabla hasta que aparezca uno.
+
 ## 9. Pendiente de definir
 
 - Sobreancho de los emboquillados: hoy 0.20 m por lado en TMC y ninguno en MC. Falta confirmar si también pasan a 0.45 m.
@@ -275,6 +316,7 @@ Una lámina más reúne ejemplos de relleno con hatch, sin el corte: caja, alero
 
 ## Historial
 
+- 2026-12-23: el relleno bajo la base deja de ser el área 13 y pasa a ser parte de A10. Códigos de entrada y salida (sección 6), con PD agregado. Se separan la longitud de la alcantarilla y el tramo que se descuenta en el centro (sección 5), y la longitud se acota en el dibujo. Por indicación del usuario.
 - 2026-12-23: repaso completo contra lo aplicado en 328 secciones. Se agregan los casos G1 a G3, las medidas que separan L5, L6 y L7, cinco controles, los estados de capas y tres pendientes. Se corrige el límite superior del corte en aleros y cajas: el talud de relleno no lo limita.
 - 2026-12-23: nueve casos de llegada de la subrasante a cajas y aleros (sección 3), sacados de comparar 571 extremos en el original, el archivo guía y el final. **Cambia el orden:** si la subrasante toca la pared, manda sobre el talud dibujado. Sale la regla de subir un talud desde la corona, porque el archivo guía no la usa.
 - 2026-12-23: hatch también en las áreas de relleno, lámina de ejemplos de relleno y observaciones pospuestas (secciones 7 y 8), por indicación del usuario.
