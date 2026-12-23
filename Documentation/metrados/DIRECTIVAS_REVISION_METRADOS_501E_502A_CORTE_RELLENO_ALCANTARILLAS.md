@@ -29,12 +29,35 @@ El relleno va a 502.A. El encauzamiento no lleva relleno. El área 13 existe sol
 
 ## 3. Límites del corte
 
+### Preparativo: cerrar las líneas en los extremos
+
+Antes de medir se completan tres líneas en cada extremo de la sección, en este orden. Sin este paso quedan áreas sueltas, columnas sin hatch o zonas sin medir.
+
+| Línea | Situación | Cierre |
+|---|---|---|
+| Terreno | Acaba antes que la estructura | Se prolonga su último tramo, con su pendiente, hasta el fin de la estructura o del encauzamiento (T1) |
+| | Igual, pero salió por el tope de la ventana de dibujo | Horizontal en ese tope; el área es una medida mínima (T2) |
+| | Solo el encauzamiento pasa del terreno | No se completa: vertical donde termina el terreno (T3) |
+| Subrasante | Toca el terreno o termina encima | De ese punto hacia afuera manda el terreno (S1) |
+| | Un talud de relleno termina bajo el terreno | Limita el corte solo hasta su último cruce con el terreno (S2) |
+| | Un talud de corte no llega al terreno | Se prolonga con su pendiente (S3) |
+| | Termina bajo el terreno y no es talud | Vertical hasta el terreno (S4) |
+| Encauzamiento | No llega al terreno | Se prolonga su último tramo hasta el terreno o hasta donde este termina (E2) |
+| | No existe y el terreno queda sobre el emboquillado | Horizontal desde el lomo del emboquillado; va en 208.C (E3) |
+
+- La línea del talud de relleno sobre el alero limita el **relleno**, no el corte.
+- Si una sección no entra en estas reglas, se mira su solución en el archivo guía del proyecto. Si se puede escribir como instrucción, pasa a ser regla. Si no, se guarda su estado inicial y su estado final en la lámina de casos.
+- Los cierres se dibujan como objetos nuevos en la capa de la línea que completan. El plano original no se modifica.
+- El terreno completado queda como nota en la sección, con el largo agregado.
+
+### Límites por zona
+
 | Zona | Límite superior | Límite inferior |
 |---|---|---|
 | Centro (04) | El más bajo entre terreno natural y subrasante | TMC: línea de la cama dibujada bajo el tubo. MC: base del cuerpo, sin desfase |
 | Aleros y caja (03, 05) | Terreno natural; donde hay explanación, su talud o la subrasante | Contorno inferior de la estructura con su uña, sin desfase |
 | Emboquillados (02, 06) | Igual que los aleros | Fondo del emboquillado y de su uña |
-| Encauzamientos (01, 07) | Terreno natural | Línea de encauzamiento |
+| Encauzamientos (01, 07) | El más bajo entre terreno natural y subrasante | Línea de encauzamiento |
 
 - **En corte:** el centro se mide solo de la subrasante hacia abajo.
 - **En relleno:** el centro se mide solo del terreno hacia abajo. El relleno sí sube hasta la subrasante o el talud.
@@ -55,7 +78,7 @@ Son líneas verticales que separan un área de corte de la siguiente. Valen para
 - Los 0.50 m se restan del emboquillado (02, 06) y del centro (04, 10).
 - **Pieza inclinada:** se parte de la esquina inferior girada, no del borde más saliente del muro.
 - El fondo del área sigue el contorno inferior de la pieza y el tramo horizontal de la guía. El área queda en **una sola figura, sin ranuras ni cavidades**. Solo se divide donde el terreno baja del fondo.
-- **Cierre vertical:** si el encauzamiento u otra área no cierra en su inicio o en su final, se completa o se limita con una línea vertical. La sección no cambia de estado por eso; se anota.
+- **Cierre vertical:** si después del preparativo un área sigue sin cerrar en su inicio o en su final, se limita con una línea vertical. La sección no cambia de estado por eso; se anota.
 - El mejoramiento bajo la estructura (207.B) se mide aparte, con su propia excavación en 501.E. No se incluye en 03, 04 ni 05.
 
 ### Límite superior del relleno en aleros y cajas
@@ -177,14 +200,17 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 | La subrasante corta la estructura | `ERROR` | 502.A |
 | Cotas del rótulo distintas del dibujo en más de 0.50 m | `ERROR` | 501.E, 502.A |
 | Las mismas cotas, entre 0.10 y 0.50 m | `REVISAR` | 501.E, 502.A |
-| Sin línea de encauzamiento y con terreno por encima | `REVISAR` | 208.C |
-| Encauzamiento fuera del terreno dibujado: área cero | `REVISAR` | 208.C |
+| Terreno, subrasante o encauzamiento completados en el preparativo | Nota con el largo, sin cambio de estado | 208.C, 501.E |
 | Área cerrada con línea vertical | Nota, sin cambio de estado | 208.C, 501.E |
 | Muro sin su número | `REVISAR` | 501.E, 502.A |
 | Terreno bajo el fondo del centro: relleno 13 sumado | Nota, sin cambio de estado | 502.A |
 | Plataforma que termina en un muro junto al alero | Nota, sin cambio de estado | 502.A |
 | Largo del cuerpo distinto entre sección y planta (2.00 m) | `REVISAR` | 501.E, 502.A |
 | Alero en la planta y no en la sección | `REVISAR` | 501.E, 502.A |
+
+### Lámina de casos
+
+El dibujo de criterios lleva también una lámina con los casos de cierre: estado inicial, estado final y regla de cada uno. Los casos que se copian del archivo guía van marcados como `GUÍA`. Crece cada vez que aparece un caso nuevo.
 
 ## 9. Pendiente de definir
 
@@ -193,6 +219,7 @@ Con muchas alcantarillas se usa el control por secciones con recuadros de estado
 
 ## Historial
 
+- 2026-12-23: preparativo de cierre de terreno, subrasante y encauzamiento (sección 3) y lámina de casos, a pedido del usuario. Reglas sacadas de comparar 328 secciones con un archivo guía resuelto a mano: el área de corte difiere en 0.1 %. El encauzamiento no pasa de la subrasante.
 - 2026-12-23: límite superior del relleno en aleros y cajas con el punto F, el talud 1.5H:1V y los bloques `RELL-ALC` (secciones 3 y 7). Guías 0.50 m más abajo del fondo y sin tramo horizontal en el lado del centro. Contornos con los vértices reales y rótulos a la mitad. Todo por indicación del usuario.
 - 2026-12-22: el relleno bajo la base del centro va en 502.A, por indicación del usuario. Se le da el área 13 y deja de ser observación.
 - 2026-12-22: lámina de guía en el dibujo de criterios (sección 7): partición en áreas, partidas, fórmulas y pasos, a pedido del usuario.

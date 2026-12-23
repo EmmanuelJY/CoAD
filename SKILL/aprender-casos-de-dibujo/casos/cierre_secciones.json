@@ -1,0 +1,28 @@
+{
+  "familia": "cierre_secciones",
+  "descripcion": "Cerrar subrasante, terreno y encauzamiento en los extremos de una seccion, antes de medir corte y relleno",
+  "parametros": {
+    "capa_terreno": "AIR.A3-TN",
+    "capa_subrasante": "_Subrasante",
+    "capa_encauzamiento": "A03_EMBO",
+    "contacto": 0.05,
+    "sobreancho": 0.50,
+    "tope_ventana": 14.9,
+    "pendiente_min_relleno": 0.30,
+    "avance_max": 3.0
+  },
+  "casos": [
+    {"codigo": "S1", "tipo": "regla", "si": "La subrasante toca el terreno o termina encima", "hacer": "De ese punto hacia afuera el tope del corte es el terreno. La linea del talud de relleno no limita el corte"},
+    {"codigo": "S2", "tipo": "regla", "si": "Un talud de relleno termina bajo el terreno", "hacer": "La subrasante limita el corte solo hasta su ultimo cruce con el terreno"},
+    {"codigo": "S3", "tipo": "regla", "si": "Un talud de corte (sube mas de 1:1) termina bajo el terreno", "hacer": "Prolongar su ultimo tramo, con la misma pendiente, hasta el terreno"},
+    {"codigo": "S4", "tipo": "regla", "si": "La subrasante termina bajo el terreno y no es talud", "hacer": "Vertical desde su extremo hasta el terreno"},
+    {"codigo": "T1", "tipo": "regla", "si": "El terreno acaba antes que la estructura", "hacer": "Prolongar su ultimo tramo, con su pendiente, hasta el fin de la estructura o del encauzamiento"},
+    {"codigo": "T2", "tipo": "regla", "si": "Igual que T1, pero el terreno salio por el tope de la ventana de dibujo", "hacer": "Horizontal en el tope de la ventana. El area es una medida minima"},
+    {"codigo": "T3", "tipo": "regla", "si": "Solo el encauzamiento pasa del fin del terreno", "hacer": "No completar terreno: vertical donde termina"},
+    {"codigo": "E2", "tipo": "regla", "si": "El encauzamiento termina bajo el terreno", "hacer": "Prolongar su ultimo tramo hasta el terreno o hasta donde termina el terreno"},
+    {"codigo": "E3", "tipo": "regla", "si": "No hay encauzamiento y el terreno queda sobre el emboquillado", "hacer": "Horizontal desde el lomo del emboquillado hasta el terreno o hasta donde termina"},
+    {"codigo": "G1", "tipo": "guia", "si": "La subrasante se corta antes del cabezal", "hacer": "Prolongarla con su pendiente hasta pasar el cabezal y subir en vertical. Mirar la seccion en el archivo guia"},
+    {"codigo": "G2", "tipo": "guia", "si": "El terreno salio por el tope de la ventana y solo pasa el encauzamiento", "hacer": "Unas secciones siguen la pendiente del terreno y otras cierran con vertical. Mirar la seccion en el archivo guia"},
+    {"codigo": "G3", "tipo": "guia", "si": "El encauzamiento no nace en la esquina del emboquillado", "hacer": "Volver a trazarlo desde esa esquina. Mirar la seccion en el archivo guia"}
+  ]
+}

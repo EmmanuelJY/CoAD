@@ -36,7 +36,7 @@ No leas carpetas enteras de código para orientarte: el manifiesto y los README 
 - LISP: [Documentation/plantillas/LISP](Documentation/plantillas/LISP)
 - Plugin .NET: [Documentation/plantillas/PLUGIN_NET](Documentation/plantillas/PLUGIN_NET)
 - README de herramienta: [Documentation/plantillas/README_HERRAMIENTA.md](Documentation/plantillas/README_HERRAMIENTA.md)
-- Skills: [SKILL/coad-nueva-herramienta/SKILL.md](SKILL/coad-nueva-herramienta/SKILL.md) y [SKILL/desarrollar-metrado-partida/SKILL.md](SKILL/desarrollar-metrado-partida/SKILL.md)
+- Skills: [SKILL/coad-nueva-herramienta/SKILL.md](SKILL/coad-nueva-herramienta/SKILL.md), [SKILL/desarrollar-metrado-partida/SKILL.md](SKILL/desarrollar-metrado-partida/SKILL.md) y [SKILL/aprender-casos-de-dibujo/SKILL.md](SKILL/aprender-casos-de-dibujo/SKILL.md)
 
 ## Entorno del PC de trabajo y privacidad
 

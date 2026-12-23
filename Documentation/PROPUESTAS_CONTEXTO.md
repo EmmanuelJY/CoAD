@@ -89,3 +89,7 @@ DIRECTIVAS 4.4 dice `%APPDATA%\<Herramienta>`. ExportarDatos usa `%APPDATA%\CoAD
 ### P15. Regla para bloques dinámicos que se ajustan y se explotan
 
 Propuesta de regla (DIRECTIVAS 4.2), usada en `DEV/04_Obras_de_arte/PrepMetradoAlc` 1.6: las propiedades se fijan por nombre con `getdynamicblockproperties`, se explota con `vla-explode` y se comprueban los vértices contra la geometría real antes de dejar el objeto. Si el dibujo no tiene el bloque, se copia de otro dibujo abierto con `CopyObjects` antes de crear las capas, para que traiga las suyas. Si no está en ninguno, se dibuja la misma línea sin bloque. Un objeto nuevo en una capa del plano lleva XDATA y no reemplaza al original.
+
+### P16. Contar por capa antes de leer un dibujo grande
+
+Propuesta de regla (DIRECTIVAS, rendimiento): antes de recorrer un dibujo con `ssget "_X"`, contar los objetos por capa y tipo y filtrar solo las capas que hacen falta. En un plano con decenas de miles de curvas de nivel, volcar los vértices de todas las polilíneas ocupa AutoCAD por horas y solo se corta con ESC. Las lecturas largas se parten en tramos de menos de 30 s, así AutoCAD responde entre uno y otro.
