@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     1.7 2026-12-23
+;;; @version     1.8 2026-12-23
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -29,7 +29,7 @@
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "1.7")
+(setq *PMA:VERSION* "1.8")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -228,7 +228,8 @@
       (progn (vla-put-value p (vlax-make-variant v (if (= n "Flip state1") vlax-vbinteger vlax-vbdouble))) (setq r T))))
   r)
 (defun PMA:bloque-rel (d / o p k v r)
-  ;; fila K;alc;bloque;etiqueta;x,y;volteo;T=x,y P=x,y R=x,y;vertices. Ajusta, explota y rotula las piezas
+  ;; fila K;alc;bloque;etiqueta;x,y;volteo;T=x,y P=x,y R=x,y;vertices;entero. Ajusta, explota y rotula las piezas
+  ;; con entero = 1 el bloque queda ajustado y sin explotar (modelos)
   (setq v (PMA:pts (nth 7 d)))
   (if (tblsearch "BLOCK" (nth 2 d))
     (progn
@@ -240,10 +241,10 @@
         (setq k (substr s 1 1) p (PMA:num (substr s 3)))
         (PMA:prop o (strcat k " X") (car p)) (PMA:prop o (strcat k " Y") (cadr p)))
       (if (= (nth 5 d) "1") (PMA:prop o "Flip state1" 1))
-      (setq r (vlax-invoke o 'explode))
-      (vla-delete o)
+      (if (= (nth 8 d) "1") (setq r (list o)) (setq r (vlax-invoke o 'explode)))
+      (if (/= (nth 8 d) "1") (vla-delete o))
       (foreach x r
-        (if (and (= (vla-get-layer x) *PMA:CAPA-REL*) (= (length (vlax-get x 'coordinates)) (* 2 (length v))))
+        (if (and (/= (nth 8 d) "1") (= (vla-get-layer x) *PMA:CAPA-REL*) (= (length (vlax-get x 'coordinates)) (* 2 (length v))))
           (vlax-put x 'coordinates (apply 'append v)))      ; ajuste fino a la seccion (milimetros)
         (setq p (vlax-vla-object->ename x))
         (entmod (append (entget p) (list (PMA:xd (cadr d) (nth 3 d))))))

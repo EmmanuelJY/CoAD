@@ -212,6 +212,8 @@ Las cotas Ce y Cs del rótulo no se comparan con el dibujo: para el metrado mand
 
 El dibujo de criterios lleva también una lámina con los casos de cierre: estado inicial, estado final y regla de cada uno. Los casos que se copian del archivo guía van marcados como `GUÍA`. Crece cada vez que aparece un caso nuevo.
 
+Otra lámina muestra cómo se colocan los bloques `RELL-ALC` en aleros y cajas: puntos de la pieza (B, P, R y T), bloque ajustado sin explotar y límite explotado con su relleno. T es el punto F de la sección 3. Lleva un modelo por tipo de pieza y uno por cada forma de ubicar T.
+
 ## 9. Pendiente de definir
 
 - Relleno bajo el fondo de los aleros cuando el terreno queda más abajo. Es poco volumen y no se cuenta.

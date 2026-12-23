@@ -1,4 +1,4 @@
-# PrepMetradoAlc v1.7: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v1.8: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
@@ -52,7 +52,7 @@ Texto con `;`, una fila por elemento. Ejemplo en `plantilla_datos.txt`.
 |---|---|
 | `C` | alcantarilla; punto del título; primer vértice de `DATOS`; primer vértice y número de vértices del terreno; lo mismo de la subrasante |
 | `P` | alcantarilla; capa; etiqueta; vértices `x,y` separados por espacio; ancho de línea (opcional) |
-| `K` | alcantarilla; bloque; etiqueta; punto base; volteo (0 o 1); `T=x,y P=x,y R=x,y` medidos desde la base y sin voltear; vértices del límite superior |
+| `K` | alcantarilla; bloque; etiqueta; punto base; volteo (0 o 1); `T=x,y P=x,y R=x,y` medidos desde la base y sin voltear; vértices del límite superior; `1` si el bloque queda ajustado y sin explotar (opcional, para láminas de modelos) |
 | `T` | alcantarilla; capa; punto; texto; etiqueta (opcional) |
 | `A` | alcantarilla; capa; etiqueta; vértices del recinto cerrado; ancho de línea |
 | `H` | alcantarilla; capa; etiqueta; etiqueta del recinto; patrón; escala; ángulo en grados. Va justo después de las filas `A` de su zona |
@@ -89,6 +89,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-22, v1.5: en el mismo dibujo, 22 áreas nuevas en la zona 13 y 2947 áreas iguales a sus rótulos. Si los estados de capas ya existían, no incluyen la capa nueva: hay que volver a guardarlos.
 - 2026-12-23, v1.6: en el mismo dibujo, 562 bloques ajustados y explotados, 124 empalmes y 13 773 objetos en 41 s. Las 2947 áreas coinciden con sus rótulos (diferencia máxima 0.009 m²) y los 1990 hatch con sus polilíneas.
 - 2026-12-23, v1.7: borrado de 13 773 objetos en 1 s, con capas de cierre bloqueadas que vuelven a quedar bloqueadas, y dibujo de 14 361 en 59 s. Las 3041 áreas coinciden con sus rótulos (diferencia máxima 0.009 m²) y los 2084 hatch con sus polilíneas. Los objetos originales y el estado de las capas no cambian.
+- 2026-12-23, v1.8: en el dibujo de criterios, 8 bloques ajustados sin explotar y 8 explotados, con el mismo límite de relleno. Los objetos del usuario no cambian.
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
@@ -98,6 +99,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 1.8 (2026-12-23): campo opcional en la fila `K` para dejar el bloque ajustado y sin explotar.
 - 1.7 (2026-12-23): cierres de terreno, subrasante y encauzamiento, ancho de línea opcional en la fila `P` y desbloqueo de las tres capas al borrar.
 - 1.6 (2026-12-23): fila `K` y bloques `RELL-ALC` para el límite superior del relleno, capa `00-RELLENO` y rótulos a la mitad de tamaño.
 - 1.5 (2026-12-22): capa `…-RELL-13_BASE` para el relleno bajo la base del centro.
