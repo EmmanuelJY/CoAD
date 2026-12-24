@@ -22,10 +22,14 @@ namespace VinculosMetrado
             return s.StartsWith("CONF") ? Conforme : s.StartsWith("REV") ? Revisar : s.StartsWith("ERR") ? Error : Regex.IsMatch(s, @"^NO\s*APLICA$") ? NoAplica : "";
         }
 
-        public static string Capa(string estado) =>
+        static string Base(string estado) =>
             estado == Conforme ? "95-EMET-CONF" : estado == Revisar ? "95-EMET-REV" : estado == Error ? "95-EMET-ERR" : estado == NoAplica ? "95-EMET-NA" : "";
 
-        public static string DeCapa(string capa) => Todos.FirstOrDefault(e => string.Equals(Capa(e), capa, StringComparison.OrdinalIgnoreCase)) ?? "";
+        /// <summary>Capa del recuadro. Cada partida puede tener las suyas, con su código al final (95-EMET-CONF-201B).</summary>
+        public static string Capa(string estado, string app = "") { var b = Base(estado); return b.Length == 0 ? "" : b + Rutina.De(app).Sufijo; }
+
+        public static string DeCapa(string capa) => Todos.FirstOrDefault(e => string.Equals(Base(e), capa, StringComparison.OrdinalIgnoreCase) ||
+                                                                             (capa ?? "").StartsWith(Base(e) + "-", StringComparison.OrdinalIgnoreCase)) ?? "";
         public static short Color(string estado) => estado == Conforme ? (short)3 : estado == Revisar ? (short)30 : estado == NoAplica ? (short)8 : (short)1;
 
         static readonly Regex Palabra = new Regex(@"\b(CONFORME|REVISAR|ERROR|NO APLICA)\b", RegexOptions.Compiled);
@@ -42,10 +46,30 @@ namespace VinculosMetrado
         public static string CambiarRotulo(string texto, string estado) => Palabra.Replace(texto ?? "", estado, 1);
     }
 
+    /// <summary>Rutina que dibuja los recuadros de una partida, por la aplicación de su XDATA. Una misma progresiva puede tener recuadro en varias.</summary>
+    public sealed class Rutina
+    {
+        public string App = "", Partida = "", Sufijo = "";
+        public bool MideLongitud;     // sus objetos TRAZO dan la longitud de la sección
+
+        public static readonly Rutina[] Todas =
+        {
+            new Rutina { App = "MPF", Partida = "210.A", MideLongitud = true },
+            new Rutina { App = "MDB", Partida = "201.B", Sufijo = "-201B", MideLongitud = true },
+            new Rutina { App = "PMA", Partida = "Alcantarillas" },
+        };
+
+        public static Rutina De(string app) => Todas.FirstOrDefault(r => r.App == app) ?? new Rutina { App = app ?? "", Partida = app ?? "" };
+
+        /// <summary>App cuya partida aparece en un texto ("Longitud 201.B, sin vía existente (m)" → MDB); "" si ninguna.</summary>
+        public static string EnTexto(string texto) =>
+            Todas.FirstOrDefault(r => char.IsDigit(r.Partida[0]) && (texto ?? "").IndexOf(r.Partida, StringComparison.OrdinalIgnoreCase) >= 0)?.App ?? "";
+    }
+
     /// <summary>Lo que el usuario decidió o pidió sobre una sección. Se guarda en el DWG, aparte del recuadro.</summary>
     public sealed class MarcaSeccion
     {
-        public string App = "";              // MPF (perfilado) o PMA (alcantarillas)
+        public string App = "";              // MPF (perfilado), MDB (desbroce) o PMA (alcantarillas)
         public string Id = "";               // progresiva o alcantarilla
         public string Estado = "";           // estado que decide el usuario; "" = solo dejó un comentario
         public string Calculado = "";        // estado que tenía el recuadro antes de la primera marca, o el del último recálculo
@@ -90,7 +114,7 @@ namespace VinculosMetrado
         public string Estado { get; set; } = "";        // el del recuadro (por su capa)
         public string Rotulo { get; set; } = "";        // el escrito en el rótulo
         public string Motivo { get; set; } = "";
-        public double? Longitud { get; set; }           // suma de trazos (solo MPF)
+        public double? Longitud { get; set; }           // suma de trazos (solo rutinas que miden longitudes)
         public string Recuadro { get; set; } = "";      // handle
         public double X0, Y0, X1, Y1;
         public MarcaSeccion Marca;
@@ -98,7 +122,7 @@ namespace VinculosMetrado
         public string Calculado => Marca != null && Marca.Calculado.Length > 0 ? Marca.Calculado : Estado;
         public bool Pendiente => Marca != null && Marca.Pendiente;
         /// <summary>Tiene un trazo medible, o es de una rutina que no mide longitudes.</summary>
-        public bool SinMedida => App == "MPF" && (Longitud ?? 0) < 1e-6;
+        public bool SinMedida => Rutina.De(App).MideLongitud && (Longitud ?? 0) < 1e-6;
 
         /// <summary>El recuadro se cambió a mano, sin pasar por VMTSECMARCAR: capa y rótulo no dicen lo mismo, o no es lo que decidió el usuario.</summary>
         public string Aviso
@@ -110,7 +134,7 @@ namespace VinculosMetrado
                 if (Rotulo.Length > 0 && Rotulo != Estado) return "La capa dice " + Estado + " y el rótulo " + Rotulo;
                 if (Marca != null && Marca.Estado.Length > 0 && Marca.Estado != Estado) return "El usuario marcó " + Marca.Estado + " y el recuadro dice " + Estado;
                 if (Marca != null && Marca.Estado == EstadoSeccion.Conforme && SinMedida) return "CONFORME sin longitud medida";
-                if (Estado == EstadoSeccion.NoAplica && App == "MPF" && !SinMedida) return "NO APLICA con longitud medida";
+                if (Estado == EstadoSeccion.NoAplica && Rutina.De(App).MideLongitud && !SinMedida) return "NO APLICA con longitud medida";
                 return "";
             }
         }

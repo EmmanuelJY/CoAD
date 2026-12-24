@@ -14,6 +14,7 @@
     <Compile Include="..\..\src\Nucleo\Metrado.cs" Link="Metrado.cs" />
     <Compile Include="..\..\src\Nucleo\Reglas.cs" Link="Reglas.cs" />
     <Compile Include="..\..\src\Nucleo\Revisiones.cs" Link="Revisiones.cs" />
+    <Compile Include="..\..\src\Nucleo\ReporteSecciones.cs" Link="ReporteSecciones.cs" />
     <Compile Include="..\..\src\Nucleo\Proyecto.cs" Link="Proyecto.cs" />
   </ItemGroup>
 </Project>

@@ -55,6 +55,7 @@ namespace VinculosMetradoExcel
             }
             RevisarNombreHoja(hoja as Excel.Worksheet);
             Vmx.Panel?.AlSeleccionar();
+            AccionesSecciones.AlSeleccionar(Estado);
         }
 
         /// <summary>Referencia A1 relativa de lo elegido ("B3", "B3:B7"); con el nombre de la hoja si no es la de la celda; varias áreas separadas por el separador de lista.</summary>
@@ -231,6 +232,9 @@ namespace VinculosMetradoExcel
                         break;
                     case "celdasCad": await CeldasDeSeleccionCad(); break;
                     case "procesar": await AbrirProcesar(); break;
+                    case "secVer": await AccionesSecciones.Ver(Estado); break;
+                    case "secSiguiente": await AccionesSecciones.Siguiente(Estado); break;
+                    case "secCambios": VentanaSecciones.Abrir(); break;
                     case "config": VentanaConfig.Abrir(); break;
                     case "version": await InfoVersion.Mostrar(); break;
                     case "ayuda": Ayuda(); break;
@@ -555,6 +559,14 @@ namespace VinculosMetradoExcel
             _ = Task.Delay(8000).ContinueWith(_ => Vmx.EnMacro(() => app.StatusBar = false));
         }
 
+        /// <summary>El usuario elige el DWG de un corredor. null = canceló.</summary>
+        internal static string ElegirArchivo(string corredor, string actual)
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Dibujo de " + (corredor.Length > 0 ? corredor : "la hoja de secciones"), Filter = "Dibujos de AutoCAD (*.dwg)|*.dwg", CheckFileExists = true };
+            try { if (actual != null) d.InitialDirectory = Path.GetDirectoryName(actual); } catch { }
+            return d.ShowDialog() == true ? d.FileName : null;
+        }
+
         static void Mensaje(string s, MessageBoxImage icono) => MessageBox.Show(s, "Vínculos de metrado", MessageBoxButton.OK, icono);
 
         static void Ayuda()
@@ -566,6 +578,8 @@ namespace VinculosMetradoExcel
                 "   Doble clic en un objeto lo selecciona en AutoCAD. Designar en AutoCAD guarda sus marcas en la celda.\n" +
                 "4. Proponer y Medir trabajan con la partida donde está el cursor. Escribir confirmadas cambia el Excel con respaldo.\n\n" +
                 "Desde AutoCAD: VMTCELDAS salta a la celda que usa lo seleccionado; VMTAGREGAR lo agrega a la celda activa.\n\n" +
+                "Reporte por secciones (columnas Corredor, Progresiva y Estado): Ver sección encuadra la fila activa en su dibujo; Cambios y avance pasa al Excel lo que marcaste en AutoCAD.\n" +
+                "Desde la paleta VMTSEC, Ver en Excel va a la fila de la sección.\n\n" +
                 "Funciones de hoja: =VMT.MEDIDO(celda), =VMT.ESTADO(celda), =VMT.NOTA(celda), =VMT.AVANCE(celda).\n" +
                 "Las reglas, el avance y las notas se guardan dentro del libro." +
                 (escucha == null ? "\n\nAviso: el puerto " + Vmx.Pref.Puerto + " está ocupado; los pedidos desde AutoCAD no llegarán." : ""),
