@@ -64,7 +64,7 @@ Actualizado: 2026-12-23.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
-| [FiltroSel](DEV/07_Productividad/FiltroSel) | Plugin .NET | 1.0.0 | beta | `FSEL` | `FSEL`, `FSELR` | Filtro de seleccion con casillas, pestanas por propiedad, busqueda y conteos en vivo (mejora de FILTER y QSELECT). |
+| [FiltroSel](DEV/07_Productividad/FiltroSel) | Plugin .NET | 1.1.0 | beta | `FSEL` | `FSEL`, `FSELR`, `FSELW`, `FSELON`… | Filtro de seleccion con casillas, pestanas por propiedad, busqueda y conteos en vivo, y ventana independiente que filtra lo que se selecciona (mejora de FILTER y QSELECT). |
 | [RuedaCAD](DEV/07_Productividad/RuedaCAD) | Plugin .NET | 2.2.0 | estable | `WHEEL` | `WHEEL`, `WHEELOPEN`, `WHEELCFG`, `WHEELJSON`… | Rueda radial con la tecla Tab para lanzar comandos y rutinas LISP segun el contexto. |
 | [CopyLayers](DEV/07_Productividad/CopyLayers) | LISP | — | sin-probar | — | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | [GRAB](DEV/07_Productividad/GRAB) | LISP | — | sin-probar | `GRAB` | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
