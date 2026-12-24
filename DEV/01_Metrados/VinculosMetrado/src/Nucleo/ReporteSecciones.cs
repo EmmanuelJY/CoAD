@@ -72,7 +72,8 @@ namespace VinculosMetrado
             };
         }
 
-        public bool SinMedida => (Longitud ?? 0) < 1e-6;
+        /// <summary>Celda vacía. Un 0 escrito sí es una medida: en la 201.B, toda la sección puede ser vía existente.</summary>
+        public bool SinMedida => Longitud == null;
         public bool PorAtender => Atendido.StartsWith(ReporteSecciones.PorAtender, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -273,7 +274,7 @@ namespace VinculosMetrado
         {
             string m = trazo ? "El trazo mide " + Num(c.LongitudDibujo) + " m y el reporte dice " + Num(f.Longitud) + " m"
                      : c.Despues == EstadoSeccion.Conforme && f.SinMedida ? "CONFORME sin longitud en el reporte"
-                     : c.Despues == EstadoSeccion.NoAplica && !f.SinMedida ? "NO APLICA con longitud en el reporte: hay que quitarla y rehacer el promedio del tramo siguiente"
+                     : c.Despues == EstadoSeccion.NoAplica && (f.Longitud ?? 0) > 1e-6 ? "NO APLICA con longitud en el reporte: hay que quitarla y rehacer el promedio del tramo siguiente"
                      : null;
             if (m == null) return;
             c.Motivo = c.Tipo == CambioSeccion.Atender ? m + ". " + c.Motivo : m;

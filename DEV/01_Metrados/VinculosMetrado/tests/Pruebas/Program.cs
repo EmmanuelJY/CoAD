@@ -125,6 +125,9 @@ static class Program
         Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "ver borde")).Cambios[0].Tipo == CambioSeccion.Atender, "con comentario hay que leerlo");
         Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.5)).Cambios[0].Tipo == CambioSeccion.Medir, "trazo editado: volver a medir");
         Ok(P(M("1+020.00", "ERROR", "CONFORME", 0)).Cambios[0].Motivo.Contains("sin longitud"), "CONFORME sin medida");
+        filas[2].Longitud = 0;
+        Ok(P(M("1+020.00", "REVISAR", "CONFORME", 0)).Cambios[0].Tipo == CambioSeccion.Pasar, "un 0 medido sí es una medida");
+        filas[2].Longitud = null;
         Ok(P(M("1+040.00", "REVISAR", "NO APLICA", 10)).Cambios[0].Tipo == CambioSeccion.Medir, "NO APLICA con medida");
         Ok(P(M("1+050.00", "REVISAR", "CONFORME", 10), M("9+000.00", "REVISAR", "CONFORME", 10)).SinFila.Count == 2, "fila repetida o inexistente no se toca");
         Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "", false)).Cambios.Count == 1, "atendida que el Excel no tiene vuelve a salir");
