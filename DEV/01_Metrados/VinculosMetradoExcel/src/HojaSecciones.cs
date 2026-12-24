@@ -173,7 +173,7 @@ namespace VinculosMetradoExcel
                 var j = await ab.Cad[kv.Value].Post("/api/secciones", new { todas = "true", dibujo = kv.Value }, 60);
                 lecturas.Add(new LecturaDibujo { Corredor = kv.Key, Dibujo = kv.Value, Secciones = j.GetProperty("secciones").Deserialize<List<SeccionDibujo>>(ClienteCad.Json) });
             }
-            return (ReporteSecciones.Comparar(Filas, lecturas), mapa, ab);
+            return (ReporteSecciones.Comparar(Filas, lecturas, Col.App), mapa, ab);
         }
 
         // ------------------------------------------------------------ ir de la fila al dibujo
@@ -199,7 +199,7 @@ namespace VinculosMetradoExcel
             cad.ComprobarLibre();
             traer = traer && Vmx.Pref.ActivarCadAlIr;
             if (traer) cad.TraerCad();
-            var j = await cad.Post("/api/secciones/ir", new { dibujo = dwg, seccion = f.Seccion, abrir = abrir ? "true" : "false" }, abrir ? 200 : 30);
+            var j = await cad.Post("/api/secciones/ir", new { dibujo = dwg, app = Col.App, seccion = f.Seccion, abrir = abrir ? "true" : "false" }, abrir ? 200 : 30);
             if (abrir) await Vmx.EnMacro(() => Elegir(f.Corredor, dwg));
             var s = j.GetProperty("seccion").Deserialize<SeccionDibujo>(ClienteCad.Json);
             return f.Corredor + " " + f.Seccion + " · " + Path.GetFileName(dwg) + " · " + s.Estado + (s.Estado != f.Estado ? " (el reporte dice " + f.Estado + ")" : "") + (s.Pendiente ? " · marca pendiente de pasar" : "");

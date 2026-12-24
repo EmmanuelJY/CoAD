@@ -1,4 +1,4 @@
-// Revisión por secciones: lee los recuadros CONFORME / REVISAR / ERROR / NO APLICA que dibujan MetradoPerfilado (XDATA MPF) y PrepMetradoAlc (XDATA PMA),
+// Revisión por secciones: lee los recuadros CONFORME / REVISAR / ERROR / NO APLICA que dibujan MetradoPerfilado (XDATA MPF), el metrado de desbroce 201.B (XDATA MDB) y PrepMetradoAlc (XDATA PMA),
 // cambia su estado (capa y rótulo juntos) y guarda la marca del usuario en el DWG, aparte del recuadro:
 //   diccionario VMT_REVISION, un Xrecord por sección:
 //   (1 rutina)(2 sección)(3 estado del usuario)(4 estado calculado)(300 comentario)(301 respuesta)(70 1 = pendiente, 0 = atendida)(40 fecha)(41 fecha de atención)
@@ -24,7 +24,7 @@ namespace VinculosMetrado
     public static class Secciones
     {
         public const string Dicc = "VMT_REVISION";
-        static readonly string[] Apps = { "MPF", "PMA" };
+        static readonly string[] Apps = Rutina.Todas.Select(r => r.App).ToArray();
 
         sealed class Objeto { public ObjectId Id; public string App, Seccion, Tipo, Texto = ""; public Extents3d? Ext; public double Largo; public string Capa; }
 
@@ -66,7 +66,7 @@ namespace VinculosMetrado
         static string Tipo(string app, string etiqueta, Entity e)
         {
             bool linea = e is Polyline;
-            if (app == "MPF") return linea ? (etiqueta == "ESTADO" || etiqueta == "TRAZO" ? etiqueta : null) : etiqueta == "ROTULO" || etiqueta == "MOTIVO" ? etiqueta : null;
+            if (app != "PMA") return linea ? (etiqueta == "ESTADO" || etiqueta == "TRAZO" ? etiqueta : null) : etiqueta == "ROTULO" || etiqueta == "MOTIVO" ? etiqueta : null;
             if (etiqueta == "MET-ESTADO") return linea ? "ESTADO" : "ROTULO";
             return !linea && etiqueta == "MET-OBS" ? "MOTIVO" : null;
         }
@@ -98,7 +98,7 @@ namespace VinculosMetrado
                 tr.Commit();
                 // los objetos de apoyo de PMA (guías sin metrado) no son una sección con estado
                 var l = mapa.Values.Where(s => s.Recuadro.Length > 0 || s.Marca != null).ToList();
-                foreach (var s in l) if (s.App == "MPF" && s.Longitud == null) s.Longitud = 0;
+                foreach (var s in l) if (Rutina.De(s.App).MideLongitud && s.Longitud == null) s.Longitud = 0;
                 l.Sort((a, b) => Revisiones.Comparar(a.Id, b.Id));
                 return l;
             }
@@ -163,10 +163,10 @@ namespace VinculosMetrado
             }
         }
 
-        static ObjectId Capa(Database db, Transaction tr, string estado)
+        static ObjectId Capa(Database db, Transaction tr, string estado, string app)
         {
             var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
-            var n = EstadoSeccion.Capa(estado);
+            var n = EstadoSeccion.Capa(estado, app);
             if (lt.Has(n)) return lt[n];
             lt.UpgradeOpen();
             var l = new LayerTableRecord { Name = n, Color = Color.FromColorIndex(ColorMethod.ByAci, EstadoSeccion.Color(estado)), LineWeight = LineWeight.LineWeight050, IsPlottable = false };
@@ -178,12 +178,11 @@ namespace VinculosMetrado
         /// <summary>Pone el estado en el recuadro y en el rótulo principal. No toca los rótulos por partida ni el motivo.</summary>
         static void Pintar(Database db, Transaction tr, IEnumerable<Objeto> objetos, string estado)
         {
-            var capa = Capa(db, tr, estado);
             foreach (var o in objetos)
             {
                 if (o.Tipo != "ESTADO" && !(o.Tipo == "ROTULO" && EstadoSeccion.EsRotulo(o.Texto, o.Seccion))) continue;
                 var e = (Entity)tr.GetObject(o.Id, OpenMode.ForWrite, false, true);   // también en capa bloqueada
-                e.LayerId = capa;
+                e.LayerId = Capa(db, tr, estado, o.App);
                 if (e is MText m) m.Contents = EstadoSeccion.CambiarRotulo(m.Contents, estado);
                 else if (e is DBText t) t.TextString = EstadoSeccion.CambiarRotulo(t.TextString, estado);
             }
@@ -389,7 +388,7 @@ namespace VinculosMetrado
             if (doc == null) return;
             var ed = doc.Editor;
             var todas = Secciones.Leer(doc.Database);
-            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado ni de PrepMetradoAlc.\n"); return; }
+            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado, de desbroce 201.B ni de PrepMetradoAlc.\n"); return; }
             var l = ped?.Claves != null ? todas.Where(s => ped.Claves.Contains(s.App + "|" + s.Id)).ToList() : Elegir(ed, todas);
             if (l == null || l.Count == 0) { if (l != null) Plugin.Decir("\nNinguna sección en lo designado.\n"); return; }
 
@@ -428,12 +427,12 @@ namespace VinculosMetrado
         static List<SeccionLeida> Elegir(Editor ed, List<SeccionLeida> todas)
         {
             var imp = ed.SelectImplied();
-            if (imp.Status == PromptStatus.OK && imp.Value != null && imp.Value.Count > 0)
-            {
-                var ids = imp.Value.GetObjectIds();
-                ed.SetImpliedSelection(new ObjectId[0]);
-                return DeObjetos(ids, todas);
-            }
+            var ids = imp.Status == PromptStatus.OK && imp.Value != null ? imp.Value.GetObjectIds() : new ObjectId[0];
+            if (ids.Length > 0) ed.SetImpliedSelection(new ObjectId[0]);
+            // los recuadros de dos partidas se superponen: un clic no dice de cuál es
+            todas = DePartida(ed, todas);
+            if (todas == null) return null;
+            if (ids.Length > 0) return DeObjetos(ids, todas);
             var pp = new PromptPointOptions("\nClic dentro de la sección o [Varias]: ") { AllowNone = true };
             pp.Keywords.Add("Varias", "Varias", "Varias", false, true);
             var r = ed.GetPoint(pp);
@@ -447,6 +446,26 @@ namespace VinculosMetrado
             var una = Secciones.EnPunto(todas, p.X, p.Y);
             return una == null ? new List<SeccionLeida>() : new List<SeccionLeida> { una };
         }
+
+        /// <summary>Con varias partidas en el dibujo, las secciones de una: la elegida en la paleta o la que diga el usuario. null = cancelado.</summary>
+        static List<SeccionLeida> DePartida(Editor ed, List<SeccionLeida> todas)
+        {
+            var apps = todas.Select(s => s.App).Distinct().ToList();
+            if (apps.Count < 2) return todas;
+            var app = PaletaSecciones.Partida;
+            if (!apps.Contains(app))
+            {
+                string Clave(string a) => Rutina.De(a).Partida.Replace(".", "");
+                var o = new PromptKeywordOptions("\nPartida") { AllowNone = true, AppendKeywordsToMessage = true };
+                foreach (var a in apps) o.Keywords.Add(Clave(a), Clave(a), Clave(a));
+                o.Keywords.Default = Clave(apps.Contains(partida) ? partida : apps[0]);
+                var r = ed.GetKeywords(o);
+                if (r.Status != PromptStatus.OK) return null;
+                app = partida = apps.First(a => Clave(a) == r.StringResult);
+            }
+            return todas.Where(s => s.App == app).ToList();
+        }
+        static string partida = "";
 
         /// <summary>La sección de cada objeto: por su recuadro o, si es otro objeto, por el recuadro que lo contiene.</summary>
         static List<SeccionLeida> DeObjetos(ObjectId[] ids, List<SeccionLeida> todas)
@@ -486,7 +505,8 @@ namespace VinculosMetrado
                 if (r.Status != PromptStatus.OK || r.StringResult.Length == 0) return;
                 clave = r.StringResult;
             }
-            var s = Secciones.Leer(doc.Database).FirstOrDefault(x => string.Equals(x.App + "|" + x.Id, clave, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Id, clave, StringComparison.OrdinalIgnoreCase));
+            var s = Secciones.Leer(doc.Database).Where(x => string.Equals(x.App + "|" + x.Id, clave, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Id, clave, StringComparison.OrdinalIgnoreCase))
+                             .OrderBy(x => x.App == PaletaSecciones.Partida ? 0 : 1).FirstOrDefault();
             if (s == null || s.Recuadro.Length == 0) { Plugin.Decir("\nNo está el recuadro de " + clave.Substring(clave.IndexOf('|') + 1) + ".\n"); return; }
             Secciones.Encuadrar(doc, s);
         }
@@ -499,7 +519,7 @@ namespace VinculosMetrado
             var doc = AcCore.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             var todas = Secciones.Leer(doc.Database);
-            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado ni de PrepMetradoAlc.\n"); return; }
+            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado, de desbroce 201.B ni de PrepMetradoAlc.\n"); return; }
             var l = ped?.Claves != null ? todas.Where(s => ped.Claves.Contains(s.App + "|" + s.Id)).ToList() : Elegir(doc.Editor, todas);
             if (l == null) return;
             if (l.Count != 1) { Plugin.Decir(l.Count == 0 ? "\nNinguna sección en lo designado.\n" : "\nElige una sola sección.\n"); return; }

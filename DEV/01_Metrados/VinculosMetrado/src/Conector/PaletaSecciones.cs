@@ -59,7 +59,7 @@ namespace VinculosMetrado
                 if (c == "U" || c == "UNDO" || c == "REDO" || c == "MREDO") { deshecho = true; Refrescar(); }
             };
             d.LispEnded += (s, e) => { if (lisp) { lisp = false; Refrescar(); } };
-            d.LispWillStart += (s, e) => { var t = (e.FirstLine ?? "").ToUpperInvariant(); lisp = t.Contains("MPF") || t.Contains("PMA"); };
+            d.LispWillStart += (s, e) => { var t = (e.FirstLine ?? "").ToUpperInvariant(); lisp = Rutina.Todas.Any(r => t.Contains(r.App)); };
         }
         static bool lisp;
         static bool deshecho;   // U también mueve la vista: se elige en la lista la sección que quedó a la vista
@@ -81,11 +81,14 @@ namespace VinculosMetrado
             deshecho = false;
         }
 
+        /// <summary>Rutina de la partida que se está revisando en la paleta; "" si no está a la vista.</summary>
+        internal static string Partida => ps != null && ps.Visible ? panel.partida : "";
+
         /// <summary>Elige en la lista una sección que ya se está viendo, sin volver a encuadrarla. Si el filtro no la muestra, no elige ninguna.</summary>
         internal static void Elegir(SeccionLeida s)
         {
             if (ps == null || !ps.Visible) return;
-            try { panel.Leer(); panel.Seleccionar(s); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
+            try { panel.partida = s.App; panel.Leer(); panel.Seleccionar(s); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
         }
 
         static void Enviar(string comando, ComandosSecciones.Pedido pedido)
@@ -110,12 +113,14 @@ namespace VinculosMetrado
         readonly TextBlock tResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 2, 4) };
         readonly TextBlock tDetalle = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 6, 2, 4) };
         readonly ComboBox cVista = new ComboBox { Margin = new Thickness(2) };
-        readonly TextBox tBuscar = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), ToolTip = "Buscar en progresiva, motivo o comentario" };
+        readonly TextBox tBuscar = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), ToolTip = "Buscar en progresiva, motivo o comentario. Por ejemplo: via existente" };
         readonly TextBox tComentario = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), Height = 52, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                                                      ToolTip = "Se guarda al pulsar un estado o Solo comentario" };
         readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
         List<SeccionLeida> todas = new List<SeccionLeida>();
         Document leido;
+        string partida = "";                       // app de la rutina; con varias partidas en el dibujo se revisa una a la vez
+        readonly ComboBox cPartida = new ComboBox { Margin = new Thickness(2), ToolTip = "Partida que se revisa. La misma progresiva puede tener un recuadro en cada una" };
         bool cargando, comentarioEditado;
         int hueco;   // lugar de la sección recién marcada que salió de la lista: desde ahí siguen Anterior y Siguiente
 
@@ -195,6 +200,14 @@ namespace VinculosMetrado
                 t.LostKeyboardFocus += (s, e) => { if (ps != null) ps.KeepFocus = false; };
             }
 
+            cPartida.SelectionChanged += (s, e) =>
+            {
+                if (cargando || !(cPartida.SelectedItem is ComboBoxItem it)) return;
+                partida = (string)it.Tag;
+                cargando = true; lista.SelectedItems.Clear(); cargando = false;
+                Leer(); hueco = 0;
+            };
+            Poner(cPartida, GridLength.Auto);
             Poner(tResumen, GridLength.Auto);
             foreach (var v in Vistas) cVista.Items.Add(v);
             cVista.SelectedIndex = 0;
@@ -265,6 +278,14 @@ namespace VinculosMetrado
                 cargando = true; lista.SelectedItems.Clear(); cargando = false;
                 hueco = 0; leido = doc;
             }
+            var apps = Rutina.Todas.Select(r => r.App).Where(a => todas.Any(s => s.App == a)).ToList();
+            if (apps.Count > 0 && !apps.Contains(partida)) partida = apps[0];
+            cPartida.Visibility = apps.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            cargando = true;
+            cPartida.Items.Clear();
+            foreach (var a in apps) cPartida.Items.Add(new ComboBoxItem { Content = "Partida " + Rutina.De(a).Partida, Tag = a, IsSelected = a == partida });
+            cargando = false;
+            todas = todas.Where(s => s.App == partida).ToList();
             tResumen.Text = todas.Count == 0
                 ? "Este dibujo no tiene recuadros de estado."
                 : Path.GetFileNameWithoutExtension(doc.Name) + "\n" + todas.Count + " secciones · " + todas.Count(s => s.Estado == EstadoSeccion.Revisar) + " REVISAR · " + todas.Count(s => s.Estado == EstadoSeccion.Error) +
@@ -326,7 +347,7 @@ namespace VinculosMetrado
             var s = l.Count == 1 ? l[0] : null;
             tDetalle.Text = l.Count == 0 ? lista.Items.Count + " en la lista. Elige una o pulsa Siguiente para verla en el dibujo."
                 : s == null ? l.Count + " secciones elegidas. El estado se aplica a todas."
-                : s.Id + " · " + s.Estado + (s.Marca != null ? " (calculado: " + s.Calculado + ")" : "") + (s.App == "MPF" ? " · L=" + (s.Longitud ?? 0).ToString("0.00") + " m" : "") +
+                : s.Id + " · " + s.Estado + (s.Marca != null ? " (calculado: " + s.Calculado + ")" : "") + (Rutina.De(s.App).MideLongitud ? " · L=" + (s.Longitud ?? 0).ToString("0.00") + " m" : "") +
                   (s.Motivo.Length > 0 ? "\n" + s.Motivo : "") + (s.Aviso.Length > 0 ? "\n⚠ " + s.Aviso : "") + (s.Marca != null && s.Marca.Respuesta.Length > 0 ? "\nAtendida: " + s.Marca.Respuesta : "");
             cargando = true;
             tComentario.Text = s?.Marca?.Comentario ?? "";

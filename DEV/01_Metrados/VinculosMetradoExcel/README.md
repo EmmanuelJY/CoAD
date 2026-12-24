@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.5.0: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.5.1: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -119,6 +119,7 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 Para hojas con una fila por sección, como la hoja `Secciones` de un metrado de perfilado. No usa el análisis de partidas. Necesita el conector VinculosMetrado 0.4.0 y dibujos con recuadros de estado de MetradoPerfilado o PrepMetradoAlc.
 
 - **Qué hoja sirve:** la que tenga títulos **Progresiva** (o Sección, o Alcantarilla), **Estado** y **Longitud…**. **Corredor** y **Área del tramo** se usan si están. Las columnas se buscan por su título, en cualquier orden.
+- **Partida:** sale del título de la longitud (`Longitud 210.A`, `Longitud 201.B`). Con un dibujo que tenga varias, el reporte toma solo las marcas de la suya.
 - **Clave:** corredor + progresiva. `181+400` y `181+400.00` son la misma. Una sección repetida o sin fila no se toca: sale en **Avisos**.
 - **Dibujo de cada corredor:** se busca por nombre entre los abiertos en todos los AutoCAD (`CORR-1` ↔ `CORR-1_MTR.dwg`; `CORR-15` no se confunde). Si no coincide, **Elegir DWG del corredor…** lo fija y queda guardado en el libro, con su ruta.
 
@@ -322,6 +323,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.5.1 | 2026-12-24 | Reportes de varias partidas (210.A y 201.B) sobre los mismos dibujos: cada uno toma solo las marcas de la suya. Necesita el conector 0.4.1 para la 201.B. |
 | 0.5.0 | 2026-12-24 | **Reporte por secciones** vinculado a los recuadros de estado de AutoCAD: ir de la fila al dibujo y del dibujo a la fila, con varios DWG por reporte; pasar estados y comentarios al Excel con respaldo; avance por corredor; y tres herramientas MCP `vmt_secciones_…`. Necesita el conector 0.4.0. |
 | 0.4.13 | 2026-12-20 | **Versión instalada a la vista:** botón **Versión** en la cinta (grupo Opciones) y fila **Versión** en Configuración: versión + commit de la compilación, fecha de compilación, ruta del .xll cargado y versión del conector de AutoCAD conectado, con botón **Copiar**; avisa si el conector es anterior a 0.2.7. **AutoCAD bloqueado:** si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, Ir a objetos y Designar ya no se quedan esperando: se avisa al momento con el motivo y se ofrece **Cancelar comando en AutoCAD** (Esc Esc, solo con comando), **Traer AutoCAD** (pone el cuadro al frente), **Reintentar** o **Esperar y hacerlo luego** (repite el último pedido cuando AutoCAD queda libre, hasta 3 min). Opción en Configuración: **Reintentar cuando AutoCAD quede libre (sin preguntar)**. Al seguir la celda (Encuadrar/Resaltar al elegir) solo se avisa en el panel, sin ventanas. El cuadro de diálogo se detecta con cualquier conector; el comando en curso y Cancelar comando necesitan el conector 0.2.7. |
 | 0.4.12 | 2026-12-20 | **Ventana de Configuración** (botón en la cinta) con todas las opciones. Opciones nuevas: **Pasar a AutoCAD como ventana activa** y **Llevar el puntero al centro de AutoCAD** al ir a los objetos (Designar y Zona siempre traen AutoCAD); **Pasar a Excel como ventana activa** y **Llevar el puntero al centro de Excel** con VMTCELDAS y VMTAGREGAR. **Arreglo:** tras hacer clic en una celda, el cambio de pestaña del panel a veces no respondía (solo la última pestaña usada aceptaba el clic): ahora cambia con el clic, sin depender del foco del teclado. Requiere el conector VinculosMetrado 0.2.6 para no mover el puntero al pasar a Excel. |

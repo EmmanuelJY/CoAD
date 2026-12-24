@@ -1,4 +1,4 @@
-# VinculosMetrado 0.4.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.4.1: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.4.0 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.4.1 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -150,7 +150,7 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 
 ### Marcas de revisión por sección (0.3.0)
 
-Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
+Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`), el metrado de desbroce 201.B (XDATA `MDB`, capas `95-EMET-…-201B`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
 
 | Comando | Qué hace |
 |---|---|
@@ -161,6 +161,8 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 | `VMTSECEXPORTAR` | Guarda las marcas en `<dibujo>_REVISION.csv`, junto al DWG. |
 
 - **El estado del usuario manda.** Cambia la capa del recuadro y el estado del rótulo principal. El estado que dieron los controles se guarda al lado. **Quitar marca** lo restituye. El motivo y los rótulos por partida no cambian.
+- **Varias partidas en el mismo dibujo (0.4.1):** la misma progresiva puede tener un recuadro en 210.A y otro en 201.B. La paleta muestra arriba la partida y se revisa una a la vez; cada una guarda sus marcas. Los comandos sin paleta preguntan la partida.
+- El buscador filtra también por el motivo: con la 201.B, `via existente` deja las secciones en que falta aprobar el descuento de la vía. **Conforme** lo aprueba, aunque la sección tenga otra observación en su motivo. Para rechazarlo o dar otro ancho, **Revisar** con un comentario (`No descontar`, `Descontar 5.20 m`): queda pendiente hasta volver a medir.
 - `NO APLICA` (capa `95-EMET-NA`) es para secciones que no llevan la partida: no quedan por revisar. Con longitud medida dan un aviso.
 - Cada marca queda **pendiente** hasta que su cambio se pasa al reporte. Si se vuelve a marcar después de leer la lista, sigue pendiente.
 - `CONFORME` en una sección sin longitud medida da un aviso: el estado no agrega una medida al reporte.

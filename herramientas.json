@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
@@ -206,7 +206,7 @@
       "id": "VinculosMetrado",
       "tipo": "plugin-net",
       "ruta": "DEV/01_Metrados/VinculosMetrado",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "estado": "beta",
       "prefijo": "VMT",
       "comandos": [

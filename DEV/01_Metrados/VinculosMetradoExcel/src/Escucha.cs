@@ -147,7 +147,7 @@ namespace VinculosMetradoExcel
                     string dib = (string)argsNodo["dibujo"] ?? "", sec = (string)argsNodo["seccion"] ?? "";
                     try
                     {
-                        var falta = await Vmx.EnUiResultado(() => Task.FromResult(AccionesSecciones.MostrarFila(dib, sec)));
+                        var falta = await Vmx.EnUiResultado(() => Task.FromResult(AccionesSecciones.MostrarFila(dib, (string)argsNodo["app"] ?? "", sec)));
                         error = falta != null;
                         texto = falta ?? JsonSerializer.Serialize(new { ok = true, hwnd = Vmx.Pref.ActivarExcelDesdeCad ? Vmx.HwndExcel : 0L, cursor = Vmx.Pref.CursorAExcel });
                     }

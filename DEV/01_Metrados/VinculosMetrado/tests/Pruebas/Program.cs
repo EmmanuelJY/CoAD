@@ -112,6 +112,14 @@ static class Program
         PlanSecciones P(params SeccionDibujo[] s) => ReporteSecciones.Comparar(filas, new[] { new LecturaDibujo { Dibujo = "CORR-1_MTR.dwg", Corredor = "CORR-1", Secciones = s.ToList() } });
         var p1 = P(M("1+010.00", "REVISAR", "CONFORME", 11.0));
         Ok(p1.Cambios.Count == 1 && p1.Cambios[0].Fila == 4 && p1.Cambios[0].Tipo == CambioSeccion.Pasar && p1.Cambios[0].Despues == "CONFORME", "solo cambia el estado, en su corredor");
+        // dos partidas en el mismo dibujo
+        var db = M("1+010.00", "REVISAR", "ERROR", 11.0); db.App = "MDB";
+        var dos = new[] { new LecturaDibujo { Dibujo = "CORR-1_MTR.dwg", Corredor = "CORR-1", Secciones = { M("1+010.00", "REVISAR", "CONFORME", 11.0), db } } };
+        Ok(ReporteSecciones.Comparar(filas, dos, "MPF").Cambios.Single().Despues == "CONFORME" && ReporteSecciones.Comparar(filas, dos, "MDB").Cambios.Single().Despues == "ERROR", "cada reporte toma las marcas de su partida");
+        bool pide = false; try { ReporteSecciones.Comparar(filas, dos); } catch (InvalidOperationException) { pide = true; }
+        Ok(pide && col.App == "MPF" && Rutina.EnTexto("longitud 201.b, sin via existente (m)") == "MDB" && Rutina.EnTexto("Longitud (m)") == "", "partida del título de la longitud");
+        Ok(EstadoSeccion.Capa("REVISAR", "MDB") == "95-EMET-REV-201B" && EstadoSeccion.DeCapa("95-EMET-REV-201B") == "REVISAR" && EstadoSeccion.Capa("REVISAR", "MPF") == "95-EMET-REV" && EstadoSeccion.DeCapa("95-EMET-REVX") == "", "capas de la 201.B");
+        Ok(Revisiones.Filtrar(new[] { new SeccionLeida { App = "MDB", Id = "1+000.00", Estado = "REVISAR", Longitud = 5, Recuadro = "A", Motivo = "No se distingue la vía existente" } }, "Por revisar", "via existente").Count == 1, "filtro por el texto del motivo");
         var ar = ReporteSecciones.Areas(filas, p1.Cambios);
         Ok(ar["CONFORME"][0] == 230 && ar["CONFORME"][1] == 335 && ar["REVISAR"][0] - ar["REVISAR"][1] == 105, "área por estado antes y después");
         Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "ver borde")).Cambios[0].Tipo == CambioSeccion.Atender, "con comentario hay que leerlo");

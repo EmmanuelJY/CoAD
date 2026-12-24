@@ -17,6 +17,7 @@ namespace VinculosMetrado
 
         public int Titulos, Corredor, Seccion, Estado, Longitud, Area, Calculado, Comentario, Fecha, Atendido;
         public int Ultima;   // última columna con título
+        public string App = "";   // rutina de la partida que nombra el título de la longitud (210.A, 201.B); "" = no dice
 
         /// <summary>Busca los títulos en las primeras filas. null = la hoja no es un reporte de secciones.</summary>
         public static ColumnasSecciones Buscar(Func<int, int, object> celda, int filas, int columnas)
@@ -32,7 +33,7 @@ namespace VinculosMetrado
                     if (c.Corredor == 0 && t == "corredor") c.Corredor = k;
                     else if (c.Seccion == 0 && (t == "progresiva" || t == "seccion" || t == "alcantarilla")) c.Seccion = k;
                     else if (c.Estado == 0 && t == "estado") c.Estado = k;
-                    else if (c.Longitud == 0 && t.StartsWith("longitud")) c.Longitud = k;
+                    else if (c.Longitud == 0 && t.StartsWith("longitud")) { c.Longitud = k; c.App = Rutina.EnTexto(t); }
                     else if (c.Area == 0 && t.StartsWith("area del tramo")) c.Area = k;
                     else if (t == Analizador.Normal(TCalculado)) c.Calculado = k;
                     else if (t == Analizador.Normal(TComentario)) c.Comentario = k;
@@ -216,12 +217,16 @@ namespace VinculosMetrado
             return res;
         }
 
-        public static PlanSecciones Comparar(IEnumerable<FilaSeccion> filas, IEnumerable<LecturaDibujo> dibujos)
+        /// <summary>app: rutina de la partida del reporte. Un dibujo puede tener la misma progresiva en varias partidas; solo se compara esa.</summary>
+        public static PlanSecciones Comparar(IEnumerable<FilaSeccion> filas, IEnumerable<LecturaDibujo> dibujos, string app = "")
         {
             var plan = new PlanSecciones();
             var porClave = filas.ToLookup(f => Clave(f.Corredor, f.Seccion));
             foreach (var dib in dibujos)
-                foreach (var s in dib.Secciones)
+            {
+                if (string.IsNullOrEmpty(app) && dib.Secciones.Select(s => s.App).Distinct().Count() > 1)
+                    throw new InvalidOperationException(Path.GetFileName(dib.Dibujo) + " tiene secciones de varias partidas. Escribe la partida en el título de la columna de longitud (por ejemplo, Longitud 210.A).");
+                foreach (var s in dib.Secciones.Where(s => string.IsNullOrEmpty(app) || s.App == app))
                 {
                     var l = porClave[Clave(dib.Corredor, s.Seccion)].ToList();
                     bool marca = s.Fecha.Length > 0;
@@ -258,6 +263,7 @@ namespace VinculosMetrado
                     Medida(c, f, trazo);
                     plan.Cambios.Add(c);
                 }
+            }
             plan.Cambios = plan.Cambios.OrderBy(c => c.Fila).ToList();
             return plan;
         }

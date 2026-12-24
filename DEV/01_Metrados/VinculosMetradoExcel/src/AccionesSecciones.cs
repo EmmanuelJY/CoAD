@@ -36,7 +36,7 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Pedido desde AutoCAD: la fila de la sección, buscada en los libros abiertos. Devuelve un texto si no se encuentra.</summary>
-        public static string MostrarFila(string dibujo, string seccion)
+        public static string MostrarFila(string dibujo, string app, string seccion)
         {
             var libros = new List<Excel.Workbook>();
             if (Vmx.App.ActiveWorkbook != null) libros.Add(Vmx.App.ActiveWorkbook);
@@ -45,7 +45,7 @@ namespace VinculosMetradoExcel
             foreach (var wb in libros)
             {
                 var h = HojaSecciones.De(wb);
-                if (h == null) continue;
+                if (h == null || h.Col.App.Length > 0 && app.Length > 0 && h.Col.App != app) continue;   // el reporte es de otra partida
                 hay = true;
                 var mapa = ReporteSecciones.Unir(h.Corredores, new[] { dibujo }, h.Elegidos());
                 // sin corredor para el dibujo, sirve la progresiva si aparece una sola vez
@@ -55,7 +55,7 @@ namespace VinculosMetradoExcel
                 _ = Vmx.EnMacro(() => { Vmx.TraerExcel(); h.IrA(f); });
                 return null;
             }
-            return hay ? "La sección " + seccion + " de " + Path.GetFileName(dibujo) + " no tiene una fila única en el reporte abierto." : "Ningún libro abierto en Excel tiene una hoja de secciones.";
+            return hay ? "La sección " + seccion + " de " + Path.GetFileName(dibujo) + " no tiene una fila única en el reporte abierto." : "Ningún libro abierto en Excel tiene una hoja de secciones" + (app.Length > 0 ? " de " + Rutina.De(app).Partida : "") + ".";
         }
 
         // ------------------------------------------------------------ encuadrar al elegir (opción de la cinta)
