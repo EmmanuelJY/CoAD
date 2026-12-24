@@ -203,7 +203,7 @@
       "id": "VinculosMetrado",
       "tipo": "plugin-net",
       "ruta": "DEV/01_Metrados/VinculosMetrado",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "estado": "beta",
       "prefijo": "VMT",
       "comandos": [
@@ -249,7 +249,7 @@
         "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027; comandos, paleta y rutas probados en AutoCAD 2027 (2026-12-24)",
+      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027; comandos, paleta y rutas probados en AutoCAD 2027 (2026-12-24, 0.3.1)",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md",
         "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"

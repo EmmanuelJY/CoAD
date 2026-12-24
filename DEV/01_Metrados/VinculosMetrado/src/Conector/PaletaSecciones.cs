@@ -107,6 +107,7 @@ namespace VinculosMetrado
         readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
         List<SeccionLeida> todas = new List<SeccionLeida>();
         bool cargando, comentarioEditado;
+        int hueco;   // lugar de la sección recién marcada que salió de la lista: desde ahí siguen Anterior y Siguiente
 
         // las plantillas de Windows ponen fondo celeste al botón pulsado y blanco a la lista desplegable, sin respetar el tema
         const string Estilos = @"
@@ -187,8 +188,8 @@ namespace VinculosMetrado
             Poner(tResumen, GridLength.Auto);
             foreach (var v in Vistas) cVista.Items.Add(v);
             cVista.SelectedIndex = 0;
-            cVista.SelectionChanged += (s, e) => Listar();
-            tBuscar.TextChanged += (s, e) => Listar();
+            cVista.SelectionChanged += (s, e) => { Listar(); hueco = 0; };
+            tBuscar.TextChanged += (s, e) => { Listar(); hueco = 0; };
             var filtro = new Grid();
             filtro.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
             filtro.ColumnDefinitions.Add(new ColumnDefinition());
@@ -273,8 +274,9 @@ namespace VinculosMetrado
                     lista.Items.Add(it);
                     if (antes.Contains(s.App + "|" + s.Id)) it.IsSelected = true;
                 }
-                // la sección recién marcada sale de "Por revisar": queda elegida la que ocupa su lugar, sin mover la vista
-                if (lista.SelectedItems.Count == 0 && pos >= 0 && lista.Items.Count > 0) lista.SelectedIndex = Math.Min(pos, lista.Items.Count - 1);
+                // la sección recién marcada sale de "Por revisar": no se elige otra, porque el dibujo sigue mostrando la anterior
+                // y el siguiente estado se aplicaría a una que no se está viendo
+                if (lista.SelectedItems.Count == 0 && pos >= 0) hueco = pos;
             }
             finally { cargando = false; }
             Detalle();
@@ -286,7 +288,7 @@ namespace VinculosMetrado
         {
             var l = Elegidas();
             var s = l.Count == 1 ? l[0] : null;
-            tDetalle.Text = l.Count == 0 ? lista.Items.Count + " en la lista. Elige una para verla en el dibujo."
+            tDetalle.Text = l.Count == 0 ? lista.Items.Count + " en la lista. Elige una o pulsa Siguiente para verla en el dibujo."
                 : s == null ? l.Count + " secciones elegidas. El estado se aplica a todas."
                 : s.Id + " · " + s.Estado + (s.Marca != null ? " (calculado: " + s.Calculado + ")" : "") + (s.App == "MPF" ? " · L=" + (s.Longitud ?? 0).ToString("0.00") + " m" : "") +
                   (s.Motivo.Length > 0 ? "\n" + s.Motivo : "") + (s.Aviso.Length > 0 ? "\n⚠ " + s.Aviso : "") + (s.Marca != null && s.Marca.Respuesta.Length > 0 ? "\nAtendida: " + s.Marca.Respuesta : "");
@@ -305,7 +307,7 @@ namespace VinculosMetrado
         void Mover(int paso)
         {
             if (lista.Items.Count == 0) return;
-            int i = lista.SelectedIndex < 0 ? (paso > 0 ? 0 : lista.Items.Count - 1) : Math.Max(0, Math.Min(lista.Items.Count - 1, lista.SelectedIndex + paso));
+            int i = lista.SelectedIndex < 0 ? Math.Max(0, Math.Min(lista.Items.Count - 1, paso > 0 ? hueco : hueco - 1)) : Math.Max(0, Math.Min(lista.Items.Count - 1, lista.SelectedIndex + paso));
             if (i == lista.SelectedIndex) { IrA(); return; }
             cargando = true;
             lista.SelectedItems.Clear();

@@ -1,4 +1,4 @@
-# VinculosMetrado 0.3.1: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.3.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.3.1 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.3.2 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -169,7 +169,7 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 
 **Rutas para Claude:** `/api/secciones` devuelve las pendientes y las que tienen un aviso (`todas` para todas). `/api/secciones/atender` las marca como atendidas, con la `fecha` leída y una respuesta. Todavía no hay herramienta MCP ni vínculo con la hoja `Secciones` del Excel.
 
-**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 18 comprobaciones de la lógica de marcas. En AutoCAD 2027 por consola, sobre dibujos de prueba: marcar, exportar, quitar, `NO APLICA`, guardar y reabrir, con AUDIT sin errores. La 0.3.0 se probó también con ventana: paleta (lista, filtros, estados, comentario, quitar, exportar, un solo `U`), `MPFCAMBIA` y las dos rutas. La 0.3.1 corrige dos marcas hechas en el mismo minuto (la segunda quedaba atendida sin verla) y el tamaño y los colores de la paleta. En 2024, 2025 y 2026 solo está compilado.
+**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 18 comprobaciones de la lógica de marcas. En AutoCAD 2027 por consola, sobre dibujos de prueba: marcar, exportar, quitar, `NO APLICA`, guardar y reabrir, con AUDIT sin errores. La 0.3.0 se probó también con ventana: paleta (lista, filtros, estados, comentario, quitar, exportar, un solo `U`), `MPFCAMBIA` y las dos rutas. La 0.3.1 corrige dos marcas hechas en el mismo minuto (la segunda quedaba atendida sin verla) y el tamaño y los colores de la paleta, probado con ventana. La 0.3.2, sin probar en AutoCAD, no deja otra sección elegida cuando la recién marcada sale de la lista: **Siguiente** continúa desde ahí. En 2024, 2025 y 2026 solo está compilado.
 
 ### Fichas de objetos (0.2.2)
 
