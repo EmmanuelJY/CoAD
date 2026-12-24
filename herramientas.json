@@ -249,7 +249,7 @@
         "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027, sin probar dentro de AutoCAD",
+      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027; comandos probados en AutoCAD 2027 por consola (2026-12-24), paleta y rutas sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md",
         "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"
@@ -282,7 +282,7 @@
       "acad": [
         "2027"
       ],
-      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; comandos interactivos y lectura de marcas (1.2) sin probar",
+      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; lectura de marcas (1.2) por consola en dibujos de prueba (2026-12-24); comandos interactivos sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md"
       ]
@@ -535,7 +535,7 @@
         "2026",
         "2027"
       ],
-      "probado": "Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos y lectura de marcas (2.1) sin probar",
+      "probado": "Civil 3D 2026 (2026-12-23), funciones y un solo U; lectura de marcas (2.1) por consola en AutoCAD 2027 (2026-12-24); comandos interactivos sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md"
       ]

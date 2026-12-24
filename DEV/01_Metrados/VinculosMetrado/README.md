@@ -169,7 +169,7 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 
 **Rutas para Claude:** `/api/secciones` devuelve las pendientes y las que tienen un aviso (`todas` para todas). `/api/secciones/atender` las marca como atendidas, con la `fecha` leída y una respuesta. Todavía no hay herramienta MCP ni vínculo con la hoja `Secciones` del Excel.
 
-**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 17 comprobaciones de la lógica de marcas. Los comandos, la paleta y las rutas **no se han probado dentro de AutoCAD**.
+**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 17 comprobaciones de la lógica de marcas. En AutoCAD 2027 por consola, sobre dibujos de prueba: marcar, exportar, quitar, `NO APLICA`, guardar y reabrir, con AUDIT sin errores. **Sin probar:** la paleta `VMTSEC` y las rutas para Claude. En 2024, 2025 y 2026 solo está compilado.
 
 ### Fichas de objetos (0.2.2)
 

@@ -67,8 +67,8 @@ Texto ASCII, una línea por sección, campos separados por `;`. El modelo está 
 | 7 | Trazos: vértices `x,y` separados por espacio; varios trazos separados por `\|` |
 | 8 | Motivos |
 | 9 | Notas |
-| 10 | Solo en `_CAMBIOS.txt`: longitud anterior (m). Si el dibujo mide otra cosa, la sección se editó a mano |
-| 11 | Solo en `_CAMBIOS.txt`, opcional: `ATENDER` reemplaza la sección aunque su marca siga pendiente |
+| 10 | Solo en `_CAMBIOS.txt`: longitud anterior (m). Si el dibujo mide otra cosa, la sección se editó a mano. Vacío = no se comprueba |
+| 11 | Solo en `_CAMBIOS.txt`, opcional: `ATENDER` reemplaza la sección aunque su marca siga pendiente. La marca sigue pendiente hasta que el cambio pase al reporte |
 
 Si el marco no existe o cambió de posición (0.002 m), la sección se omite y se informa. Con el título se comprueba que su texto sea la progresiva y que su punto de inserción esté entre `xmin` y `xmax` y a menos de 1 m de `ymax`.
 
@@ -84,7 +84,7 @@ Si el marco no existe o cambió de posición (0.002 m), la sección se omite y s
 
 AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado, reemplazo de secciones y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
 
-Lo que agrega la versión 1.2 (lectura de marcas, `NO APLICA` y secciones por título) **no se ha probado en AutoCAD**.
+Versión 1.2 (2026-12-24, AutoCAD 2027 por consola, dibujos de prueba, vía de `MPFLOTE`): marca pendiente y atendida, `ATENDER`, recuadro cambiado a mano, `NO APLICA`, secciones por título y AUDIT sin errores. Sin probar: el campo 10 vacío y los dos decimales del rótulo, corregidos después.
 
 ## Historial
 
