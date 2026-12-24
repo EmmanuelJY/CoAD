@@ -10,6 +10,7 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas del d
 - La longitud (m) se toma sobre la polilínea del terreno, con su inclinación. No se usa la proyección horizontal.
 - Se mide todo el ancho, en corte y en relleno.
 - La excavación de un muro puede ampliar ese ancho (sección 3).
+- **La vía existente se descuenta** (sección 4): allí no hay vegetación que retirar.
 - **Área = longitud media de dos secciones seguidas × distancia entre ellas.** Se entrega en hectáreas: 1 ha = 10,000 m².
 - Una sección sin subrasante es `NO APLICA` y no suma.
 
@@ -57,17 +58,47 @@ La subrasante siempre debe comenzar y terminar en el terreno, en corte o en rell
 
 No se inventa un ancho de excavación.
 
-## 4. Cálculo
+## 4. Vía existente
+
+Se quita del trazo la parte del terreno que está sobre la vía existente. Queda una nota con los metros descontados.
+
+**Si está dibujada** (borde de asfalto o de plataforma, en planta o en sección), se usa ese borde.
+
+**Si no está dibujada**, se ubica por la forma del terreno. Es una franja que cumple todo esto:
+
+| Condición | Valor |
+|---|---|
+| Casi plana | Pendiente de hasta 10 % y desvío de hasta 0.12 m respecto a una recta |
+| Ancho | De 3.50 a 12.00 m |
+| Continua | Se sigue de una sección a otra, con posición y altura parecidas respecto a la vía nueva |
+
+La continuidad es lo que la distingue de una terraza o una banqueta suelta. Se revisa en todo el corredor a la vez, no sección por sección.
+
+| Caso | Qué se hace | Estado |
+|---|---|---|
+| Plataforma clara | Se descuenta la parte dentro de los límites | No cambia, con nota |
+| Terreno plano de más de 12.00 m: no se ve el borde | Se descuenta la mediana del ancho de las secciones claras a 100 m o menos | `REVISAR` |
+| Otra franja plana de 3.00 m o más, a menos de 1.50 m de desnivel | Se descuenta solo la que sigue el corredor | `REVISAR` |
+| Franja de menos de 3.50 m | No se descuenta | `REVISAR` |
+| No se distingue en una o dos secciones, y en las vecinas sí | No se descuenta | `REVISAR` |
+| La vía pasa fuera de los límites, o no hay | No se descuenta nada | No cambia, con nota |
+
+- Si todo el ancho es vía existente, la longitud es 0.00 y **sí entra** en el promedio.
+- Una franja que queda junto al límite y mide menos de 0.10 m se une al descuento.
+
+## 5. Cálculo
+
+**L** = longitud entre límites − vía existente
 
 **Área del tramo** = (L1 + L2) / 2 × distancia entre progresivas
 
 **Ejemplo inventado:** L1 = 18.00 m, L2 = 22.00 m y 10 m entre secciones. Área = (18.00 + 22.00) / 2 × 10 = 200.00 m² = **0.0200 ha**.
 
 - Una sección sin medida no vale cero: se salta. Se promedia entre sus vecinas solo si están a 20 m o menos.
-- El total se entrega en m² y en ha, con el desglose por estado.
+- El total se entrega en m² y en ha, con el desglose por estado, y con el área antes de descontar la vía.
 - Los tramos en zona boscosa van en otra partida. Se descuentan con una lista de progresivas, porque las secciones no muestran la vegetación.
 
-## 5. Dibujo
+## 6. Dibujo
 
 Se trabaja en la misma copia `_MTR` de las otras partidas, **con capas propias**.
 
@@ -76,6 +107,7 @@ Se trabaja en la misma copia `_MTR` de las otras partidas, **con capas propias**
 | `02-DESB` | Trazo final sobre el terreno, uno o varios por sección. Ancho global de 0.12 para que se distinga del terreno |
 | `95-EMET-CONF-201B`, `95-EMET-REV-201B`, `95-EMET-ERR-201B`, `95-EMET-NA-201B` | Marco de estado y rótulo con progresiva, estado y longitud |
 | `95-OBS-ABIERTA-201B` | Motivo de cada `REVISAR` y `ERROR` |
+| `95-DESC-VIA-201B` | Parte del terreno descontada por ser vía existente. No se suma |
 | `90-ETQ-201B` | Notas que no cambian el estado |
 
 - Los objetos creados llevan XDATA `MDB`, distinto del de la 210.A (`MPF`). Así ninguna rutina mezcla las dos partidas.
@@ -86,7 +118,7 @@ Cada copia guarda un estado de capas por partida. Se cambia con el comando `LAYE
 
 | Estado de capas | Qué se ve |
 |---|---|
-| `201.B_DESBROCE` | Trazo, marcos y textos de la 201.B, terreno, subrasante, muros y título de la sección |
+| `201.B_DESBROCE` | Trazo, vía descontada, marcos y textos de la 201.B, terreno, subrasante, muros y título de la sección |
 | `210.A_PERFILADO` | Lo que se veía antes, sin las capas de la 201.B |
 
 Las capas que no hacen falta se apagan. No se borran ni se congelan.
@@ -100,10 +132,11 @@ Las capas que no hacen falta se apagan. No se borran ni se congelan.
 | D07 a D09 | Subrasante que no cierra, extremo muy cerca, extremo que pasa del terreno |
 | D10 a D12 | Plataforma lateral, sección cortada por el borde, terreno corto |
 | D13 a D15 | Sin subrasante, pavimento sin polilínea de subrasante, sin terreno |
+| D17 a D21 | Vía existente: clara, en terreno plano, con otra franja plana, no se distingue, pasa fuera |
 
 El dibujo contiene secciones del proyecto: no se sube al repositorio.
 
-## 6. Estado por sección
+## 7. Estado por sección
 
 Se aplica la sección 3.6 de las directivas generales. Cada sección informa su longitud, su estado y cómo cierra cada lado.
 
@@ -115,11 +148,12 @@ Se aplica la sección 3.6 de las directivas generales. Cada sección informa su 
 | Muro sin excavación dibujada en el límite | `REVISAR` |
 | Plataforma lateral incluida | `REVISAR` |
 | El terreno no llega al límite, o hay dos líneas de terreno | `REVISAR` |
+| Vía existente dudosa: terreno plano, otra franja plana, muy angosta o no se distingue | `REVISAR` |
 | Hay pavimento, pero no la polilínea de subrasante | `REVISAR`, sin sumar |
 | No hay terreno en el ancho de la subrasante | `ERROR`, sin sumar |
 | No hay subrasante | `NO APLICA` |
 
-## 7. Controles
+## 8. Controles
 
 1. La longitud medida en el dibujo es igual a la de la hoja (0.01 m).
 2. El trazo está sobre la polilínea del terreno en toda su longitud.
@@ -128,17 +162,21 @@ Se aplica la sección 3.6 de las directivas generales. Cada sección informa su 
 5. La polilínea completa de la subrasante sigue en la copia `_MTR`: se compara la cantidad y la longitud con el original.
 6. Todas las secciones tienen marco y estado.
 7. Dibujar esta partida no cambia las longitudes de las otras.
-8. Las longitudes más grandes se miran una por una: deben ser cortes altos reales.
+8. En cada sección, trazo + vía descontada = longitud entre límites.
+9. La vía existente dibujada a lo largo del corredor es continua: un salto brusco de posición se revisa.
+10. Las longitudes más grandes se miran una por una: deben ser cortes altos reales.
 
-## 8. Pendiente de definir
+## 9. Pendiente de definir
 
 - **Zonas boscosas:** falta la lista de progresivas para descontarlas.
-- **Vía existente y zonas construidas:** falta decidir si se descuentan, porque allí no hay vegetación que retirar.
+- **Borde de la vía existente:** falta un plano que lo tenga dibujado, para reemplazar el que sale de la forma del terreno.
+- **Otras zonas construidas:** falta decidir si se descuentan.
 - **Porciones de sección:** falta confirmar con qué plano se completa cada una.
 - **Muros sin excavación dibujada:** falta el ancho de excavación.
 - **Plataformas laterales:** si van aquí o en el metrado de intersecciones.
-- **Tolerancias** (0.02, 0.20, 1.00, 1.50 y 3.00 m) **y salto máximo de 20 m**: valores propuestos, por confirmar.
+- **Tolerancias** (0.02, 0.20, 1.00, 1.50 y 3.00 m), **valores de la sección 4** **y salto máximo de 20 m**: valores propuestos, por confirmar.
 
 ## Historial
 
+- 2026-12-24: se descuenta la vía existente (sección 4), por indicación del usuario. La forma de ubicarla cuando no está dibujada es una propuesta.
 - 2026-12-24: versión inicial. Definición, límites, porciones de sección, ampliación por muros y capas ocultas, por indicación del usuario. Las tolerancias salen de aplicarla a unas 6 700 secciones.
