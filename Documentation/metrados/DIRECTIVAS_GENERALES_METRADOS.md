@@ -214,6 +214,7 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 | `CONFORME` | Todos los controles pasan | `95-EMET-CONF` (verde) |
 | `REVISAR` | El valor está calculado, pero falta confirmar un dato | `95-EMET-REV` (naranja) |
 | `ERROR` | Falta información o hay una contradicción: el valor no es confiable | `95-EMET-ERR` (rojo) |
+| `NO APLICA` | La sección no lleva la partida. No suma ni entra en el promedio | `95-EMET-NA` (gris) |
 
 **Recuadro en el plano**
 
@@ -221,6 +222,8 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 2. Junto al nombre, una línea por partida con su cantidad y su propio estado. El recuadro toma el más desfavorable.
 3. El motivo de cada `REVISAR` y `ERROR` se escribe en la sección (`95-OBS-ABIERTA`) y en el Excel.
 4. Las capas de estado no se imprimen.
+5. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
+6. Los elementos que recortan una medida (muros, alcantarillas) se buscan en todas las capas del dibujo, no solo en las previstas.
 
 **Controles mínimos por sección**
 
@@ -254,6 +257,7 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 
 ## Historial
 
+- 2026-12-23: estado `NO APLICA`, alcance por confirmar y búsqueda de recortes en todas las capas (sección 3.6).
 - 2026-12-23: en la sección 3.6 se agrega usar primero la geometría existente, buscándola también en capas ocultas.
 - 2026-12-23: se agrega la directiva 210.A y, en la sección 3.6, las longitudes por sección, las secciones en `ERROR` dentro de un promedio y los datos dudosos de otra partida.
 - 2026-12-23: en la sección 3.6 se agregan las observaciones pospuestas y la comparación con un archivo guía.
