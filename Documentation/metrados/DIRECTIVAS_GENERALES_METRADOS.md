@@ -9,6 +9,7 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`
 - `DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`
+- `DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`
 
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
@@ -256,7 +257,17 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 
 Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para perfilado en corte, `MetradoPerfilado` (`MPFLOTE` y `MPFCONTROL`).
 
+### 3.7 Varias partidas en la misma copia
+
+- Cada partida dibuja en **capas propias**: su capa de trazo y sus capas de estado, motivos y notas con el código al final (por ejemplo, `95-EMET-CONF-201B`).
+- Sus objetos llevan un XDATA propio, para que ninguna rutina mida o borre los de otra partida.
+- La copia guarda **un estado de capas por partida** (por ejemplo, `201.B_DESBROCE`), que deja visible solo lo necesario para revisarla.
+- Un trazo recortado nunca reemplaza a la línea del proyecto. La línea completa se conserva: otra partida puede necesitarla.
+- Al agregar una partida se vuelve a medir la anterior, para comprobar que no cambió.
+
 ## Historial
+
+- 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
 
 - 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).
 - 2026-12-23: estado `NO APLICA`, alcance por confirmar y búsqueda de recortes en todas las capas (sección 3.6).
