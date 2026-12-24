@@ -58,8 +58,9 @@ La subrasante es el tramo casi horizontal de la **línea inferior** del corredor
 
 - Un extremo más inclinado, sin al menos 0.25 m de paquete encima, no es parte del trazo.
 - **Apoyo de cuneta:** el extremo que sube o baja más de 15 % para recibir la cuneta no es perfilado, aunque tenga paquete encima. Se reconoce porque quiebra respecto a la plataforma, mide hasta 1.50 m y termina en el talud. El trazo acaba en el quiebre y queda una nota con los metros quitados.
-- **Empalme sin paquete dibujado:** si la polilínea sigue donde no hay asfalto, base ni subbase dibujados, ese tramo empalma con una intersección y no se metra en estos planos. Se elimina. Mientras el usuario no lo confirme, se mide, se dibuja en rojo y la sección queda en `REVISAR` con los metros por eliminar.
+- **Empalme sin paquete dibujado:** si la polilínea sigue donde no hay asfalto, base ni subbase dibujados, ese tramo empalma con una intersección y no se metra en estos planos. Se elimina y queda una nota con los metros quitados. Es una regla de este proyecto: en otro, primero se deja en `REVISAR` y se pregunta al usuario.
   - Es empalme cuando la rasante del tramo mide 1.10 m o más de ancho. Uno menor cuenta solo si está entre dos pavimentos, en una plataforma suelta, o si con otros de la misma sección suma 1.10 m.
+  - Una plataforma aparte de la vía, sin paquete dibujado, también es empalme.
   - La franja que se repite en el corredor bajo la cuneta no es empalme.
   - Una sección sin ninguna capa de pavimento dibujada no entra en esta regla.
 - Un quiebre en el eje no corta el trazo: los dos lados del bombeo son uno solo.
@@ -106,7 +107,7 @@ Cuando la copia ya existe, **es el archivo de trabajo**: las correcciones se hac
 |---|---|
 | `02-PERF` | Trazo final de la partida, uno o varios por sección |
 | `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR`, `95-EMET-NA` | Marco de estado y rótulo con progresiva, estado y longitud |
-| `95-OBS-ABIERTA` | Motivo de cada `REVISAR` y `ERROR`, y tramos de empalme por eliminar |
+| `95-OBS-ABIERTA` | Motivo de cada `REVISAR` y `ERROR` |
 | `90-ETQ` | Notas que no cambian el estado |
 
 - El trazo que ya traía el dibujo (`00-MTR-PERF` o parecido) se conserva en su capa, para comparar. No se suma con el nuevo.
@@ -150,7 +151,7 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 | No se encuentra un tramo con paquete de pavimento | `ERROR` |
 | No hay línea de terreno | `ERROR` |
 | Inclinación mayor de 15 % en un tramo que soporta pavimento | `REVISAR` |
-| Empalme sin paquete de pavimento dibujado | `REVISAR`, con los metros por eliminar |
+| Empalme sin paquete de pavimento dibujado | Se elimina, con nota. No cambia el estado |
 | Plataforma lateral con su paquete dibujado, o en una sección sin capas de pavimento | `REVISAR`: puede estar ya en el metrado de intersecciones |
 | Muro a menos de 3 m del trazo, sin excavación dibujada | `REVISAR` |
 | Excavación de muro tomada de otra versión del dibujo | `REVISAR` |
@@ -189,7 +190,7 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 
 ## Historial
 
-- 2026-12-24: el perfilado sin paquete de pavimento dibujado es un empalme con intersección y se elimina; de momento queda en `REVISAR` (secciones 2, 5 y 6). Por indicación del usuario.
+- 2026-12-24: el perfilado sin paquete de pavimento dibujado es un empalme con intersección y se elimina (secciones 2 y 6). Por indicación del usuario.
 - 2026-12-24: el margen de inclinación sube de 10 a 15 % y el apoyo de cuneta no se mide (secciones 2 y 6). Por indicación del usuario.
 - 2026-12-23: solo cuentan las secciones con carpeta asfáltica; orden de las tres fuentes de la línea; segmentos menores de 0.10 m omitidos; la polilínea incompleta pasa de `ERROR` a observación por confirmar; muros de cualquier capa; dibujo de criterios. Por indicación del usuario. Se agregan el estado `NO APLICA` y la ubicación de secciones por su título.
 - 2026-12-23: el trazo se recorta de la polilínea de subrasante existente, buscada también en capas ocultas. Si no cubre todo el pavimento, la sección es `ERROR` (secciones 2, 4 y 6). Por indicación del usuario.
