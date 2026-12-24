@@ -9,6 +9,8 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`
 - `DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`
+- `DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`
+- `DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`
 
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
@@ -214,6 +216,7 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 | `CONFORME` | Todos los controles pasan | `95-EMET-CONF` (verde) |
 | `REVISAR` | El valor está calculado, pero falta confirmar un dato | `95-EMET-REV` (naranja) |
 | `ERROR` | Falta información o hay una contradicción: el valor no es confiable | `95-EMET-ERR` (rojo) |
+| `NO APLICA` | La sección no lleva la partida. No suma ni entra en el promedio | `95-EMET-NA` (gris) |
 
 **Recuadro en el plano**
 
@@ -221,6 +224,9 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 2. Junto al nombre, una línea por partida con su cantidad y su propio estado. El recuadro toma el más desfavorable.
 3. El motivo de cada `REVISAR` y `ERROR` se escribe en la sección (`95-OBS-ABIERTA`) y en el Excel.
 4. Las capas de estado no se imprimen.
+5. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
+6. Los elementos que recortan una medida (muros, alcantarillas) se buscan en todas las capas del dibujo, no solo en las previstas.
+7. Una instrucción que el usuario deja en una sección se busca en todas las demás antes de aplicarla. Se informa cuántas cambian y cuánto cambia la cantidad.
 
 **Controles mínimos por sección**
 
@@ -252,8 +258,20 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 
 Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para perfilado en corte, `MetradoPerfilado` (`MPFLOTE` y `MPFCONTROL`).
 
+### 3.7 Varias partidas en la misma copia
+
+- Cada partida dibuja en **capas propias**: su capa de trazo y sus capas de estado, motivos y notas con el código al final (por ejemplo, `95-EMET-CONF-201B`).
+- Sus objetos llevan un XDATA propio, para que ninguna rutina mida o borre los de otra partida.
+- La copia guarda **un estado de capas por partida** (por ejemplo, `201.B_DESBROCE`), que deja visible solo lo necesario para revisarla.
+- Un trazo recortado nunca reemplaza a la línea del proyecto. La línea completa se conserva: otra partida puede necesitarla.
+- Al agregar una partida se vuelve a medir la anterior, para comprobar que no cambió.
+
 ## Historial
 
+- 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
+
+- 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).
+- 2026-12-23: estado `NO APLICA`, alcance por confirmar y búsqueda de recortes en todas las capas (sección 3.6).
 - 2026-12-23: en la sección 3.6 se agrega usar primero la geometría existente, buscándola también en capas ocultas.
 - 2026-12-23: se agrega la directiva 210.A y, en la sección 3.6, las longitudes por sección, las secciones en `ERROR` dentro de un promedio y los datos dudosos de otra partida.
 - 2026-12-23: en la sección 3.6 se agregan las observaciones pospuestas y la comparación con un archivo guía.

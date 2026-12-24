@@ -2,6 +2,7 @@
 // Tomado de AutoCAD-MCP (DEV/08_IA/AutoCAD-MCP).
 using System;
 using System.Runtime.ExceptionServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
@@ -36,6 +37,14 @@ namespace VinculosMetrado
         {
             if (marshal == null) throw new InvalidOperationException("Conector no inicializado");
             var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            // 0 en espera, 1 empezado, 2 descartado: lo que venció sin empezar no se hace más tarde, cuando quien lo pidió ya no lo espera
+            int turno = 0;
+            var pedido = trabajo;
+            trabajo = () =>
+            {
+                if (Interlocked.CompareExchange(ref turno, 1, 0) != 0) throw new OperationCanceledException();
+                return pedido();
+            };
             marshal.BeginInvoke((Action)(() =>
             {
                 try
@@ -60,7 +69,7 @@ namespace VinculosMetrado
             }));
             try
             {
-                if (!tcs.Task.Wait(timeoutMs))
+                if (!tcs.Task.Wait(timeoutMs) && (Interlocked.CompareExchange(ref turno, 2, 0) == 0 || !tcs.Task.Wait(2000)))
                     throw new TimeoutException("AutoCAD no respondió en " + timeoutMs / 1000 + " s. Puede haber un comando o un cuadro de diálogo abierto (pulsa Esc en AutoCAD).");
                 return tcs.Task.Result;
             }

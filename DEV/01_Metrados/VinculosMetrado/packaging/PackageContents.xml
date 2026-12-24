@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ApplicationPackage SchemaVersion="1.0"
-                    AppVersion="0.3.2"
+                    AppVersion="0.4.2"
                     Name="VinculosMetrado"
                     Description="Vincula celdas de un Excel de metrados con los objetos de AutoCAD / Civil 3D que son su fuente (conector + aplicacion)"
                     Author="CoAD"
@@ -12,28 +12,28 @@
   <!-- AutoCAD / Civil 3D 2024 (.NET Framework 4.8) -->
   <Components Description="AutoCAD 2024">
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.3" SeriesMax="R24.3" />
-    <ComponentEntry AppName="VinculosMetrado" Version="0.3.2" ModuleName="./Contents/2024/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
+    <ComponentEntry AppName="VinculosMetrado" Version="0.4.2" ModuleName="./Contents/2024/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
       <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
     </ComponentEntry>
   </Components>
   <!-- AutoCAD / Civil 3D 2025 (.NET 8) -->
   <Components Description="AutoCAD 2025">
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R25.0" />
-    <ComponentEntry AppName="VinculosMetrado" Version="0.3.2" ModuleName="./Contents/2025/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
+    <ComponentEntry AppName="VinculosMetrado" Version="0.4.2" ModuleName="./Contents/2025/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
       <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
     </ComponentEntry>
   </Components>
   <!-- AutoCAD / Civil 3D 2026 (.NET 8) -->
   <Components Description="AutoCAD 2026">
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
-    <ComponentEntry AppName="VinculosMetrado" Version="0.3.2" ModuleName="./Contents/2026/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
+    <ComponentEntry AppName="VinculosMetrado" Version="0.4.2" ModuleName="./Contents/2026/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
       <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
     </ComponentEntry>
   </Components>
   <!-- AutoCAD / Civil 3D 2027 (.NET 10) -->
   <Components Description="AutoCAD 2027">
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R26.0" SeriesMax="R26.0" />
-    <ComponentEntry AppName="VinculosMetrado" Version="0.3.2" ModuleName="./Contents/2027/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
+    <ComponentEntry AppName="VinculosMetrado" Version="0.4.2" ModuleName="./Contents/2027/VinculosMetrado.Conector.dll" AppDescription="Conector de VinculosMetrado">
       <LoadReasons><LoadOnAutoCADStartup>True</LoadOnAutoCADStartup><LoadOnAppearance>True</LoadOnAppearance></LoadReasons>
     </ComponentEntry>
   </Components></ApplicationPackage>

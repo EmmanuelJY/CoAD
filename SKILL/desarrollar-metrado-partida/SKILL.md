@@ -15,6 +15,8 @@ Todo en español. El detalle está en las directivas, que son documentos vivos e
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`: trazo, topografía y replanteo de puentes.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`: corte, relleno y encauzamiento de alcantarillas.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`: perfilado y compactado en zona de corte, desde secciones de corredor.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`: desbroce y limpieza en zonas no boscosas, desde secciones de corredor.
+- `Documentation/metrados/DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`: excavación, rellenos, excedente y transporte de muros.
 
 Si la partida no tiene directiva propia, se crea una copia de la general con las reglas del elemento y se nombra con el código de la partida: `DIRECTIVAS_REVISION_METRADOS_<COD>_<NOMBRE>.md`.
 

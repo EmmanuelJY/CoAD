@@ -1,4 +1,4 @@
-# VinculosMetrado 0.3.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.4.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.3.2 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.4.2 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -150,16 +150,19 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 
 ### Marcas de revisión por sección (0.3.0)
 
-Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
+Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`), el metrado de desbroce 201.B (XDATA `MDB`, capas `95-EMET-…-201B`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
 
 | Comando | Qué hace |
 |---|---|
 | `VMTSEC` | Abre la paleta: filtro por estado o por marca, buscador, anterior y siguiente, comentario y botones de estado. Elegir una sección la encuadra. |
 | `VMTSECMARCAR` | Lo mismo sin paleta: clic dentro de la sección, o selección de varias, estado y comentario. |
 | `VMTSECIR` | Encuadra una sección por su nombre. |
+| `VMTSECEXCEL` | Va a la fila de la sección en el reporte abierto en Excel (botón **Ver en Excel** de la paleta). Necesita VinculosMetradoExcel 0.5.0. |
 | `VMTSECEXPORTAR` | Guarda las marcas en `<dibujo>_REVISION.csv`, junto al DWG. |
 
 - **El estado del usuario manda.** Cambia la capa del recuadro y el estado del rótulo principal. El estado que dieron los controles se guarda al lado. **Quitar marca** lo restituye. El motivo y los rótulos por partida no cambian.
+- **Varias partidas en el mismo dibujo (0.4.1):** la misma progresiva puede tener un recuadro en 210.A y otro en 201.B. La paleta muestra arriba la partida y se revisa una a la vez; cada una guarda sus marcas. Los comandos sin paleta preguntan la partida.
+- El buscador filtra también por el motivo: con la 201.B, `via existente` deja las secciones en que falta aprobar el descuento de la vía. **Conforme** lo aprueba, aunque la sección tenga otra observación en su motivo. Para rechazarlo o dar otro ancho, **Revisar** con un comentario (`No descontar`, `Descontar 5.20 m`): queda pendiente hasta volver a medir.
 - `NO APLICA` (capa `95-EMET-NA`) es para secciones que no llevan la partida: no quedan por revisar. Con longitud medida dan un aviso.
 - Cada marca queda **pendiente** hasta que su cambio se pasa al reporte. Si se vuelve a marcar después de leer la lista, sigue pendiente.
 - `CONFORME` en una sección sin longitud medida da un aviso: el estado no agrega una medida al reporte.
@@ -167,9 +170,22 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 
 **Dónde se guarda:** diccionario `VMT_REVISION` del DWG, un Xrecord por sección: 1 rutina, 2 sección, 3 estado del usuario, 4 estado calculado, 300 comentario, 301 respuesta, 70 pendiente (1) o atendida (0), 40 fecha, 41 fecha de atención. El XDATA de las rutinas no cambia.
 
-**Rutas para Claude:** `/api/secciones` devuelve las pendientes y las que tienen un aviso (`todas` para todas). `/api/secciones/atender` las marca como atendidas, con la `fecha` leída y una respuesta. Todavía no hay herramienta MCP ni vínculo con la hoja `Secciones` del Excel.
+**Vínculo con el Excel (0.4.0):** el complemento [VinculosMetradoExcel](../VinculosMetradoExcel/README.md) 0.5.0 une cada fila del reporte por secciones con su recuadro, salta en los dos sentidos y pasa las marcas a la hoja. Sus herramientas MCP `vmt_secciones_…` son las que usa Claude para «revisa los cambios».
 
-**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 18 comprobaciones de la lógica de marcas. En AutoCAD 2027 por consola, sobre dibujos de prueba: marcar, exportar, quitar, `NO APLICA`, guardar y reabrir, con AUDIT sin errores. La 0.3.0 se probó también con ventana: paleta (lista, filtros, estados, comentario, quitar, exportar, un solo `U`), `MPFCAMBIA` y las dos rutas. La 0.3.1 corrige dos marcas hechas en el mismo minuto (la segunda quedaba atendida sin verla) y el tamaño y los colores de la paleta, probado con ventana. La 0.3.2, también probada con ventana, no deja otra sección elegida cuando la recién marcada sale de la lista: **Siguiente** continúa desde ahí. Pendiente: tras un `U`, la vista vuelve a la sección anterior y la paleta conserva la elegida; conviene mirar la lista antes de marcar. En 2024, 2025 y 2026 solo está compilado.
+**Rutas locales:** todas aceptan `dibujo` (ruta completa, o nombre si no se repite) y trabajan sobre cualquier dibujo abierto, no solo el activo. Si el que se pide no está abierto, dan error y no tocan otro.
+
+| Ruta | Qué hace |
+|---|---|
+| `/api/secciones/dibujos` | Dibujos abiertos en los que trabajó alguna de las dos rutinas. |
+| `/api/secciones` | Las pendientes y las que tienen un aviso (`todas` para todas). |
+| `/api/secciones/ir` | Pasa a ese dibujo y encuadra la `seccion`. Con `abrir`, lo abre si hace falta. |
+| `/api/secciones/atender` | Las marca como atendidas, con la `fecha` leída y una respuesta. |
+
+**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 18 comprobaciones de la lógica de marcas. En AutoCAD 2027 por consola, sobre dibujos de prueba: marcar, exportar, quitar, `NO APLICA`, guardar y reabrir, con AUDIT sin errores. La 0.3.0 se probó también con ventana: paleta (lista, filtros, estados, comentario, quitar, exportar, un solo `U`), `MPFCAMBIA` y las dos rutas. La 0.3.1 corrige dos marcas hechas en el mismo minuto (la segunda quedaba atendida sin verla) y el tamaño y los colores de la paleta, probado con ventana. La 0.3.2, también probada con ventana, no deja otra sección elegida cuando la recién marcada sale de la lista: **Siguiente** continúa desde ahí. En 2024, 2025 y 2026 solo está compilado.
+
+**0.4.0:** agrega **Ver en Excel**, las rutas de arriba y una corrección: tras un `U`, la paleta elige la sección que quedó a la vista. Probado en AutoCAD 2027 con copias de dibujos reales (0.4.0 y 0.4.1): los totales por estado y las longitudes de 210.A y 201.B coinciden con sus reportes, marcar una partida no toca la otra, y leer un dibujo tarda menos de 0,6 s.
+
+**0.4.2:** marcar como atendidas ya no se detiene con AutoCAD en segundo plano, ir a una sección funciona con el dibujo en una lámina, y un pedido que vence sin empezar no se ejecuta más tarde. Falta repetir la prueba con estas correcciones.
 
 ### Fichas de objetos (0.2.2)
 
@@ -227,7 +243,7 @@ Al enviar objetos a Excel (VMTCELDAS, VMTAGREGAR), el conector respeta lo que pi
 | `VMTESTADO` | Marca los objetos designados (Aprobado, Pendiente, Actualizado o Limpiar) en el Excel vinculado. |
 | `VMTCAMBIOS` | Modo de los cambios en objetos vinculados: Confirmación o Desactivado. |
 | `VMTMARCAR` | Lo lanza el conector tras una edición en modo Con confirmación (no hace falta escribirlo). |
-| `VMTSEC`, `VMTSECMARCAR`, `VMTSECIR`, `VMTSECEXPORTAR` | Marcas de revisión por sección (ver *Marcas de revisión por sección*). |
+| `VMTSEC`, `VMTSECMARCAR`, `VMTSECIR`, `VMTSECEXCEL`, `VMTSECEXPORTAR` | Marcas de revisión por sección (ver *Marcas de revisión por sección*). |
 | `VMTAYUDA` | Lista los comandos. |
 
 ## Herramientas MCP

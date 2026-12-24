@@ -11,9 +11,9 @@ Actualizado: 2026-12-24.
 | [SyncPlantilla](DEV/01_Metrados/SyncPlantilla) | LISP | v6 | sin-probar | `SP` | `SPL`, `SPLRECARGA`, `SPLMODO`, `SPLCAJA`… | Sincroniza capas, estilos y el contenido de un recuadro _LAYSINC desde un DWG plantilla, y avisa de cambios. |
 | [MTR_DESPIECE](DEV/01_Metrados/MTR_DESPIECE) | Script LISP + PS | — | beta | `MTR` | por script (`run_b.ps1`) | Despiece de volumen y encofrado de estribos sobre la plantilla MTR-PUENTES, ejecutado por scripts a traves del MCP. |
 | [NomCapas](DEV/01_Metrados/NomCapas) | LISP | v2 | sin-probar | `NC` | `NCAPA`, `NCCODIGO`, `NCLISTA`, `NCMETRAR`… | Crea, valida y migra capas segun la norma de nomenclatura de capas para metrados viales. |
-| [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.4.11 | beta | `VMX` | `Pestana Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia, historial de notas por celda con markdown (una entrada por revision) e indice de partidas con avance, diferencias y notas (doble clic para ir); guarda reglas, avance y notas dentro del libro. Ventana Procesar objetos: unidad comun, concatenar con + u otro signo, formato e insertar en la formula. Anclas (nombres ocultos) para que reglas, notas y avance sigan a su celda; analisis automatico; espejo .vmx.json; servidor MCP en :7791 para que Claude proponga vinculos sin escribir celdas. |
+| [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.5.2 | beta | `VMX` | `Pestana Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia, historial de notas por celda con markdown (una entrada por revision) e indice de partidas con avance, diferencias y notas (doble clic para ir); guarda reglas, avance y notas dentro del libro. Ventana Procesar objetos: unidad comun, concatenar con + u otro signo, formato e insertar en la formula. Anclas (nombres ocultos) para que reglas, notas y avance sigan a su celda; analisis automatico; espejo .vmx.json; servidor MCP en :7791 para que Claude proponga vinculos sin escribir celdas. Reporte por secciones: une cada fila (corredor + progresiva) con su recuadro de estado en AutoCAD, salta en los dos sentidos y pasa al Excel las marcas de revision con respaldo. |
 | [EstadosCAD](DEV/01_Metrados/EstadosCAD) | Plugin .NET | 1.0.0 | estable | `EST` | `ESTADOS`, `ESTTODO`, `ESTPROCESO`, `ESTCOMPLETO`… | Paleta acoplable para clasificar objetos en grupos con estados To Do / Process / Complete guardados en el DWG. |
-| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.3.2 | beta | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para marcar secciones y cambiar su recuadro de estado. |
+| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.4.2 | beta | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para marcar secciones y cambiar su recuadro de estado. |
 | [MetradoPerfilado](DEV/01_Metrados/MetradoPerfilado) | LISP | 1.2 | beta | `MPF` | `MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`… | Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. |
 
 ### 02 Geologia: Leyendas y codigos geologicos
@@ -41,6 +41,7 @@ Actualizado: 2026-12-24.
 | [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 2.1 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMAMETRADO`… | Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas. |
 | [Alcantarillas](DEV/04_Obras_de_arte/Alcantarillas) | coleccion | — | sin-probar | — | `RELLALC3`, `HTN`, `EXTTN`, `COMPEMBO`… | Juego de rutinas para secciones de alcantarillas: TN, emboquillado, cabezal, rellenos, guias y sombreados por tramos. |
 | [SeccionesPerfil](DEV/04_Obras_de_arte/SeccionesPerfil) | LISP | — | sin-probar | — | `TRSP` | Recorta mallas de perfil (00-MTR-PERF) contra el terreno natural (00-TN) y lineas de corte (00-MTR-M). |
+| [HatchMuros](DEV/04_Obras_de_arte/HatchMuros) | LISP | 1.6 | beta | `HMU` | `HMU`, `HMUPREP`, `HMUCAPAS`, `HMUEXT`… | Sombreado de corte y relleno de muros en secciones transversales: reconoce muro, corte, etiqueta y cotas, los pasa a capas de metrado, extiende el corte al pavimento, colorea marcos y reporta areas por muro. |
 
 ### 05 Geometria: Edicion de sombreados, polilineas y regiones
 
@@ -64,7 +65,7 @@ Actualizado: 2026-12-24.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
-| [FiltroSel](DEV/07_Productividad/FiltroSel) | Plugin .NET | 1.0.0 | beta | `FSEL` | `FSEL`, `FSELR` | Filtro de seleccion con casillas, pestanas por propiedad, busqueda y conteos en vivo (mejora de FILTER y QSELECT). |
+| [FiltroSel](DEV/07_Productividad/FiltroSel) | Plugin .NET | 1.1.0 | beta | `FSEL` | `FSEL`, `FSELR`, `FSELW`, `FSELON`… | Filtro de seleccion con casillas, pestanas por propiedad, busqueda y conteos en vivo, y ventana independiente que filtra lo que se selecciona (mejora de FILTER y QSELECT). |
 | [RuedaCAD](DEV/07_Productividad/RuedaCAD) | Plugin .NET | 2.2.0 | estable | `WHEEL` | `WHEEL`, `WHEELOPEN`, `WHEELCFG`, `WHEELJSON`… | Rueda radial con la tecla Tab para lanzar comandos y rutinas LISP segun el contexto. |
 | [CopyLayers](DEV/07_Productividad/CopyLayers) | LISP | — | sin-probar | — | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | [GRAB](DEV/07_Productividad/GRAB) | LISP | — | sin-probar | `GRAB` | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
@@ -74,7 +75,7 @@ Actualizado: 2026-12-24.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
-| [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | Plugin .NET | 1.3.0 | estable | `MCP` | `MCPSTART`, `MCPSTOP`, `MCPSTATUS`, `MCPLOG` | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
+| [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | Plugin .NET | 1.2.0 | estable | `MCP` | `MCPSTART`, `MCPSTOP`, `MCPSTATUS`, `MCPLOG` | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
 
 Las versiones históricas anteriores de rutinas LISP se conservan en el tag de Git `archivo-versiones-lisp` (ver [Documentation/GUIA_REPOSITORIO.md](Documentation/GUIA_REPOSITORIO.md)).
 
@@ -92,4 +93,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

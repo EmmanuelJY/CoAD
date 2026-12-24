@@ -1,6 +1,7 @@
 ﻿// Herramientas MCP del complemento (http://localhost:7791/mcp): Claude trabaja sobre el libro abierto en Excel.
 // Puede leer partidas y celdas, conocer el dibujo, proponer y probar reglas y dejar notas. Las reglas que pone quedan
-// "Propuesta" con autor "claude"; nunca escribe en las celdas (eso lo hace el usuario con Escribir confirmadas).
+// "Propuesta" con autor "claude"; no escribe en las celdas del metrado (eso lo hace el usuario con Escribir confirmadas).
+// La excepción es la hoja de secciones: vmt_secciones_aplicar pasa las marcas que el usuario ya puso en AutoCAD y confirmó en la conversación.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -28,7 +29,10 @@ namespace VinculosMetradoExcel
             "Cada celda del metrado puede tener una REGLA POR CRITERIO (capas, clases DXF, bloques, zona, texto cercano, objetos fijos por handle) y una medida (Longitud, Area, Volumen, Conteo, Valor, Propiedad). " +
             "No busques objetos cuyo valor se parezca al del Excel: decide por criterio qué objetos son la fuente. " +
             "Flujo: vmt_estado → vmt_partidas → vmt_celdas(partida) → vmt_clases / vmt_capas para conocer el dibujo → vmt_regla_poner → vmt_probar. " +
-            "Las reglas que pongas quedan 'Propuesta' con el nombre de tu cliente MCP como autor; el usuario las revisa y confirma en el panel. Este servidor no escribe en las celdas. " +
+            "Las reglas que pongas quedan 'Propuesta' con el nombre de tu cliente MCP como autor; el usuario las revisa y confirma en el panel. Este servidor no escribe en las celdas, salvo vmt_secciones_aplicar. " +
+            "Reporte por secciones ('revisa los cambios'): vmt_secciones_cambios lista lo que el usuario marcó en AutoCAD. Muéstrale la lista con el área antes y después, y espera su visto bueno. " +
+            "'Pasar': solo cambia el estado. 'Leer comentario': haz lo que pide o pregunta, y responde en 'respuesta'. 'Volver a medir': corrige antes la medida de la fila; el estado solo no basta. " +
+            "Luego vmt_secciones_aplicar escribe, con respaldo, y marca como atendidas. El estado que puso el usuario prevalece sobre el calculado: si no estás de acuerdo, dilo, no lo cambies. " +
             "Celdas: 'F31', 'F31.2' (2.º número dentro de la fórmula) o 'Hoja!F31'. Patrones de capa: * ? , ! =.";
 
         static JsonObject Obj(params (string n, string tipo, string desc)[] props) => ObjReq(null, props);
@@ -351,6 +355,87 @@ namespace VinculosMetradoExcel
                     else lv.AgregarNota(clave, S(a, "titulo"), TiposNota.Todos.FirstOrDefault(t => string.Equals(t, S(a, "tipo"), StringComparison.OrdinalIgnoreCase)) ?? TiposNota.Observacion, texto, Cliente.Nombre);
                     Refrescar();
                     return string.IsNullOrWhiteSpace(texto) ? "Notas borradas." : "Nota agregada en " + d.Ref + " (" + (lv.Nota(clave)?.Entradas.Count ?? 0) + " en el historial).";
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_secciones_cambios", Titulo = "Cambios de secciones", SoloLectura = true,
+                Descripcion = "Compara la hoja de secciones del Excel con las marcas del usuario en los dibujos abiertos en AutoCAD: cambios (estado antes y después, comentario, qué hacer, fecha de la marca), área por estado antes y después, avance por corredor, marcas sin fila, trazos que ya no miden lo que dice el reporte y corredores sin dibujo abierto. No cambia nada.",
+                Ejecutar = async _ =>
+                {
+                    var h = HojaSecciones.Requerir();
+                    var (plan, dibujos, ab) = await h.Comparar();
+                    var avance = ReporteSecciones.Avance(h.Filas, dibujos);
+                    return new
+                    {
+                        libro = h.Wb.Name, hoja = h.Ws.Name, secciones = h.Filas.Count, cambios = plan.Cambios,
+                        areaPorEstado = ReporteSecciones.Areas(h.Filas, plan.Cambios.Where(c => c.Tipo != CambioSeccion.Medir)).ToDictionary(x => x.Key, x => new { antes = x.Value[0], despues = x.Value[1] }),
+                        sinFila = plan.SinFila, trazoDistinto = plan.TrazoDistinto.Take(200), totalTrazoDistinto = plan.TrazoDistinto.Count, avisos = plan.Avisos.Take(200),
+                        avance, corredoresSinDibujo = avance.Where(a => a.Dibujo.Length == 0).Select(a => a.Corredor), avisoConector = ab.Aviso,
+                    };
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_secciones_aplicar", Titulo = "Pasar cambios de secciones", Destructiva = true,
+                Descripcion = "Escribe en la hoja de secciones las marcas indicadas (estado, estado calculado, comentario, fecha y atendido), con respaldo del libro, y las marca como atendidas en el dibujo. No mide ni cambia longitudes. Úsalo solo después de mostrar al usuario la lista de vmt_secciones_cambios y recibir su visto bueno. No guarda el libro ni los dibujos.",
+                Esquema = new JsonObject
+                {
+                    ["type"] = "object", ["required"] = new JsonArray("confirmado", "secciones"),
+                    ["properties"] = new JsonObject
+                    {
+                        ["confirmado"] = new JsonObject { ["type"] = "boolean", ["description"] = "true solo si el usuario vio la lista y aceptó pasarla" },
+                        ["secciones"] = new JsonObject
+                        {
+                            ["type"] = "array",
+                            ["items"] = new JsonObject
+                            {
+                                ["type"] = "object", ["required"] = new JsonArray("corredor", "seccion", "fecha"),
+                                ["properties"] = new JsonObject
+                                {
+                                    ["corredor"] = new JsonObject { ["type"] = "string" }, ["seccion"] = new JsonObject { ["type"] = "string" },
+                                    ["fecha"] = new JsonObject { ["type"] = "string", ["description"] = "La que devolvió vmt_secciones_cambios: si el usuario volvió a marcar, no se pasa (vacía en 'Marca quitada')" },
+                                    ["respuesta"] = new JsonObject { ["type"] = "string", ["description"] = "Qué se hizo, en una frase" },
+                                    ["atendida"] = new JsonObject { ["type"] = "boolean", ["description"] = "false = queda Por atender (por defecto true)" },
+                                },
+                            },
+                        },
+                    },
+                },
+                Ejecutar = async a =>
+                {
+                    if (!B(a, "confirmado")) throw new InvalidOperationException("Muestra antes la lista de cambios al usuario y espera su visto bueno (confirmado = true).");
+                    if (!a.TryGetProperty("secciones", out var js) || js.ValueKind != JsonValueKind.Array || js.GetArrayLength() == 0) throw new ArgumentException("Indica las secciones.");
+                    var h = HojaSecciones.Requerir();
+                    var (plan, _, _) = await h.Comparar();
+                    var l = new List<CambioSeccion>(); var at = new HashSet<CambioSeccion>(); var no = new List<string>();
+                    foreach (var x in js.EnumerateArray())
+                    {
+                        string cor = S(x, "corredor") ?? "", sec = S(x, "seccion") ?? "";
+                        var c = plan.Cambios.FirstOrDefault(p => string.Equals(p.Corredor, cor, StringComparison.OrdinalIgnoreCase) && ReporteSecciones.Clave(p.Seccion) == ReporteSecciones.Clave(sec));
+                        if (c == null) { no.Add(cor + " " + sec + ": no tiene cambios"); continue; }
+                        if (c.Fecha != (S(x, "fecha") ?? "")) { no.Add(cor + " " + sec + ": el usuario la volvió a marcar; vuelve a mostrarle el cambio"); continue; }
+                        if (l.Contains(c)) continue;
+                        c.Respuesta = MarcaSeccion.Limpio(S(x, "respuesta") ?? c.Respuesta);
+                        l.Add(c);
+                        if (S(x, "atendida") != "false") at.Add(c);
+                    }
+                    var antes = ReporteSecciones.Areas(h.Filas, l).ToDictionary(x => x.Key, x => new { antes = x.Value[0], despues = x.Value[1] });
+                    return new { resultado = await h.Aplicar(l, at), areaPorEstado = antes, noPasadas = no };
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_secciones_ir", Titulo = "Ir a una sección",
+                Descripcion = "Selecciona la fila de una sección en Excel y la encuadra en su dibujo, si está abierto. Cambia la vista del usuario: úsalo cuando lo pida.",
+                Esquema = ObjReq(new[] { "seccion" }, ("corredor", "string", "Corredor; se puede omitir si la progresiva aparece una sola vez"), ("seccion", "string", "Progresiva, por ejemplo 222+340.00")),
+                Ejecutar = async a =>
+                {
+                    var h = HojaSecciones.Requerir();
+                    var f = ReporteSecciones.Buscar(h.Filas, S(a, "corredor"), S(a, "seccion")) ?? throw new ArgumentException("La sección no tiene una fila única en la hoja " + h.Ws.Name + ".");
+                    string oculta = "";
+                    await Vmx.EnMacro(() => oculta = h.IrA(f));
+                    return (await h.Ver(f, null, false) + " " + oculta).Trim();
                 },
             },
             new HerramientaVmx
