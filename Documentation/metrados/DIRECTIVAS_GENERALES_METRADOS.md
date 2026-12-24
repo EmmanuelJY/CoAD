@@ -10,6 +10,7 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`
 - `DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`
+- `DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`
 
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
