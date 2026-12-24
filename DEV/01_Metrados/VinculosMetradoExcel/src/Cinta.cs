@@ -35,6 +35,11 @@ namespace VinculosMetradoExcel
           <button id='celdasCad' label='Celdas de la selección' size='large' getImage='Imagen' onAction='Accion' supertip='Toma lo seleccionado en AutoCAD y salta a la celda que lo usa.'/>
           <button id='procesar' label='Procesar objetos' size='large' getImage='Imagen' onAction='Accion' screentip='Procesar objetos vinculados' supertip='Ventana aparte con los objetos de la celda: los lleva a una unidad común, los concatena con + u otro signo, ajusta el formato y los inserta en el editor de fórmula. Espacio activa o desactiva, Enter inserta.'/>
         </group>
+        <group id='vmxSecciones' label='Secciones'>
+          <button id='secVer' label='Ver sección' size='large' getImage='Imagen' onAction='Accion' screentip='Ver sección en AutoCAD' supertip='Encuadra en su dibujo la sección de la fila activa. Si el DWG del corredor no está abierto, ofrece abrirlo.'/>
+          <button id='secSiguiente' label='Siguiente por revisar' size='large' getImage='Imagen' onAction='Accion' supertip='Va a la siguiente fila en REVISAR o ERROR que no has decidido y la encuadra en AutoCAD. Respeta el filtro de la hoja.'/>
+          <button id='secCambios' label='Cambios y avance' size='large' getImage='Imagen' onAction='Accion' supertip='Compara la hoja con lo que marcaste en los dibujos abiertos, lo pasa al Excel con respaldo y muestra el avance por corredor.'/>
+        </group>
         <group id='vmxOpciones' label='Opciones'>
           <toggleButton id='oscuro' label='Modo nocturno' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Panel en modo nocturno.'/>
           <toggleButton id='resaltar' label='Resaltar en AutoCAD' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Resalta en AutoCAD los objetos de la celda elegida (el dibujo no se modifica).'/>
@@ -101,6 +106,9 @@ namespace VinculosMetradoExcel
                 case "ir": return Icono("◎", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "celdasCad": return Icono("↩", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "procesar": return Icono("∑+", Color.FromArgb(0x6B, 0x4F, 0xBB));
+                case "secVer": return Icono("▣", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "secSiguiente": return Icono("▼", Color.FromArgb(0xC2, 0x7C, 0x0E));
+                case "secCambios": return Icono("⇅", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "oscuro": return Icono("☾", Color.FromArgb(0x33, 0x3A, 0x44));
                 case "resaltar": return Icono("◐", Color.FromArgb(0xC2, 0x7C, 0x0E));
                 case "irSel": return Icono("⌖", Color.FromArgb(0x55, 0x60, 0x6E));

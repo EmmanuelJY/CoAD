@@ -145,6 +145,18 @@ namespace VinculosMetrado
             }
         }
 
+        /// <summary>Centro (en coordenadas universales) y ancho de la vista actual.</summary>
+        internal static (Point3d centro, double ancho) Vista(Editor ed)
+        {
+            using (var view = ed.GetCurrentView())
+            {
+                var m = Matrix3d.PlaneToWorld(view.ViewDirection);
+                m = Matrix3d.Displacement(view.Target - Point3d.Origin) * m;
+                m = Matrix3d.Rotation(-view.ViewTwist, view.ViewDirection, view.Target) * m;
+                return (new Point3d(view.CenterPoint.X, view.CenterPoint.Y, 0).TransformBy(m), view.Width);
+            }
+        }
+
         public static object Info()
         {
             var doc = AcCore.DocumentManager.MdiActiveDocument;

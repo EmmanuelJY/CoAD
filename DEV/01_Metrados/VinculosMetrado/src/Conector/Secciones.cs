@@ -257,6 +257,52 @@ namespace VinculosMetrado
 
         public static void Rutas(ApiServidor a)
         {
+            // dibujos abiertos donde trabajó alguna de las rutinas, sea o no el activo. No recorre sus objetos: Excel lo pide en cada salto
+            a.Ruta("/api/secciones/dibujos", _ => AcadThread.Leer(() =>
+            {
+                var activo = AcCore.DocumentManager.MdiActiveDocument;
+                var l = new List<object>();
+                foreach (Document d in AcCore.DocumentManager)
+                {
+                    using (var tr = d.Database.TransactionManager.StartOpenCloseTransaction())
+                    {
+                        var rat = (RegAppTable)tr.GetObject(d.Database.RegAppTableId, OpenMode.ForRead);
+                        if (Apps.Any(rat.Has)) l.Add(new { dibujo = d.Name, activo = d == activo });
+                        tr.Commit();
+                    }
+                }
+                return new { conector = Plugin.Version, dibujos = l };
+            }, 60000));
+            // { "dibujo": "C:\\...\\x.dwg", "seccion": "222+340.00", "app": "MPF", "abrir": true } = pasa a ese dibujo (o lo abre) y encuadra la sección
+            a.Ruta("/api/secciones/ir", b =>
+            {
+                string id = ApiServidor.Str(b, "seccion") ?? "", app = ApiServidor.Str(b, "app") ?? "", ruta = ApiServidor.Str(b, "dibujo") ?? "";
+                bool abrir = ApiServidor.Str(b, "abrir") == "true";
+                Bloqueo.Comprobar();
+                // activar o abrir un dibujo solo se puede fuera del contexto de comando; se encuadra después, ya con el dibujo activo
+                var nombre = AcadThread.Run(() =>
+                {
+                    var dm = AcCore.DocumentManager;
+                    var doc = Abierto(ruta);
+                    if (doc == null)
+                    {
+                        if (!abrir) throw new InvalidOperationException("El dibujo " + Path.GetFileName(ruta) + " no está abierto en AutoCAD.");
+                        if (!File.Exists(ruta)) throw new InvalidOperationException("No se encuentra el archivo " + ruta + ".");
+                        doc = dm.Open(ruta, false);
+                    }
+                    if (dm.MdiActiveDocument != doc) dm.MdiActiveDocument = doc;
+                    return doc.Name;
+                }, 180000, false);
+                return AcadThread.Run(() =>
+                {
+                    var doc = Abierto(nombre) ?? throw new InvalidOperationException("El dibujo se cerró.");
+                    var l = Leer(doc.Database).Where(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase) && (app.Length == 0 || x.App == app)).ToList();
+                    var s = l.FirstOrDefault(x => x.Recuadro.Length > 0) ?? throw new InvalidOperationException("La sección " + id + " no tiene recuadro en " + Path.GetFileName(nombre) + ".");
+                    Encuadrar(doc, s);
+                    PaletaSecciones.Elegir(s);
+                    return new { ok = true, dibujo = nombre, seccion = s.ParaApi(), hwnd = Acciones.Ventana() };
+                }, 30000, false);
+            });
             // { "todas": true } = todas las secciones; si no, solo las pendientes y las que tienen un aviso
             a.Ruta("/api/secciones", b =>
             {
@@ -292,15 +338,35 @@ namespace VinculosMetrado
             });
         }
 
-        /// <summary>Dibujo activo. Si el pedido nombra otro, no se toca nada: las progresivas podrían existir en los dos.</summary>
+        /// <summary>El dibujo que nombra el pedido, si está abierto; sin nombre, el activo. Nunca otro: las progresivas podrían existir en los dos.</summary>
         static Document Doc(JsonElement b)
         {
-            var doc = AcCore.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
             var pedido = ApiServidor.Str(b, "dibujo");
-            if (!string.IsNullOrEmpty(pedido) && !string.Equals(Path.GetFileName(pedido), Path.GetFileName(doc.Name), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("El dibujo activo es " + Path.GetFileName(doc.Name) + ", no " + Path.GetFileName(pedido) + ".");
-            return doc;
+            if (string.IsNullOrEmpty(pedido)) return AcCore.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
+            return Abierto(pedido) ?? throw new InvalidOperationException("El dibujo " + Path.GetFileName(pedido) + " no está abierto en AutoCAD.");
         }
+
+        /// <summary>Dibujo abierto por su ruta, o por su nombre si el pedido no trae carpeta. null = no está abierto.</summary>
+        static Document Abierto(string pedido)
+        {
+            var l = AcCore.DocumentManager.Cast<Document>().ToList();
+            var exacto = l.FirstOrDefault(d => string.Equals(d.Name, pedido, StringComparison.OrdinalIgnoreCase));
+            if (exacto != null || Path.GetFileName(pedido) != pedido) return exacto;
+            var iguales = l.Where(d => string.Equals(Path.GetFileName(d.Name), pedido, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (iguales.Count > 1) throw new InvalidOperationException("Hay " + iguales.Count + " dibujos abiertos con el nombre " + pedido + ": indica la carpeta.");
+            return iguales.FirstOrDefault();
+        }
+
+        internal static void Encuadrar(Document doc, SeccionLeida s)
+        {
+            if (!doc.Database.TileMode) LayoutManager.Current.CurrentLayout = "Model";
+            Acciones.Encuadrar(doc.Editor, new Extents3d(new Point3d(s.X0, s.Y0, 0), new Point3d(s.X1, s.Y1, 0)));
+        }
+
+        internal static SeccionLeida EnPunto(IEnumerable<SeccionLeida> l, double x, double y) =>
+            l.Where(s => s.Recuadro.Length > 0)
+             .Where(s => { double m = 0.01 * (s.X1 - s.X0); return x >= s.X0 - m && x <= s.X1 + m && y >= s.Y0 - m && y <= s.Y1 + m; })
+             .OrderBy(s => (s.X1 - s.X0) * (s.Y1 - s.Y0)).FirstOrDefault();
     }
 
     public sealed class ComandosSecciones
@@ -378,14 +444,9 @@ namespace VinculosMetrado
             }
             if (r.Status != PromptStatus.OK) return null;
             var p = r.Value.TransformBy(ed.CurrentUserCoordinateSystem);
-            var una = EnPunto(todas, p.X, p.Y);
+            var una = Secciones.EnPunto(todas, p.X, p.Y);
             return una == null ? new List<SeccionLeida>() : new List<SeccionLeida> { una };
         }
-
-        static SeccionLeida EnPunto(List<SeccionLeida> l, double x, double y) =>
-            l.Where(s => s.Recuadro.Length > 0)
-             .Where(s => { double m = 0.01 * (s.X1 - s.X0); return x >= s.X0 - m && x <= s.X1 + m && y >= s.Y0 - m && y <= s.Y1 + m; })
-             .OrderBy(s => (s.X1 - s.X0) * (s.Y1 - s.Y0)).FirstOrDefault();
 
         /// <summary>La sección de cada objeto: por su recuadro o, si es otro objeto, por el recuadro que lo contiene.</summary>
         static List<SeccionLeida> DeObjetos(ObjectId[] ids, List<SeccionLeida> todas)
@@ -402,7 +463,7 @@ namespace VinculosMetrado
                         try
                         {
                             var x = ((Entity)tr.GetObject(id, OpenMode.ForRead)).GeometricExtents;
-                            var s = EnPunto(todas, (x.MinPoint.X + x.MaxPoint.X) / 2, (x.MinPoint.Y + x.MaxPoint.Y) / 2);
+                            var s = Secciones.EnPunto(todas, (x.MinPoint.X + x.MaxPoint.X) / 2, (x.MinPoint.Y + x.MaxPoint.Y) / 2);
                             if (s != null) res.Add(s);
                         }
                         catch { }
@@ -427,8 +488,22 @@ namespace VinculosMetrado
             }
             var s = Secciones.Leer(doc.Database).FirstOrDefault(x => string.Equals(x.App + "|" + x.Id, clave, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Id, clave, StringComparison.OrdinalIgnoreCase));
             if (s == null || s.Recuadro.Length == 0) { Plugin.Decir("\nNo está el recuadro de " + clave.Substring(clave.IndexOf('|') + 1) + ".\n"); return; }
-            if (!doc.Database.TileMode) LayoutManager.Current.CurrentLayout = "Model";
-            Acciones.Encuadrar(doc.Editor, new Extents3d(new Point3d(s.X0, s.Y0, 0), new Point3d(s.X1, s.Y1, 0)));
+            Secciones.Encuadrar(doc, s);
+        }
+
+        /// <summary>Va a la fila de la sección en el Excel abierto con el complemento de vínculos.</summary>
+        [CommandMethod("VMTSECEXCEL", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.NoUndoMarker)]
+        public void VerEnExcel()
+        {
+            var ped = Tomar();
+            var doc = AcCore.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            var todas = Secciones.Leer(doc.Database);
+            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado ni de PrepMetradoAlc.\n"); return; }
+            var l = ped?.Claves != null ? todas.Where(s => ped.Claves.Contains(s.App + "|" + s.Id)).ToList() : Elegir(doc.Editor, todas);
+            if (l == null) return;
+            if (l.Count != 1) { Plugin.Decir(l.Count == 0 ? "\nNinguna sección en lo designado.\n" : "\nElige una sola sección.\n"); return; }
+            Comandos.EnviarSeccion(doc.Name, l[0].App, l[0].Id);
         }
 
         /// <summary>Guarda las marcas en &lt;dibujo&gt;_REVISION.csv, junto al DWG.</summary>

@@ -113,7 +113,7 @@ namespace VinculosMetradoExcel
                         arr.Add(new JsonObject
                         {
                             ["name"] = "vmt_desde_cad", ["title"] = "Pedido desde AutoCAD",
-                            ["description"] = "Lo usa la cinta de AutoCAD: accion = celdas | agregar | indice_vinculos | marcar_cambio, handles = objetos, estado, origen, desde.",
+                            ["description"] = "Lo usa la cinta de AutoCAD: accion = celdas | agregar | seccion | indice_vinculos | marcar_cambio, handles = objetos, estado, origen, desde; con seccion: dibujo y seccion.",
                             ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["accion"] = new JsonObject { ["type"] = "string" }, ["handles"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } } } },
                         });
                         return Ok(id, new JsonObject { ["tools"] = arr });
@@ -140,6 +140,18 @@ namespace VinculosMetradoExcel
                     // solo lee: no espera a que Excel salga de la edición de una celda
                     var desde = (string)argsNodo["desde"];
                     try { texto = await Vmx.EnUiResultado(() => Task.FromResult(CambiosCad.Indice(desde))); }
+                    catch (Exception ex) { texto = ex.Message; error = true; }
+                }
+                else if (accion == "seccion")
+                {
+                    string dib = (string)argsNodo["dibujo"] ?? "", sec = (string)argsNodo["seccion"] ?? "";
+                    try
+                    {
+                        var falta = await Vmx.EnUiResultado(() => Task.FromResult(AccionesSecciones.MostrarFila(dib, sec)));
+                        error = falta != null;
+                        texto = falta ?? JsonSerializer.Serialize(new { ok = true, hwnd = Vmx.Pref.ActivarExcelDesdeCad ? Vmx.HwndExcel : 0L, cursor = Vmx.Pref.CursorAExcel });
+                    }
+                    catch (System.Runtime.InteropServices.COMException) { texto = "Excel está ocupado (editando una celda o con un cuadro abierto). Termina y vuelve a intentarlo."; error = true; }
                     catch (Exception ex) { texto = ex.Message; error = true; }
                 }
                 else if (accion == "marcar_cambio")

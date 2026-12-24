@@ -56,12 +56,13 @@ namespace VinculosMetrado
             d.CommandEnded += (s, e) =>
             {
                 var c = (e.GlobalCommandName ?? "").ToUpperInvariant();
-                if (c == "U" || c == "UNDO" || c == "REDO" || c == "MREDO") Refrescar();
+                if (c == "U" || c == "UNDO" || c == "REDO" || c == "MREDO") { deshecho = true; Refrescar(); }
             };
             d.LispEnded += (s, e) => { if (lisp) { lisp = false; Refrescar(); } };
             d.LispWillStart += (s, e) => { var t = (e.FirstLine ?? "").ToUpperInvariant(); lisp = t.Contains("MPF") || t.Contains("PMA"); };
         }
         static bool lisp;
+        static bool deshecho;   // U también mueve la vista: se elige en la lista la sección que quedó a la vista
 
         /// <summary>Vuelve a leer las secciones cuando AutoCAD quede libre.</summary>
         public static void Refrescar()
@@ -76,7 +77,15 @@ namespace VinculosMetrado
             AcCore.Idle -= AlReposo;
             sucia = false;
             if (ps == null || !ps.Visible) return;
-            try { panel.Leer(); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
+            try { panel.Leer(); if (deshecho) panel.ElegirVisible(); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
+            deshecho = false;
+        }
+
+        /// <summary>Elige en la lista una sección que ya se está viendo, sin volver a encuadrarla. Si el filtro no la muestra, no elige ninguna.</summary>
+        internal static void Elegir(SeccionLeida s)
+        {
+            if (ps == null || !ps.Visible) return;
+            try { panel.Leer(); panel.Seleccionar(s); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
         }
 
         static void Enviar(string comando, ComandosSecciones.Pedido pedido)
@@ -106,6 +115,7 @@ namespace VinculosMetrado
                                                      ToolTip = "Se guarda al pulsar un estado o Solo comentario" };
         readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
         List<SeccionLeida> todas = new List<SeccionLeida>();
+        Document leido;
         bool cargando, comentarioEditado;
         int hueco;   // lugar de la sección recién marcada que salió de la lista: desde ahí siguen Anterior y Siguiente
 
@@ -218,6 +228,7 @@ namespace VinculosMetrado
             }
             Poner(est, GridLength.Auto);
             Poner(Botones(("Solo comentario", () => Marcar("Solocomentario"), "Guarda el comentario sin cambiar el estado"), ("Quitar marca", () => Marcar("Quitar"), "Quita tu marca; el recuadro vuelve al estado calculado")), GridLength.Auto);
+            Poner(Botones(("Ver en Excel", VerEnExcel, "Va a la fila de la sección elegida en el reporte abierto en Excel")), GridLength.Auto);
             Poner(Botones(("Marcar en el dibujo", () => Enviar("VMTSECMARCAR", null), "Haz clic dentro de una sección, o usa la selección actual"), ("Exportar", () => Enviar("VMTSECEXPORTAR", null), "Guarda <dibujo>_REVISION.csv junto al DWG")), GridLength.Auto);
             Content = g;
         }
@@ -248,11 +259,36 @@ namespace VinculosMetrado
         {
             var doc = AcCore.DocumentManager.MdiActiveDocument;
             todas = doc == null ? new List<SeccionLeida>() : Secciones.Leer(doc.Database);
+            if (doc != leido)
+            {
+                // la misma progresiva puede existir en el otro dibujo: no se conserva lo elegido
+                cargando = true; lista.SelectedItems.Clear(); cargando = false;
+                hueco = 0; leido = doc;
+            }
             tResumen.Text = todas.Count == 0
                 ? "Este dibujo no tiene recuadros de estado."
                 : Path.GetFileNameWithoutExtension(doc.Name) + "\n" + todas.Count + " secciones · " + todas.Count(s => s.Estado == EstadoSeccion.Revisar) + " REVISAR · " + todas.Count(s => s.Estado == EstadoSeccion.Error) +
                   " ERROR\n" + todas.Count(s => s.Marca != null) + " marcadas por ti, " + todas.Count(s => s.Pendiente) + " pendientes de pasar al reporte";
             Listar();
+        }
+
+        void ElegirVisible()
+        {
+            var ed = AcCore.DocumentManager.MdiActiveDocument?.Editor;
+            if (ed == null) return;
+            var (c, ancho) = Acciones.Vista(ed);
+            var s = Secciones.EnPunto(todas, c.X, c.Y);
+            Seleccionar(s != null && s.X1 - s.X0 > 0.25 * ancho ? s : null);   // con la vista alejada no hay una sección a la vista
+        }
+
+        void Seleccionar(SeccionLeida s)
+        {
+            var it = s == null ? null : lista.Items.OfType<ListBoxItem>().FirstOrDefault(i => ((Fila)i.Tag).Clave == s.App + "|" + s.Id);
+            cargando = true;
+            lista.SelectedItems.Clear();
+            if (it != null) { it.IsSelected = true; lista.ScrollIntoView(it); }
+            cargando = false;
+            Detalle();
         }
 
         void Listar()
@@ -302,6 +338,13 @@ namespace VinculosMetrado
         {
             var l = Elegidas();
             if (l.Count == 1) Enviar("VMTSECIR", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
+        }
+
+        void VerEnExcel()
+        {
+            var l = Elegidas();
+            if (l.Count != 1) { tDetalle.Text = "Elige una sola sección de la lista."; return; }
+            Enviar("VMTSECEXCEL", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
         }
 
         void Mover(int paso)

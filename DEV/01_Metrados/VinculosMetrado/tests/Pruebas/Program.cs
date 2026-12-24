@@ -31,6 +31,7 @@ static class Program
         PruebasJsonYReubicar();
         PruebasObjetosYFormato();
         PruebasRevisiones();
+        PruebasReporteSecciones();
         Console.WriteLine($"{total - fallos}/{total} pruebas correctas");
         return fallos == 0 ? 0 : 1;
     }
@@ -70,6 +71,66 @@ static class Program
         todas[0].Marca.Comentario = "a; \"b\"";
         var inf = Revisiones.Informe(todas, "x.dwg");
         Ok(inf.Split('\n').Length == 4 && inf.Contains("\"a; \"\"b\"\"\""), "informe de marcas");
+    }
+
+    static void PruebasReporteSecciones()
+    {
+        // corredor y archivo
+        Ok(ReporteSecciones.Coincide("CORR-1", @"C:\x\CORR-1_MTR.dwg") == 4 && ReporteSecciones.Coincide("CORR-1", "CORR-15_MTR.dwg") == 0 && ReporteSecciones.Coincide("CORR-1", "CORR-1-2.dwg") == 0 && ReporteSecciones.Coincide("CORR-1", "P01 CORR-1 rev2.dwg") == 1, "CORR-1 no es CORR-15 ni CORR-1-2");
+        var dibs = new[] { "C:/a/CORR-1.dwg", "C:/a/CORR-1_MTR.dwg", "C:/a/CORR-15_MTR.dwg", "C:/a/otro.dwg" };
+        var u = ReporteSecciones.Unir(new[] { "CORR-1", "CORR-15", "CORR-2" }, dibs, new Dictionary<string, string> { ["CORR-2"] = "C:/a/otro.dwg" });
+        Ok(u["CORR-1"].EndsWith("1_MTR.dwg") && u["CORR-15"].EndsWith("15_MTR.dwg") && u["CORR-2"].EndsWith("otro.dwg"), "dibujo de cada corredor");
+        Ok(ReporteSecciones.Unir(new[] { "CORR-1" }, new[] { "a/CORR-1_MTR.dwg", "b/CORR-1_MTR.dwg" }, null).Count == 0, "dos dibujos iguales: decide el usuario");
+        Ok(ReporteSecciones.Unir(new[] { "" }, new[] { "x.dwg" }, null).Count == 1 && ReporteSecciones.Unir(new[] { "CORR-1" }, new[] { "x.dwg" }, null).Count == 0, "sin corredor, el único dibujo");
+
+        // progresivas
+        Ok(ReporteSecciones.Clave("181+400") == ReporteSecciones.Clave(" 181 + 400.00") && ReporteSecciones.Clave("181+400.5") != ReporteSecciones.Clave("181+400") && ReporteSecciones.Clave("ALC-1") != ReporteSecciones.Clave("ALC-10"), "clave de la progresiva");
+        Ok(ReporteSecciones.Texto(181400.0) == "181+400.00" && ReporteSecciones.Texto(5.5) == "0+005.50", "progresiva escrita como número");
+
+        // columnas por título, en cualquier orden
+        var hoja = new object[,]
+        {
+            { "Reporte", null, null, null, null, null },
+            { "Corredor", "Progresiva", "Motivo del estado", "ESTADO", "Longitud 210.A\n(m)", "Área del tramo (m²)" },
+            { "CORR-1", "1+000.00", null, "CONFORME", 10.0, null },
+            { "CORR-1", "1+010.00", "x", "REVISAR", 11.0, 105.0 },
+            { "CORR-1", "1+020.00", "x", "ERROR", null, null },
+            { "CORR-1", "1+030.00", null, "CONFORME", 12.0, 230.0 },
+            { "CORR-1", "1+040.00", "x", "REVISAR", 10.0, 110.0 },
+            { "CORR-1", "1+050.00", "x", "REVISAR", 10.0, 100.0 },
+            { "CORR-1", "1+050.00", "x", "REVISAR", 10.0, 100.0 },
+            { "CORR-2", "1+010.00", "x", "REVISAR", 9.0, 90.0 },
+        };
+        var col = ColumnasSecciones.Buscar((f, k) => hoja[f - 1, k - 1], 10, 6);
+        Ok(col != null && col.Titulos == 2 && col.Corredor == 1 && col.Seccion == 2 && col.Estado == 4 && col.Longitud == 5 && col.Area == 6 && col.Calculado == 0 && col.Ultima == 6, "columnas por título");
+        Ok(ColumnasSecciones.Buscar((f, k) => f == 1 ? "Tema" : null, 3, 3) == null, "otra hoja no es un reporte de secciones");
+        var filas = Enumerable.Range(3, 8).Select(f => FilaSeccion.De(col, f, k => k == 0 ? null : hoja[f - 1, k - 1])).ToList();
+        Ok(filas.Count == 8 && filas[0].Fila == 3 && filas[2].SinMedida && filas[1].Area == 105, "lectura de filas");
+
+        SeccionDibujo M(string id, string est, string usuario, double? l, string coment = "", bool pend = true, string fecha = "2026-12-24 09:00:00.000") =>
+            new SeccionDibujo { App = "MPF", Seccion = id, Estado = usuario.Length > 0 ? usuario : est, Calculado = est, Usuario = usuario, Longitud = l, Comentario = coment, Pendiente = pend, Fecha = fecha };
+        PlanSecciones P(params SeccionDibujo[] s) => ReporteSecciones.Comparar(filas, new[] { new LecturaDibujo { Dibujo = "CORR-1_MTR.dwg", Corredor = "CORR-1", Secciones = s.ToList() } });
+        var p1 = P(M("1+010.00", "REVISAR", "CONFORME", 11.0));
+        Ok(p1.Cambios.Count == 1 && p1.Cambios[0].Fila == 4 && p1.Cambios[0].Tipo == CambioSeccion.Pasar && p1.Cambios[0].Despues == "CONFORME", "solo cambia el estado, en su corredor");
+        var ar = ReporteSecciones.Areas(filas, p1.Cambios);
+        Ok(ar["CONFORME"][0] == 230 && ar["CONFORME"][1] == 335 && ar["REVISAR"][0] - ar["REVISAR"][1] == 105, "área por estado antes y después");
+        Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "ver borde")).Cambios[0].Tipo == CambioSeccion.Atender, "con comentario hay que leerlo");
+        Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.5)).Cambios[0].Tipo == CambioSeccion.Medir, "trazo editado: volver a medir");
+        Ok(P(M("1+020.00", "ERROR", "CONFORME", 0)).Cambios[0].Motivo.Contains("sin longitud"), "CONFORME sin medida");
+        Ok(P(M("1+040.00", "REVISAR", "NO APLICA", 10)).Cambios[0].Tipo == CambioSeccion.Medir, "NO APLICA con medida");
+        Ok(P(M("1+050.00", "REVISAR", "CONFORME", 10), M("9+000.00", "REVISAR", "CONFORME", 10)).SinFila.Count == 2, "fila repetida o inexistente no se toca");
+        Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "", false)).Cambios.Count == 1, "atendida que el Excel no tiene vuelve a salir");
+        Ok(P(M("1+000.00", "CONFORME", "CONFORME", 10.0, "", false)).Cambios.Count == 0, "atendida y ya en el Excel no sale");
+        var sinMarca = P(M("1+000.00", "CONFORME", "", 10.5, "", false, ""), M("1+030.00", "CONFORME", "", 12.0, "", false, ""));
+        Ok(sinMarca.Cambios.Count == 0 && sinMarca.TrazoDistinto.Count == 1, "trazo distinto sin marca");
+        filas[1].Marcada = true; filas[1].Calculado = "REVISAR"; filas[1].Estado = "CONFORME";
+        var q = P(M("1+010.00", "REVISAR", "", 11.0, "", false, ""));
+        Ok(q.Cambios.Count == 1 && q.Cambios[0].Tipo == CambioSeccion.Quitada && q.Cambios[0].Despues == "REVISAR", "marca quitada en el dibujo");
+        var av = ReporteSecciones.Avance(filas, u);
+        Ok(av.Count == 2 && av[0].Corredor == "CORR-1" && av[0].Total == 7 && av[0].PorRevisar == 5 && av[0].Revisadas == 1 && av[0].Porcentaje == 20 && av[0].Dibujo.Length > 0, "avance por corredor");
+        filas[1].Atendido = "Por atender";
+        Ok(ReporteSecciones.Avance(filas, null)[0].Revisadas == 0 && ReporteSecciones.Avance(filas, null)[0].PorAtender == 1, "por atender no cuenta como revisada");
+        Ok(ReporteSecciones.Buscar(filas, null, "1+010.00") == null && ReporteSecciones.Buscar(filas, "corr-2", "1+010")?.Fila == 10, "progresiva repetida en dos corredores");
     }
 
     static void PruebasObjetosYFormato()

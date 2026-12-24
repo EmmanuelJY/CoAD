@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.3.2 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXPORTAR, VMTAYUDA · @datos-dwg diccionario VMT_REVISION
+﻿// VinculosMetrado.Conector · @version 0.4.0 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTAYUDA · @datos-dwg diccionario VMT_REVISION
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.3.2";
+        public const string Version = "0.4.0";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion
@@ -316,14 +316,23 @@ namespace VinculosMetrado
         /// <summary>Pasa los objetos a la aplicación. La aplicación responde enseguida y hace el trabajo después, así AutoCAD no queda esperando.</summary>
         static void Enviar(string accion, List<string> hs)
         {
-            var cuerpo = JsonSerializer.Serialize(new
-            {
-                jsonrpc = "2.0", id = 1, method = "tools/call",
-                @params = new { name = "vmt_desde_cad", arguments = new { accion, handles = hs } },
-            });
             // primero el Excel vinculado (complemento VMX, 7791); la aplicación VMT (7790) solo si Excel no responde.
             // Así un mismo pedido no se procesa dos veces.
-            var destinos = new List<(string nombre, int puerto)> { ("Excel", PuertoExcel()), ("VinculosMetrado", PuertoApp()) };
+            if (!Enviar(new { accion, handles = hs }, hs.Count + " objeto(s) enviados a ", ("Excel", PuertoExcel()), ("VinculosMetrado", PuertoApp())))
+                Plugin.Decir("\nNo está abierto Excel con el complemento de vínculos ni la aplicación VinculosMetrado (VMT). Abre uno de los dos y vuelve a intentarlo.\n");
+        }
+
+        /// <summary>Pide al Excel la fila de una sección. La aplicación VMT no trabaja con la hoja de secciones.</summary>
+        internal static void EnviarSeccion(string dibujo, string app, string seccion)
+        {
+            if (!Enviar(new { accion = "seccion", dibujo, app, seccion }, seccion + ": fila mostrada en ", ("Excel", PuertoExcel())))
+                Plugin.Decir("\nNo se pudo mostrar la fila. Abre el reporte en Excel con el complemento de vínculos 0.5.0 o posterior.\n");
+        }
+
+        /// <summary>Devuelve true si un destino atendió el pedido.</summary>
+        static bool Enviar(object pedido, string hecho, params (string nombre, int puerto)[] destinos)
+        {
+            var cuerpo = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "vmt_desde_cad", arguments = pedido } });
             Foco.Permitir();   // AutoCAD está en primer plano: deja que el destino también pueda traerse al frente
             foreach (var (nombre, puerto) in destinos)
             {
@@ -338,14 +347,14 @@ namespace VinculosMetrado
                         Plugin.Decir("\n" + nombre + ": " + texto + "\n");
                         continue;
                     }
-                    Plugin.Decir("\n" + hs.Count + " objeto(s) enviados a " + nombre + ".\n");
+                    Plugin.Decir("\n" + hecho + nombre + ".\n");
                     // la respuesta trae la ventana del destino: pasa a ser la activa, con el cursor en su centro
                     try { using (var d = JsonDocument.Parse(texto)) Foco.Traer(d.RootElement); } catch { }
-                    return;
+                    return true;
                 }
                 catch (System.Exception) { }
             }
-            Plugin.Decir("\nNo está abierto Excel con el complemento de vínculos ni la aplicación VinculosMetrado (VMT). Abre uno de los dos y vuelve a intentarlo.\n");
+            return false;
         }
 
         // un solo cliente para todos los envíos: sin abrir conexiones nuevas cada vez
@@ -465,6 +474,7 @@ namespace VinculosMetrado
             "\nVMTSEC       Paleta de secciones: recorrer, marcar estado y comentar" +
             "\nVMTSECMARCAR Marca el estado de las secciones designadas" +
             "\nVMTSECIR     Encuadra una sección por su nombre" +
+            "\nVMTSECEXCEL  Va a la fila de la sección en el reporte abierto en Excel" +
             "\nVMTSECEXPORTAR  Guarda las marcas en <dibujo>_REVISION.csv" +
             "\nVMTAYUDA     Esta lista\n");
     }

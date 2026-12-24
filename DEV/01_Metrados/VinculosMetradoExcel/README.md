@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.4.13: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.5.0: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -114,6 +114,35 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 | Doble clic | Selecciona el objeto en AutoCAD. |
 | Esc | Cierra la ventana. |
 
+### Reporte por secciones
+
+Para hojas con una fila por sección, como la hoja `Secciones` de un metrado de perfilado. No usa el análisis de partidas. Necesita el conector VinculosMetrado 0.4.0 y dibujos con recuadros de estado de MetradoPerfilado o PrepMetradoAlc.
+
+- **Qué hoja sirve:** la que tenga títulos **Progresiva** (o Sección, o Alcantarilla), **Estado** y **Longitud…**. **Corredor** y **Área del tramo** se usan si están. Las columnas se buscan por su título, en cualquier orden.
+- **Clave:** corredor + progresiva. `181+400` y `181+400.00` son la misma. Una sección repetida o sin fila no se toca: sale en **Avisos**.
+- **Dibujo de cada corredor:** se busca por nombre entre los abiertos en todos los AutoCAD (`CORR-1` ↔ `CORR-1_MTR.dwg`; `CORR-15` no se confunde). Si no coincide, **Elegir DWG del corredor…** lo fija y queda guardado en el libro, con su ruta.
+
+| Botón | Qué hace |
+|---|---|
+| **Ver sección** | Encuadra en AutoCAD la sección de la fila activa. Si su DWG no está abierto, ofrece abrirlo. |
+| **Siguiente por revisar** | Va a la siguiente fila en REVISAR o ERROR que no has decidido y la encuadra, sin quitarle el foco a Excel. Respeta el filtro de la hoja. |
+| **Cambios y avance** | Lista lo que marcaste en los dibujos abiertos, lo pasa al Excel y muestra el avance por corredor. |
+
+Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD, **Ver en Excel** en la paleta `VMTSEC` va a la fila.
+
+**Cambios.** Cada fila de la lista dice qué hacer:
+
+| Qué hacer | Cuándo | Por defecto |
+|---|---|---|
+| Pasar | Solo cambia el estado y la medida del reporte sigue valiendo. | Se pasa y se da por atendida. |
+| Leer comentario | La marca tiene un comentario, que puede pedir algo más. | Se pasa y queda **Por atender**. |
+| Volver a medir | El trazo cambió más de 0.02 m, es `CONFORME` sin longitud, o `NO APLICA` con longitud. | No se pasa. |
+| Marca quitada | Quitaste en el dibujo una marca que ya estaba en el Excel. | Vuelve al estado calculado. |
+
+**Pasar al Excel** copia antes el libro, con lo que tenga sin guardar, a `_RESPALDO_antes_vinculos_AAAAMMDD` (junto al libro, o en Documentos si el libro está en la nube). Escribe la columna **Estado** y agrega al final **Estado calculado**, **Comentario de la revisión**, **Fecha de la marca** y **Atendido**. No cambia longitudes ni áreas, y el pie muestra cómo queda el área por estado. Excel no puede deshacer esta escritura con Ctrl+Z: para volver atrás está el respaldo. Luego hay que guardar el libro y los dibujos. Si el libro se cierra sin guardar, los cambios vuelven a salir en la lista.
+
+**Avance.** Por corredor: secciones por estado, las que los controles dejaron en REVISAR o ERROR, cuántas de ellas ya decidiste y las que quedan por atender.
+
 ## Cinta de Excel (pestaña Metrados)
 
 | Botón | Qué hace |
@@ -128,6 +157,7 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 | Ir a objetos | Selecciona en AutoCAD los objetos de la celda activa. |
 | Celdas de la selección | Toma lo seleccionado en AutoCAD y salta a la celda que lo usa. |
 | Procesar objetos | Ventana para llevar las medidas a una unidad común, concatenarlas y pasarlas a la fórmula. |
+| Ver sección, Siguiente por revisar, Cambios y avance | Ver [Reporte por secciones](#reporte-por-secciones). |
 | Configuración | Ventana con todas las opciones: tema; al ir a los objetos, si AutoCAD **pasa a ser la ventana activa** y si **el puntero va a su centro**, y si quedan seleccionados; al elegir una celda, resaltar, encuadrar y medir; con pedidos desde AutoCAD, si Excel pasa al frente y si el puntero va a su centro; analizar al abrir, escribir en azul, copia `.vmx.json` y puerto. **Restablecer** vuelve a los valores por defecto y **Abrir excel.json** abre el archivo. |
 | Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir, Analizar al abrir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
 
@@ -136,6 +166,7 @@ Se abre con **Procesar objetos** en la cinta, con **Procesar…** en la sección
 | Comando | Dónde | Qué hace |
 |---|---|---|
 | `VMTCELDAS` | AutoCAD (cinta CoAD) | Envía lo seleccionado. Excel salta a la celda que lo usa. |
+| `VMTSECEXCEL` | AutoCAD (paleta `VMTSEC`) | Va a la fila de la sección en el reporte por secciones. |
 | `VMTAGREGAR` | AutoCAD (cinta CoAD) | Agrega lo seleccionado a la celda activa de Excel como objetos elegidos a mano. |
 | `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
 | `VMX.CAPTURA` | Excel (Alt+F8) | Guarda una imagen del panel completo en `%TEMP%\VMX_panel.png`, para soporte. |
@@ -203,7 +234,13 @@ Los formatos de configuración de cada cliente cambian con sus versiones: si uno
 | `vmt_ir` | Selecciona la celda y, si se pide, sus objetos en AutoCAD. |
 | `vmt_objeto` | Ficha de un objeto: valor extraído, comentario y `estadoRevision` (pasa un objeto Aprobado a Actualizado tras corregir el Excel). `vmt_estado` lista los `cambiosAprobados` y `vmt_celdas` trae las `fichas` con su estado. |
 
-Ninguna herramienta escribe en las celdas: los valores los escribe el usuario con **Escribir confirmadas**. El panel se actualiza al momento con lo que hace Claude.
+| `vmt_secciones_cambios` | Lista lo que el usuario marcó en AutoCAD frente al reporte por secciones, con el área por estado antes y después y el avance. Solo lectura. |
+| `vmt_secciones_aplicar` | Pasa al Excel las secciones indicadas, con respaldo, y las da por atendidas. Pide `confirmado`: el usuario tiene que haber visto la lista. |
+| `vmt_secciones_ir` | Selecciona la fila de una sección y la encuadra en su dibujo. |
+
+**Revisa los cambios.** Con esa frase, Claude llama a `vmt_secciones_cambios`, muestra la lista y, con tu visto bueno, usa `vmt_secciones_aplicar`. Lo que pide volver a medir se corrige antes de pasarlo. Tu estado prevalece sobre el calculado.
+
+Las herramientas del metrado por partidas no escriben en las celdas (la única que escribe es `vmt_secciones_aplicar`): los valores los escribe el usuario con **Escribir confirmadas**. El panel se actualiza al momento con lo que hace Claude.
 
 ## Pruebas
 
@@ -234,6 +271,8 @@ Conservación y MCP (v0.3), probados el 2026-12-18 con una copia del metrado y A
 - Al renombrar la hoja, los vínculos pasan a la hoja nueva.
 - Al guardar queda una sola parte XML y se escribe el `.vmx.json`. Al reabrir, todo sigue en F56 y F59 de la hoja renombrada.
 
+Reporte por secciones (v0.5), 2026-12-24: pasan las 23 comprobaciones de la lógica (columnas, claves, dibujo de cada corredor, cambios, áreas y avance), y con un reporte real de 6747 secciones y 15 corredores todas las claves son únicas y se lee en menos de 0,1 s. Falta probarlo dentro de Excel y AutoCAD.
+
 No probado todavía:
 
 - los clics del usuario en el panel;
@@ -245,7 +284,7 @@ No probado todavía:
 ## Limitaciones
 
 - Solo Excel de 64 bits.
-- Un AutoCAD conectado a la vez.
+- Un AutoCAD conectado a la vez para el metrado por partidas; el reporte por secciones usa todos los abiertos.
 - El análisis lee una copia del libro (`SaveCopyAs`): en libros muy grandes tarda unos segundos.
 - La sugerencia de funciones cubre las funciones habituales del metrado, no todo el catálogo de Excel.
 
@@ -270,6 +309,10 @@ No probado todavía:
 | `src/Escucha.cs` | Recibe los pedidos de la cinta de AutoCAD (`http://localhost:7791/mcp`). |
 | `src/Vmx.cs` | Preferencias, paneles por ventana y ayudas de hilo. |
 | `src/VentanaConfig.cs` | Ventana de Configuración. |
+| `src/HojaSecciones.cs` | Reporte por secciones: lectura de la hoja, dibujo de cada corredor, comparación y escritura con respaldo. |
+| `src/AccionesSecciones.cs` | Ver sección, siguiente por revisar, encuadrar al elegir y pedidos de la paleta `VMTSEC`. |
+| `src/VentanaSecciones.cs` | Ventana Cambios y avance. |
+| `tests/Probar-Secciones.ps1` | Prueba del reporte por secciones en un Excel aparte, con AutoCAD simulado. |
 | `Compilar.ps1`, `Instalar.bat`, `Desinstalar.bat` | Compilación e instalación por usuario. |
 
 El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCad.cs` y `Tema.cs` de la aplicación VMT, sin copiar código.
@@ -278,6 +321,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.5.0 | 2026-12-24 | **Reporte por secciones** vinculado a los recuadros de estado de AutoCAD: ir de la fila al dibujo y del dibujo a la fila, con varios DWG por reporte; pasar estados y comentarios al Excel con respaldo; avance por corredor; y tres herramientas MCP `vmt_secciones_…`. Necesita el conector 0.4.0. |
 | 0.4.13 | 2026-12-20 | **Versión instalada a la vista:** botón **Versión** en la cinta (grupo Opciones) y fila **Versión** en Configuración: versión + commit de la compilación, fecha de compilación, ruta del .xll cargado y versión del conector de AutoCAD conectado, con botón **Copiar**; avisa si el conector es anterior a 0.2.7. **AutoCAD bloqueado:** si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, Ir a objetos y Designar ya no se quedan esperando: se avisa al momento con el motivo y se ofrece **Cancelar comando en AutoCAD** (Esc Esc, solo con comando), **Traer AutoCAD** (pone el cuadro al frente), **Reintentar** o **Esperar y hacerlo luego** (repite el último pedido cuando AutoCAD queda libre, hasta 3 min). Opción en Configuración: **Reintentar cuando AutoCAD quede libre (sin preguntar)**. Al seguir la celda (Encuadrar/Resaltar al elegir) solo se avisa en el panel, sin ventanas. El cuadro de diálogo se detecta con cualquier conector; el comando en curso y Cancelar comando necesitan el conector 0.2.7. |
 | 0.4.12 | 2026-12-20 | **Ventana de Configuración** (botón en la cinta) con todas las opciones. Opciones nuevas: **Pasar a AutoCAD como ventana activa** y **Llevar el puntero al centro de AutoCAD** al ir a los objetos (Designar y Zona siempre traen AutoCAD); **Pasar a Excel como ventana activa** y **Llevar el puntero al centro de Excel** con VMTCELDAS y VMTAGREGAR. **Arreglo:** tras hacer clic en una celda, el cambio de pestaña del panel a veces no respondía (solo la última pestaña usada aceptaba el clic): ahora cambia con el clic, sin depender del foco del teclado. Requiere el conector VinculosMetrado 0.2.6 para no mover el puntero al pasar a Excel. |
 | 0.4.11 | 2026-12-20 | **Armado en texto plano:** lo llevado desde el procesamiento ya no queda vinculado a los objetos y se copia con lo editado a mano. Se inserta en el punto exacto donde quedó el cursor del armado (se muestra debajo). Casilla **Entre paréntesis** en el procesamiento. |
