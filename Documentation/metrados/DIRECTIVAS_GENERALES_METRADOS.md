@@ -224,6 +224,7 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 4. Las capas de estado no se imprimen.
 5. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
 6. Los elementos que recortan una medida (muros, alcantarillas) se buscan en todas las capas del dibujo, no solo en las previstas.
+7. Una instrucción que el usuario deja en una sección se busca en todas las demás antes de aplicarla. Se informa cuántas cambian y cuánto cambia la cantidad.
 
 **Controles mínimos por sección**
 
@@ -257,6 +258,7 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 
 ## Historial
 
+- 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).
 - 2026-12-23: estado `NO APLICA`, alcance por confirmar y búsqueda de recortes en todas las capas (sección 3.6).
 - 2026-12-23: en la sección 3.6 se agrega usar primero la geometría existente, buscándola también en capas ocultas.
 - 2026-12-23: se agrega la directiva 210.A y, en la sección 3.6, las longitudes por sección, las secciones en `ERROR` dentro de un promedio y los datos dudosos de otra partida.

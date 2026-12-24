@@ -52,11 +52,12 @@ La subrasante es el tramo casi horizontal de la **línea inferior** del corredor
 
 | Inclinación | Qué se hace |
 |---|---|
-| Hasta 10 % | Se mide. Cubre el bombeo y el peralte |
-| Más de 10 % y hasta 25 % | Se mide solo si soporta el pavimento, y la sección queda en `REVISAR` |
+| Hasta 15 % | Se mide. Cubre el bombeo y el peralte |
+| Más de 15 % y hasta 25 % | Se mide solo si soporta el pavimento, y la sección queda en `REVISAR` |
 | Más de 25 % | No se mide. Es cuneta o talud |
 
 - Un extremo más inclinado, sin al menos 0.25 m de paquete encima, no es parte del trazo.
+- **Apoyo de cuneta:** el extremo que sube o baja más de 15 % para recibir la cuneta no es perfilado, aunque tenga paquete encima. Se reconoce porque quiebra respecto a la plataforma, mide hasta 1.50 m y termina en el talud. El trazo acaba en el quiebre y queda una nota con los metros quitados.
 - Un quiebre en el eje no corta el trazo: los dos lados del bombeo son uno solo.
 - **No cuentan:** cunetas y su fondo plano, veredas, banquetas de talud, separador central y fondo de excavación de muros o alcantarillas.
 - Si el dibujo tiene un contorno de explanación de otro nivel, se usa el del proyecto (`O-SECC-OBJ-PROY`). El de metrado (`00-MTR-PERF`) se usa solo si falta el del proyecto.
@@ -125,7 +126,8 @@ Los criterios se registran también en un DWG propio, con dos láminas:
 | P07 | Segmento aislado menor de 0.10 m |
 | P08 a P12 | Polilínea incompleta, alta, baja, polilínea inferior y contorno generado |
 | P13, P14 | Sin carpeta asfáltica, y pavimento con líneas sueltas |
-| P15 a P17 | Plataforma lateral, inclinación de 10 a 25 %, sin terreno |
+| P15 a P17 | Plataforma lateral, inclinación de 15 a 25 %, sin terreno |
+| P20 | Apoyo de cuneta |
 
 El dibujo contiene secciones del proyecto: no se sube al repositorio.
 
@@ -143,7 +145,7 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 | La polilínea queda más de 0.25 m por debajo de la subbase | `REVISAR` |
 | No se encuentra un tramo con paquete de pavimento | `ERROR` |
 | No hay línea de terreno | `ERROR` |
-| Inclinación mayor de 10 % en un tramo que soporta pavimento | `REVISAR` |
+| Inclinación mayor de 15 % en un tramo que soporta pavimento | `REVISAR` |
 | Plataforma lateral: intersección, acceso o segunda calzada | `REVISAR`: puede estar ya en el metrado de intersecciones |
 | Muro a menos de 3 m del trazo, sin excavación dibujada | `REVISAR` |
 | Excavación de muro tomada de otra versión del dibujo | `REVISAR` |
@@ -151,6 +153,7 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 | La subrasante llega al borde de la ventana de dibujo | `REVISAR`: puede faltar ancho |
 | El terreno no cubre todo el ancho de la subrasante | `REVISAR` |
 | Dos líneas de terreno en la misma sección | `REVISAR` |
+| Apoyo de cuneta quitado | Nota con los metros quitados, sin cambio de estado |
 | Recorte por muro | Nota con los metros quitados, sin cambio de estado |
 | Sección toda en relleno | Nota, sin cambio de estado |
 | Rótulo de corte en 0.00 y subrasante en corte | Nota, sin cambio de estado: el dato por revisar es de la partida de corte |
@@ -174,11 +177,13 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 - **Plataformas laterales:** si van en el corredor o en el metrado de intersecciones. Hoy se miden y quedan en `REVISAR`.
 - **Tramos sobre puentes:** falta la lista de progresivas para descontarlos.
 - **Muros sin excavación dibujada:** falta el ancho que se quita.
-- **Límites de 10 % y 25 %, y tolerancias de la sección 2** (0.10, 0.05 y 0.25 m): valores propuestos, por confirmar.
+- **Subrasante plana bajo la cuneta:** en muchas secciones la polilínea sigue unos 0.85 m más allá del pavimento, bajo la cuneta, con la misma inclinación. Hoy se mide; falta confirmar si se quita.
+- **Límite de 25 %, ancho de 1.50 m del apoyo de cuneta y tolerancias de la sección 2** (0.10, 0.05 y 0.25 m): valores propuestos, por confirmar.
 - **Salto máximo de 20 m** para promediar sobre una sección sin medida: valor propuesto, por confirmar.
 
 ## Historial
 
+- 2026-12-24: el margen de inclinación sube de 10 a 15 % y el apoyo de cuneta no se mide (secciones 2 y 6). Por indicación del usuario.
 - 2026-12-23: solo cuentan las secciones con carpeta asfáltica; orden de las tres fuentes de la línea; segmentos menores de 0.10 m omitidos; la polilínea incompleta pasa de `ERROR` a observación por confirmar; muros de cualquier capa; dibujo de criterios. Por indicación del usuario. Se agregan el estado `NO APLICA` y la ubicación de secciones por su título.
 - 2026-12-23: el trazo se recorta de la polilínea de subrasante existente, buscada también en capas ocultas. Si no cubre todo el pavimento, la sección es `ERROR` (secciones 2, 4 y 6). Por indicación del usuario.
 - 2026-12-23: la copia `_MTR` pasa a ser el archivo de trabajo (sección 5), por indicación del usuario.
