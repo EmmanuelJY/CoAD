@@ -284,6 +284,7 @@ No probado todavía:
 ## Limitaciones
 
 - Solo Excel de 64 bits.
+- Si otro programa abre Excel por automatización (COM) con el complemento cargado y un libro abierto, el proceso queda vivo y oculto después de `Quit`. Abierto y cerrado por el usuario, termina en unos 3 s.
 - Un AutoCAD conectado a la vez para el metrado por partidas; el reporte por secciones usa todos los abiertos.
 - El análisis lee una copia del libro (`SaveCopyAs`): en libros muy grandes tarda unos segundos.
 - La sugerencia de funciones cubre las funciones habituales del metrado, no todo el catálogo de Excel.

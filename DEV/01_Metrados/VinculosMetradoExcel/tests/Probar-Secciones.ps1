@@ -50,7 +50,10 @@ function Llamar($nombre, $arg = @{}) {
     [pscustomobject]@{ error = [bool]$r.isError; dato = $d; texto = $r.content[0].text }
 }
 
+Add-Type -Namespace Vmx -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);'
 $xl = New-Object -ComObject Excel.Application
+$pidExcel = [uint32]0
+[void][Vmx.Win]::GetWindowThreadProcessId([IntPtr]$xl.Hwnd, [ref]$pidExcel)
 try {
     $xl.Visible = $true
     $xl.DisplayAlerts = $false
@@ -108,9 +111,8 @@ try {
 }
 finally {
     try { foreach ($w in @($xl.Workbooks)) { $w.Close($false) }; $xl.Quit() } catch { }
-    # Excel no termina mientras este proceso conserve alguna referencia (hojas, rangos)
-    $w = $ws = $wb = $xl = $null
-    [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+    # un Excel abierto por automatizacion queda vivo con el complemento cargado (abierto por el usuario, no): se detiene solo el de esta prueba
+    if ($pidExcel) { try { Wait-Process -Id $pidExcel -Timeout 5 -ErrorAction Stop } catch { Stop-Process -Id $pidExcel -Force -ErrorAction SilentlyContinue } }
     Stop-Job $cad; Remove-Job $cad -Force
 }
 Write-Host "$($script:total - $script:fallos)/$($script:total) pruebas correctas · $dir"
