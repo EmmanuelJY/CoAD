@@ -345,7 +345,8 @@ namespace VinculosMetrado
         {
             var l = Elegidas();
             var s = l.Count == 1 ? l[0] : null;
-            tDetalle.Text = l.Count == 0 ? lista.Items.Count + " en la lista. Elige una o pulsa Siguiente para verla en el dibujo."
+            tDetalle.Text = l.Count == 0 && lista.Items.Count == 0 && todas.Count > 0 ? "Ninguna de las " + todas.Count + " secciones cumple el filtro" + (tBuscar.Text.Trim().Length > 0 ? " «" + tBuscar.Text.Trim() + "»" : "") + "."
+                : l.Count == 0 ? lista.Items.Count + " en la lista. Elige una o pulsa Siguiente para verla en el dibujo."
                 : s == null ? l.Count + " secciones elegidas. El estado se aplica a todas."
                 : s.Id + " · " + s.Estado + (s.Marca != null ? " (calculado: " + s.Calculado + ")" : "") + (Rutina.De(s.App).MideLongitud ? " · L=" + (s.Longitud ?? 0).ToString("0.00") + " m" : "") +
                   (s.Motivo.Length > 0 ? "\n" + s.Motivo : "") + (s.Aviso.Length > 0 ? "\n⚠ " + s.Aviso : "") + (s.Marca != null && s.Marca.Respuesta.Length > 0 ? "\nAtendida: " + s.Marca.Respuesta : "");

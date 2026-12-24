@@ -333,7 +333,7 @@ namespace VinculosMetrado
                     using (doc.LockDocument()) r = Atender(doc.Database, l);
                     PaletaSecciones.Refrescar();
                     return r;
-                }, 60000);
+                }, 60000, false);   // con el dibujo bloqueado no hace falta un comando, que en segundo plano no arranca hasta que se toca la ventana
             });
         }
 
@@ -358,7 +358,10 @@ namespace VinculosMetrado
 
         internal static void Encuadrar(Document doc, SeccionLeida s)
         {
-            if (!doc.Database.TileMode) LayoutManager.Current.CurrentLayout = "Model";
+            using (doc.LockDocument())
+                if (!doc.Database.TileMode)
+                    // recién activado el dibujo, LayoutManager puede fallar con eSetFailed; la variable hace lo mismo
+                    try { LayoutManager.Current.CurrentLayout = "Model"; } catch (Autodesk.AutoCAD.Runtime.Exception) { AcCore.SetSystemVariable("TILEMODE", 1); }
             Acciones.Encuadrar(doc.Editor, new Extents3d(new Point3d(s.X0, s.Y0, 0), new Point3d(s.X1, s.Y1, 0)));
         }
 

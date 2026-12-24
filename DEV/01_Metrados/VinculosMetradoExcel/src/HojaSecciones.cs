@@ -246,14 +246,22 @@ namespace VinculosMetradoExcel
                 h = De(Wb, Ws, true); Col = h.Col; Filas = h.Filas;
             });
             var res = cambios.Count + (cambios.Count == 1 ? " fila escrita." : " filas escritas.") + " Respaldo: " + respaldo + ".";
-            return res + await Atender(cambios.Where(c => atendidas.Contains(c) && c.Pendiente).ToList());
+            var sin = new List<CambioSeccion>();
+            res += await Atender(cambios.Where(c => atendidas.Contains(c) && c.Pendiente).ToList(), sin);
+            // lo que el dibujo no registró no puede decir Sí en el Excel
+            if (sin.Count > 0)
+                await Vmx.EnMacro(() => { foreach (var c in sin) ((Excel.Range)Ws.Cells[c.Fila, Col.Atendido]).Value2 = ReporteSecciones.PorAtender; });
+            return res;
         }
 
-        static async Task<string> Atender(List<CambioSeccion> l)
+        /// <summary>sin: recibe las que no quedaron atendidas en su dibujo.</summary>
+        static async Task<string> Atender(List<CambioSeccion> l, List<CambioSeccion> sin)
         {
             if (l.Count == 0) return " Guarda el libro.";
             int n = 0; var avisos = new List<string>();
-            var ab = await Dibujos();
+            Abiertos ab;
+            try { ab = await Dibujos(); }
+            catch (Exception ex) { sin.AddRange(l); return " ⚠ No se marcaron como atendidas en el dibujo: " + ex.Message + " Siguen pendientes. Guarda el libro."; }
             foreach (var g in l.GroupBy(c => c.Dibujo, StringComparer.OrdinalIgnoreCase))
                 try
                 {
@@ -264,10 +272,11 @@ namespace VinculosMetradoExcel
                         secciones = g.Select(c => new { app = c.App, seccion = c.Seccion, fecha = c.Fecha, respuesta = c.Respuesta.Length > 0 ? c.Respuesta : "Pasada al reporte" }).ToList(),
                     }, 60);
                     n += j.GetProperty("atendidas").GetInt32();
-                    int otras = j.GetProperty("marcadasDespues").GetArrayLength() + j.GetProperty("noEncontradas").GetArrayLength();
-                    if (otras > 0) avisos.Add(otras + " marca(s) de " + Path.GetFileName(g.Key) + " cambiaron mientras tanto y siguen pendientes");
+                    var otras = j.GetProperty("marcadasDespues").EnumerateArray().Concat(j.GetProperty("noEncontradas").EnumerateArray()).Select(x => x.GetString()).ToList();
+                    sin.AddRange(g.Where(c => otras.Contains(c.Seccion, StringComparer.OrdinalIgnoreCase)));
+                    if (otras.Count > 0) avisos.Add(otras.Count + " marca(s) de " + Path.GetFileName(g.Key) + " cambiaron mientras tanto y siguen pendientes");
                 }
-                catch (Exception ex) { avisos.Add(Path.GetFileName(g.Key) + ": " + ex.Message + " Sus marcas siguen pendientes"); }
+                catch (Exception ex) { sin.AddRange(g); avisos.Add(Path.GetFileName(g.Key) + ": " + ex.Message + " Sus marcas siguen pendientes"); }
             return " " + n + (n == 1 ? " marca atendida" : " marcas atendidas") + " en el dibujo." + (avisos.Count > 0 ? " ⚠ " + string.Join(". ", avisos) + "." : "") + " Guarda el libro y los dibujos.";
         }
 

@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.5.1: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.5.2: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -272,7 +272,7 @@ Conservación y MCP (v0.3), probados el 2026-12-18 con una copia del metrado y A
 - Al renombrar la hoja, los vínculos pasan a la hoja nueva.
 - Al guardar queda una sola parte XML y se escribe el `.vmx.json`. Al reabrir, todo sigue en F56 y F59 de la hoja renombrada.
 
-Reporte por secciones (v0.5), 2026-12-24: pasan las 23 comprobaciones de la lógica (columnas, claves, dibujo de cada corredor, cambios, áreas y avance), y con un reporte real de 6747 secciones y 15 corredores todas las claves son únicas y se lee en menos de 0,1 s. En Excel 365, con un libro de prueba y AutoCAD simulado (`tests/Probar-Secciones.ps1`), pasan las 19 comprobaciones: cambios, escritura, respaldo, avance e ir en los dos sentidos. Falta probarlo con AutoCAD real y con los botones de la cinta.
+Reporte por secciones (v0.5), 2026-12-24: pasan las 23 comprobaciones de la lógica (columnas, claves, dibujo de cada corredor, cambios, áreas y avance), y con un reporte real de 6747 secciones y 15 corredores todas las claves son únicas y se lee en menos de 0,1 s. En Excel 365, con un libro de prueba y AutoCAD simulado (`tests/Probar-Secciones.ps1`), pasaron 19 comprobaciones: cambios, escritura, respaldo, avance e ir en los dos sentidos. Con AutoCAD 2027 y copias de dibujos y reportes reales (0.5.0 y 0.5.1), pasar marcas cambia solo la fila correcta y conserva longitudes y fórmulas. Falta probar los botones de la cinta.
 
 No probado todavía:
 
@@ -323,6 +323,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.5.2 | 2026-12-24 | Si el dibujo no registra una sección como atendida, la hoja queda en **Por atender** en lugar de **Sí**. |
 | 0.5.1 | 2026-12-24 | Reportes de varias partidas (210.A y 201.B) sobre los mismos dibujos: cada uno toma solo las marcas de la suya. Necesita el conector 0.4.1 para la 201.B. |
 | 0.5.0 | 2026-12-24 | **Reporte por secciones** vinculado a los recuadros de estado de AutoCAD: ir de la fila al dibujo y del dibujo a la fila, con varios DWG por reporte; pasar estados y comentarios al Excel con respaldo; avance por corredor; y tres herramientas MCP `vmt_secciones_…`. Necesita el conector 0.4.0. |
 | 0.4.13 | 2026-12-20 | **Versión instalada a la vista:** botón **Versión** en la cinta (grupo Opciones) y fila **Versión** en Configuración: versión + commit de la compilación, fecha de compilación, ruta del .xll cargado y versión del conector de AutoCAD conectado, con botón **Copiar**; avisa si el conector es anterior a 0.2.7. **AutoCAD bloqueado:** si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, Ir a objetos y Designar ya no se quedan esperando: se avisa al momento con el motivo y se ofrece **Cancelar comando en AutoCAD** (Esc Esc, solo con comando), **Traer AutoCAD** (pone el cuadro al frente), **Reintentar** o **Esperar y hacerlo luego** (repite el último pedido cuando AutoCAD queda libre, hasta 3 min). Opción en Configuración: **Reintentar cuando AutoCAD quede libre (sin preguntar)**. Al seguir la celda (Encuadrar/Resaltar al elegir) solo se avisa en el panel, sin ventanas. El cuadro de diálogo se detecta con cualquier conector; el comando en curso y Cancelar comando necesitan el conector 0.2.7. |

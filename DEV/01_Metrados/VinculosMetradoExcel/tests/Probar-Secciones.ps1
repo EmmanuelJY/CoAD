@@ -29,6 +29,7 @@ $cad = Start-Job -ArgumentList $PuertoCad, $registro -ScriptBlock {
             '/api/secciones' { @{ dibujo = $dwg; secciones = $sec } }
             '/api/secciones/ir' { $q = $t | ConvertFrom-Json; @{ ok = $true; dibujo = $dwg; seccion = ($sec | Where-Object { $_.seccion -eq $q.seccion }); hwnd = 0 } }
             '/api/secciones/atender' {
+                if ($t -match '1\+030\.00') { @{ error = 'AutoCAD no respondio (simulado)' }; break }
                 $n = 0; foreach ($p in ($t | ConvertFrom-Json).secciones) { foreach ($s in $sec) { if ($s.seccion -eq $p.seccion -and $s.fecha -eq $p.fecha) { $s.pendiente = $false; $s.respuesta = $p.respuesta; $n++ } } }
                 @{ atendidas = $n; noEncontradas = @(); marcadasDespues = @() }
             }
@@ -99,6 +100,9 @@ try {
     Ok ($c.Count -eq 2 -and $c[0].seccion -eq '1+020.00' -and $c[1].seccion -eq '1+030.00') 'la atendida ya no sale'
     $av = @($p.dato.avance) | Where-Object { $_.corredor -eq 'CORR-1' }
     Ok ($av.porRevisar -eq 3 -and $av.revisadas -eq 1 -and $av.porAtender -eq 1) 'avance del corredor'
+
+    $a = Llamar 'vmt_secciones_aplicar' @{ confirmado = $true; secciones = @(@{ corredor = 'CORR-1'; seccion = '1+030.00'; fecha = $c[1].fecha }) }
+    Ok ($ws.Range('C5').Value2 -eq 'CONFORME' -and $ws.Range('K5').Value2 -eq 'Por atender' -and "$($a.dato.resultado)" -match 'siguen pendientes') 'si AutoCAD no la registra, el Excel no dice atendida'
 
     $r = Llamar 'vmt_desde_cad' @{ accion = 'seccion'; dibujo = 'C:\prueba\CORR-1_MTR.dwg'; app = 'MPF'; seccion = '1+030.00' }
     Start-Sleep 1
