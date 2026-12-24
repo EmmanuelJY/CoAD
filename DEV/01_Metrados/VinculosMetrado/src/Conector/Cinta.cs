@@ -95,6 +95,8 @@ namespace VinculosMetrado
             src.Items.Add(col3);
             src.Items.Add(Boton("Estado del\nobjeto", "VMTESTADO", "Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca.", Icono("✔", Verde), true));
 
+            src.Items.Add(Boton("Secciones", "VMTSEC", "Paleta para recorrer las secciones con recuadro CONFORME, REVISAR o ERROR, cambiar su estado y dejar comentarios.", Icono("▣", Ambar), true));
+
             tab.Panels.Add(new RibbonPanel { Source = src });
             Vigilante.RefrescarPronto();
         }

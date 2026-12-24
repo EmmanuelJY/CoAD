@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-23.
+Actualizado: 2026-12-24.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -13,8 +13,8 @@ Actualizado: 2026-12-23.
 | [NomCapas](DEV/01_Metrados/NomCapas) | LISP | v2 | sin-probar | `NC` | `NCAPA`, `NCCODIGO`, `NCLISTA`, `NCMETRAR`… | Crea, valida y migra capas segun la norma de nomenclatura de capas para metrados viales. |
 | [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.4.11 | beta | `VMX` | `Pestana Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia, historial de notas por celda con markdown (una entrada por revision) e indice de partidas con avance, diferencias y notas (doble clic para ir); guarda reglas, avance y notas dentro del libro. Ventana Procesar objetos: unidad comun, concatenar con + u otro signo, formato e insertar en la formula. Anclas (nombres ocultos) para que reglas, notas y avance sigan a su celda; analisis automatico; espejo .vmx.json; servidor MCP en :7791 para que Claude proponga vinculos sin escribir celdas. |
 | [EstadosCAD](DEV/01_Metrados/EstadosCAD) | Plugin .NET | 1.0.0 | estable | `EST` | `ESTADOS`, `ESTTODO`, `ESTPROCESO`, `ESTCOMPLETO`… | Paleta acoplable para clasificar objetos en grupos con estados To Do / Process / Complete guardados en el DWG. |
-| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.2.5 | sin-probar | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. |
-| [MetradoPerfilado](DEV/01_Metrados/MetradoPerfilado) | LISP | 1.1 | beta | `MPF` | `MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`… | Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. |
+| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.3.0 | sin-probar | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para marcar secciones y cambiar su recuadro de estado. |
+| [MetradoPerfilado](DEV/01_Metrados/MetradoPerfilado) | LISP | 1.2 | beta | `MPF` | `MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`… | Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. |
 
 ### 02 Geologia: Leyendas y codigos geologicos
 
@@ -38,7 +38,7 @@ Actualizado: 2026-12-23.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
-| [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 2.0 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMAMETRADO`… | Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas. |
+| [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 2.1 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMAMETRADO`… | Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas. |
 | [Alcantarillas](DEV/04_Obras_de_arte/Alcantarillas) | coleccion | — | sin-probar | — | `RELLALC3`, `HTN`, `EXTTN`, `COMPEMBO`… | Juego de rutinas para secciones de alcantarillas: TN, emboquillado, cabezal, rellenos, guias y sombreados por tramos. |
 | [SeccionesPerfil](DEV/04_Obras_de_arte/SeccionesPerfil) | LISP | — | sin-probar | — | `TRSP` | Recorta mallas de perfil (00-MTR-PERF) contra el terreno natural (00-TN) y lineas de corte (00-MTR-M). |
 

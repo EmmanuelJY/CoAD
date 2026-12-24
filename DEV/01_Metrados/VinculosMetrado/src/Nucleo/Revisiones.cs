@@ -1,0 +1,171 @@
+// Revisión de secciones por el usuario: la marca (estado, comentario, pendiente o atendida) y los textos del recuadro.
+// Sin AutoCAD, para poder probarlo aparte. La guarda en el DWG el conector (Secciones.cs).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace VinculosMetrado
+{
+    /// <summary>Estados de una sección (directiva general de metrados, 3.6) y su capa.</summary>
+    public static class EstadoSeccion
+    {
+        public const string Conforme = "CONFORME", Revisar = "REVISAR", Error = "ERROR";
+        public static readonly string[] Todos = { Conforme, Revisar, Error };
+
+        /// <summary>Nombre canónico; "" si no es un estado.</summary>
+        public static string Normalizar(string s)
+        {
+            s = (s ?? "").Trim().ToUpperInvariant();
+            return s.StartsWith("CONF") ? Conforme : s.StartsWith("REV") ? Revisar : s.StartsWith("ERR") ? Error : "";
+        }
+
+        public static string Capa(string estado) =>
+            estado == Conforme ? "95-EMET-CONF" : estado == Revisar ? "95-EMET-REV" : estado == Error ? "95-EMET-ERR" : "";
+
+        public static string DeCapa(string capa) => Todos.FirstOrDefault(e => string.Equals(Capa(e), capa, StringComparison.OrdinalIgnoreCase)) ?? "";
+        public static short Color(string estado) => estado == Conforme ? (short)3 : estado == Revisar ? (short)30 : (short)1;
+
+        static readonly Regex Palabra = new Regex(@"\b(CONFORME|REVISAR|ERROR)\b", RegexOptions.Compiled);
+
+        /// <summary>El texto es el rótulo principal de la sección: empieza por su nombre y trae un estado escrito.</summary>
+        public static bool EsRotulo(string texto, string id)
+        {
+            texto = (texto ?? "").TrimStart();
+            return !string.IsNullOrEmpty(id) && texto.StartsWith(id, StringComparison.OrdinalIgnoreCase) &&
+                   (texto.Length == id.Length || char.IsWhiteSpace(texto[id.Length])) && Palabra.IsMatch(texto, id.Length);
+        }
+
+        public static string EnRotulo(string texto) { var m = Palabra.Match(texto ?? ""); return m.Success ? m.Value : ""; }
+        public static string CambiarRotulo(string texto, string estado) => Palabra.Replace(texto ?? "", estado, 1);
+    }
+
+    /// <summary>Lo que el usuario decidió o pidió sobre una sección. Se guarda en el DWG, aparte del recuadro.</summary>
+    public sealed class MarcaSeccion
+    {
+        public string App = "";              // MPF (perfilado) o PMA (alcantarillas)
+        public string Id = "";               // progresiva o alcantarilla
+        public string Estado = "";           // estado que decide el usuario; "" = solo dejó un comentario
+        public string Calculado = "";        // estado que tenía el recuadro antes de la primera marca, o el del último recálculo
+        public string Comentario = "";
+        public bool Pendiente = true;        // falta pasarla al reporte
+        public double Fecha;                 // fecha OLE de la última marca
+        public double Atendida;              // fecha OLE en que se pasó al reporte
+        public string Respuesta = "";        // qué se hizo al atenderla
+
+        /// <summary>
+        /// Registra lo que marca el usuario. estado null = no cambia el estado; comentario null = no cambia el comentario.
+        /// actual: estado del recuadro antes de marcar.
+        /// </summary>
+        public void Marcar(string estado, string comentario, string actual, DateTime cuando)
+        {
+            if (Calculado.Length == 0) Calculado = EstadoSeccion.Normalizar(actual);
+            if (estado != null) Estado = EstadoSeccion.Normalizar(estado);
+            if (comentario != null) Comentario = Limpio(comentario);
+            Pendiente = true; Fecha = cuando.ToOADate(); Atendida = 0; Respuesta = "";
+        }
+
+        public void Atender(string respuesta, DateTime cuando) { Pendiente = false; Atendida = cuando.ToOADate(); Respuesta = Limpio(respuesta); }
+
+        public static string Limpio(string s) => Regex.Replace(s ?? "", @"\s+", " ").Trim();
+
+        /// <summary>Clave en el diccionario del DWG: solo letras, números, guion y guion bajo, distinta para cada sección.</summary>
+        public static string Clave(string app, string id)
+        {
+            var sb = new StringBuilder(app).Append('_');
+            foreach (var ch in (id ?? "").ToUpperInvariant())
+                if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-') sb.Append(ch);
+                else sb.Append('_').Append(((int)ch).ToString("X", CultureInfo.InvariantCulture)).Append('_');
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>Una sección del dibujo con su recuadro y, si la hay, la marca del usuario.</summary>
+    public sealed class SeccionLeida
+    {
+        public string App { get; set; } = "";
+        public string Id { get; set; } = "";
+        public string Estado { get; set; } = "";        // el del recuadro (por su capa)
+        public string Rotulo { get; set; } = "";        // el escrito en el rótulo
+        public string Motivo { get; set; } = "";
+        public double? Longitud { get; set; }           // suma de trazos (solo MPF)
+        public string Recuadro { get; set; } = "";      // handle
+        public double X0, Y0, X1, Y1;
+        public MarcaSeccion Marca;
+
+        public string Calculado => Marca != null && Marca.Calculado.Length > 0 ? Marca.Calculado : Estado;
+        public bool Pendiente => Marca != null && Marca.Pendiente;
+        /// <summary>Tiene un trazo medible, o es de una rutina que no mide longitudes.</summary>
+        public bool SinMedida => App == "MPF" && (Longitud ?? 0) < 1e-6;
+
+        /// <summary>El recuadro se cambió a mano, sin pasar por VMTSECMARCAR: capa y rótulo no dicen lo mismo, o no es lo que decidió el usuario.</summary>
+        public string Aviso
+        {
+            get
+            {
+                if (Recuadro.Length == 0) return "La marca no tiene recuadro en el dibujo";
+                if (Estado.Length == 0) return "El recuadro no está en una capa de estado";
+                if (Rotulo.Length > 0 && Rotulo != Estado) return "La capa dice " + Estado + " y el rótulo " + Rotulo;
+                if (Marca != null && Marca.Estado.Length > 0 && Marca.Estado != Estado) return "El usuario marcó " + Marca.Estado + " y el recuadro dice " + Estado;
+                if (Marca != null && Marca.Estado == EstadoSeccion.Conforme && SinMedida) return "CONFORME sin longitud medida";
+                return "";
+            }
+        }
+
+        public object ParaApi() => new
+        {
+            app = App, seccion = Id, estado = Estado, calculado = Calculado, usuario = Marca?.Estado ?? "", comentario = Marca?.Comentario ?? "",
+            pendiente = Pendiente, fecha = Fecha(Marca?.Fecha), atendida = Fecha(Marca?.Atendida), respuesta = Marca?.Respuesta ?? "",
+            motivo = Motivo, longitud = Longitud == null ? (double?)null : Math.Round(Longitud.Value, 4), recuadro = Recuadro, aviso = Aviso,
+        };
+
+        public static string Fecha(double? f) => f == null || f.Value <= 0 ? "" : DateTime.FromOADate(f.Value).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    public static class Revisiones
+    {
+        /// <summary>Filtro de la paleta: Por revisar (sin decidir por el usuario y no CONFORME), Pendientes, Marcadas, un estado o Todas; y un texto.</summary>
+        public static List<SeccionLeida> Filtrar(IEnumerable<SeccionLeida> l, string vista, string texto)
+        {
+            texto = Analizador.Normal(texto);
+            return l.Where(s =>
+            {
+                bool v = vista == "Por revisar" ? s.Estado != EstadoSeccion.Conforme && s.Marca == null || s.Aviso.Length > 0
+                       : vista == "Pendientes" ? s.Pendiente
+                       : vista == "Marcadas" ? s.Marca != null
+                       : EstadoSeccion.Todos.Contains(vista) ? s.Estado == vista : true;
+                return v && (texto.Length == 0 || Analizador.Normal(s.Id + " " + s.Motivo + " " + s.Marca?.Comentario).Contains(texto));
+            }).ToList();
+        }
+
+        /// <summary>Orden natural: 2 antes que 10, y las progresivas por su valor.</summary>
+        public static int Comparar(string a, string b)
+        {
+            var ra = Regex.Matches(a ?? "", @"\d+|\D+"); var rb = Regex.Matches(b ?? "", @"\d+|\D+");
+            for (int i = 0; i < Math.Min(ra.Count, rb.Count); i++)
+            {
+                int c = long.TryParse(ra[i].Value, out long x) && long.TryParse(rb[i].Value, out long y)
+                    ? x.CompareTo(y) : string.Compare(ra[i].Value, rb[i].Value, StringComparison.OrdinalIgnoreCase);
+                if (c != 0) return c;
+            }
+            return ra.Count.CompareTo(rb.Count);
+        }
+
+        static string Csv(string s) { s = s ?? ""; return s.IndexOfAny(new[] { ';', '"', '\n', '\r' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s; }
+
+        /// <summary>Marcas y avisos del dibujo, una fila por sección.</summary>
+        public static string Informe(IEnumerable<SeccionLeida> l, string dibujo)
+        {
+            var sb = new StringBuilder("Dibujo;Rutina;Seccion;Estado del recuadro;Estado calculado;Estado del usuario;Comentario;Pendiente;Fecha;Atendida;Respuesta;Motivo;Longitud (m);Aviso\r\n");
+            foreach (var s in l.Where(x => x.Marca != null || x.Aviso.Length > 0))
+                sb.Append(string.Join(";", new[]
+                {
+                    dibujo, s.App, s.Id, s.Estado, s.Calculado, s.Marca?.Estado, s.Marca?.Comentario, s.Pendiente ? "Si" : "No", SeccionLeida.Fecha(s.Marca?.Fecha),
+                    SeccionLeida.Fecha(s.Marca?.Atendida), s.Marca?.Respuesta, s.Motivo, s.Longitud?.ToString("0.0000", CultureInfo.InvariantCulture), s.Aviso,
+                }.Select(Csv))).Append("\r\n");
+            return sb.ToString();
+        }
+    }
+}

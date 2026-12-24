@@ -1,4 +1,4 @@
-# MetradoPerfilado v1.1: trazos y marcos de estado de la partida 210.A en secciones transversales
+# MetradoPerfilado v1.2: trazos y marcos de estado de la partida 210.A en secciones transversales
 
 ## Qué hace
 
@@ -24,7 +24,11 @@ La rutina **no calcula** el trazo: dibuja y vuelve a medir lo que trae el archiv
 **Corregir un `_MTR.dwg` ya dibujado**
 
 1. Abre el dibujo, usa `MPFCAMBIA` y elige su archivo `_CAMBIOS.txt`.
-2. Solo se reemplazan las secciones de ese archivo. Una sección editada a mano no se toca: se informa.
+2. Solo se reemplazan las secciones de ese archivo. Una sección editada a mano no se toca: se informa. Tampoco una con marca de revisión pendiente.
+
+**Marcas de revisión**
+
+Con la paleta `VMTSEC` de [VinculosMetrado](../VinculosMetrado/README.md) se cambia el estado de una sección y se deja un comentario. Ese estado manda: `MPFCAMBIA` dibuja la sección con él y anota en la marca el que dan los controles. También cuenta como editada a mano una sección cuyo recuadro está en una capa de estado distinta a la de su rótulo.
 
 ## Comandos
 
@@ -64,6 +68,7 @@ Texto ASCII, una línea por sección, campos separados por `;`. El modelo está 
 | 8 | Motivos |
 | 9 | Notas |
 | 10 | Solo en `_CAMBIOS.txt`: longitud anterior (m). Si el dibujo mide otra cosa, la sección se editó a mano |
+| 11 | Solo en `_CAMBIOS.txt`, opcional: `ATENDER` reemplaza la sección aunque su marca siga pendiente |
 
 Si el marco no existe o cambió de posición (0.002 m), la sección se omite y se informa.
 
@@ -77,7 +82,10 @@ Si el marco no existe o cambió de posición (0.002 m), la sección se omite y s
 
 AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado, reemplazo de secciones y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
 
+Lo que agrega la versión 1.2 (lectura de marcas) **no se ha probado en AutoCAD**.
+
 ## Historial
 
+- 1.2 (2026-12-24): `MPFCAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano.
 - 1.1 (2026-12-23): `MPFCAMBIA` reemplaza solo las secciones que cambiaron.
 - 1.0 (2026-12-23): versión inicial.

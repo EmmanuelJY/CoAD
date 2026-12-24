@@ -2,11 +2,11 @@
 ;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta MetradoPerfilado
-;;; @version     1.1 2026-12-23
+;;; @version     1.2 2026-12-24
 ;;; @prefijo     MPF
 ;;; @comandos    MPF, MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA
 ;;; @requiere    (nada)
-;;; @datos-dwg   XDATA "MPF" en los objetos creados
+;;; @datos-dwg   XDATA "MPF" en los objetos creados; lee las marcas del diccionario VMT_REVISION
 ;;; @probado     ver README.md
 ;;; ---------------------------------------------------------------------
 ;;; Dibuja el metrado de la partida 210.A (perfilado y compactado en zona
@@ -15,12 +15,13 @@
 ;;;   - un recuadro por seccion con su estado: CONFORME, REVISAR o ERROR
 ;;;   - la longitud, el motivo y las notas debajo del recuadro
 ;;; No modifica ni borra objetos que no haya creado la rutina.
+;;; Si el usuario marco una seccion (paleta VMTSEC), se dibuja con su estado.
 ;;;
 ;;; Uso: APPLOAD -> MetradoPerfilado.lsp -> MPF (dibujo abierto)
 ;;;      o MPFLOTE (carpeta completa, sobre copias *_MTR.dwg)
 ;;; =====================================================================
 (vl-load-com)
-(setq *MPF:VERSION* "1.1 2026-12-23")
+(setq *MPF:VERSION* "1.2 2026-12-24")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *MPF:CAPA* "02-PERF")            ; trazos de la partida 210.A
 (setq *MPF:CAPA-MARCO* "LOTE_MARCOS")  ; marcos de seccion del dibujo
@@ -41,7 +42,7 @@
 (defun MPF:doc () (vla-get-ActiveDocument (vlax-get-acad-object)))
 (defun MPF:arr (l) (vlax-make-variant (vlax-safearray-fill (vlax-make-safearray vlax-vbDouble (cons 0 (1- (length l)))) l)))
 (defun MPF:leer (f / h l r c)
-  ;; ((prog estado handle (x0 y0 x1 y1) long (trazo ...) motivo nota long-anterior) ...)
+  ;; ((prog estado handle (x0 y0 x1 y1) long (trazo ...) motivo nota long-anterior atender) ...)
   (if (setq h (open f "r"))
     (progn
       (while (setq l (read-line h))
@@ -50,7 +51,7 @@
           (setq r (cons (list (nth 1 c) (nth 2 c) (nth 3 c) (MPF:nums (nth 4 c)) (atof (nth 5 c))
                               (if (= (nth 6 c) "") nil
                                 (mapcar '(lambda (tr) (apply 'append (mapcar 'MPF:nums (MPF:partir tr " ")))) (MPF:partir (nth 6 c) "|")))
-                              (nth 7 c) (nth 8 c) (if (nth 9 c) (atof (nth 9 c)))) r))))
+                              (nth 7 c) (nth 8 c) (if (nth 9 c) (atof (nth 9 c))) (nth 10 c)) r))))
       (close h)))
   (reverse r))
 (defun MPF:capas (doc / ls o)
@@ -107,12 +108,48 @@
   (if (/= (nth 7 s) "")
     (progn (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g (if (/= (nth 6 s) "") 5.0 2.0))) (nth 7 s) (- (nth 2 b) (nth 0 b)) "90-ETQ" (car s) "NOTA") (setq n (1+ n))))
   n)
-(defun MPF:dibujar (doc dat / ms n mal)
+;;; ---------------- MARCAS DEL USUARIO (paleta VMTSEC de VinculosMetrado) ----------------
+(defun MPF:marcas (doc / d ty va i r l)
+  ;; diccionario VMT_REVISION del dibujo: ((seccion estado-del-usuario pendiente xrecord) ...)
+  (setq d (vl-catch-all-apply 'vla-Item (list (vla-get-Dictionaries doc) "VMT_REVISION")))
+  (if (not (vl-catch-all-error-p d))
+    (vlax-for x d
+      (setq ty nil va nil)
+      (vl-catch-all-apply 'vla-GetXRecordData (list x 'ty 'va))
+      (if (and ty va)
+        (progn
+          (setq l (mapcar '(lambda (a b) (cons a (vlax-variant-value b))) (vlax-safearray->list ty) (vlax-safearray->list va)))
+          (if (= (cdr (assoc 1 l)) "MPF")
+            (setq r (cons (list (cdr (assoc 2 l)) (cond ((cdr (assoc 3 l))) ("")) (/= (cond ((cdr (assoc 70 l))) (0)) 0) x) r)))))))
+  r)
+(defun MPF:calculado (x est / ty va i)
+  ;; anota en la marca el estado que dan los controles, sin tocar el que decidio el usuario
+  (vla-GetXRecordData x 'ty 'va)
+  (setq i (vl-position 4 (vlax-safearray->list ty)))
+  (if i (progn (vlax-safearray-put-element va i (vlax-make-variant est vlax-vbString)) (vla-SetXRecordData x ty va))))
+(defun MPF:con-marca (s ms / m)
+  ;; el estado del usuario manda; el calculado queda anotado en su marca
+  (if (and (setq m (assoc (car s) ms)) (/= (cadr m) ""))
+    (progn (MPF:calculado (cadddr m) (cadr s)) (cons (car s) (cons (cadr m) (cddr s))))
+    s))
+(defun MPF:retocadas (doc / x r e t1)
+  ;; secciones cuyo recuadro se cambio a mano: su capa no dice lo mismo que el rotulo
+  (foreach o (MPF:mios doc)
+    (setq x (MPF:xd o))
+    (cond
+      ((= (caddr x) "ESTADO") (setq e (cons (cons (cadr x) (strcase (vla-get-Layer o))) e)))
+      ((= (caddr x) "ROTULO") (setq t1 (cons (cons (cadr x) (vla-get-TextString o)) t1)))))
+  (foreach a e
+    (if (and (setq x (car (vl-remove-if-not '(lambda (z) (= (cdr z) (cdr a))) *MPF:ESTADOS*))) (assoc (car a) t1))
+      (if (not (vl-string-search (strcat " " (car x) " ") (cdr (assoc (car a) t1)))) (setq r (cons (car a) r)))
+      (setq r (cons (car a) r))))
+  r)
+(defun MPF:dibujar (doc dat / ms n mal marcas)
   ;; devuelve (objetos (progresivas omitidas))
-  (setq ms (vla-get-ModelSpace doc) n 0)
+  (setq ms (vla-get-ModelSpace doc) n 0 marcas (MPF:marcas doc))
   (MPF:capas doc)
   (foreach s dat
-    (if (MPF:marco-igual doc s) (setq n (+ n (MPF:seccion ms s))) (setq mal (cons (car s) mal))))
+    (if (MPF:marco-igual doc s) (setq n (+ n (MPF:seccion ms (MPF:con-marca s marcas)))) (setq mal (cons (car s) mal))))
   (list n (reverse mal)))
 (defun MPF:medir (doc / r a x)
   ;; ((progresiva . suma de trazos) ...)
@@ -158,19 +195,22 @@
         (progn (if (findfile out) (vl-file-delete out)) (strcat "ERROR, sin copia: " (vl-catch-all-error-message r)))
         r))))
 ;;; ---------------- CAMBIOS: reemplaza solo las secciones que trae el archivo ----------------
-(defun MPF:cambiar (doc dat / l med a mano faltan bien r)
+(defun MPF:cambiar (doc dat / l med a mano faltan bien r marcas pend ret)
   ;; el campo 10 de los datos es la longitud anterior: si el dibujo mide otra cosa, la seccion
-  ;; se edito a mano y no se toca. Devuelve (objetos (sin marco) (editadas a mano))
-  (setq l (MPF:mios doc) med (MPF:medir doc))
+  ;; se edito a mano y no se toca. Tampoco si el usuario la marco y sigue pendiente, salvo que
+  ;; el campo 11 sea ATENDER. Devuelve (objetos (sin marco) (editadas a mano) (con marca pendiente))
+  (setq l (MPF:mios doc) med (MPF:medir doc) marcas (MPF:marcas doc) ret (MPF:retocadas doc))
   (foreach s dat
     (setq a (cdr (assoc (car s) med)))
     (cond
       ((not (MPF:marco-igual doc s)) (setq faltan (cons (car s) faltan)))
       ((and a (nth 8 s) (> (abs (- a (nth 8 s))) *MPF:TOL-L*)) (setq mano (cons (car s) mano)))
+      ((member (car s) ret) (setq mano (cons (car s) mano)))
+      ((and (caddr (assoc (car s) marcas)) (/= (nth 9 s) "ATENDER")) (setq pend (cons (car s) pend)))
       (T (setq bien (cons s bien)))))
   (foreach o l (if (assoc (cadr (MPF:xd o)) bien) (vla-Delete o)))
   (setq r (MPF:dibujar doc (reverse bien)))
-  (list (car r) (reverse faltan) (reverse mano)))
+  (list (car r) (reverse faltan) (reverse mano) (reverse pend)))
 (defun MPF:cambia-lote (dwg dat / dbx r tmp med ok)
   ;; aplica los cambios en un _MTR.dwg que no esta abierto. Guarda aparte y solo entonces reemplaza
   (setq tmp (strcat (vl-filename-directory dwg) "\\" (vl-filename-base dwg) "_nuevo.dwg"))
@@ -192,7 +232,7 @@
         ((not (vl-file-delete dwg)) (strcat "no se pudo reemplazar; el resultado quedo en " tmp))
         ((not (vl-file-rename tmp dwg)) (strcat "no se pudo renombrar " tmp))
         (T (strcat (itoa (length dat)) " secciones, " (itoa (car r)) " objetos, " (itoa (length (cadr r))) " sin marco, "
-                   (itoa (length (caddr r))) " editadas a mano sin tocar, " (itoa med) " longitudes distintas"))))))
+                   (itoa (length (caddr r))) " editadas a mano sin tocar, " (itoa (length (cadddr r))) " con marca pendiente sin tocar, " (itoa med) " longitudes distintas"))))))
 ;;; ---------------- COMANDOS ----------------
 (defun c:MPF (/ f dat r)
   (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
@@ -222,8 +262,8 @@
     (if (MPF:confirmar (strcat "\nReemplazar " (itoa (length dat)) " secciones?" ))
       (progn
         (setq r (MPF:con-undo '(MPF:cambiar (MPF:doc) dat)))
-        (princ (strcat "\n" (itoa (car r)) " objetos creados. Sin marco: " (itoa (length (cadr r))) ". Editadas a mano, sin tocar: " (itoa (length (caddr r))) "."))
-        (foreach x (append (cadr r) (caddr r)) (princ (strcat " " x))))))
+        (princ (strcat "\n" (itoa (car r)) " objetos creados. Sin marco: " (itoa (length (cadr r))) ". Editadas a mano, sin tocar: " (itoa (length (caddr r))) ". Con marca pendiente, sin tocar: " (itoa (length (cadddr r))) "."))
+        (foreach x (append (cadr r) (caddr r) (cadddr r)) (princ (strcat " " x))))))
   (princ))
 (defun c:MPFCONTROL (/ f dat r)
   (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))

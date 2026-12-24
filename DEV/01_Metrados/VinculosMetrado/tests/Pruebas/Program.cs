@@ -30,8 +30,42 @@ static class Program
         PruebasCatalogoYMotor();
         PruebasJsonYReubicar();
         PruebasObjetosYFormato();
+        PruebasRevisiones();
         Console.WriteLine($"{total - fallos}/{total} pruebas correctas");
         return fallos == 0 ? 0 : 1;
+    }
+
+    static void PruebasRevisiones()
+    {
+        var rot = "222+340.00   CONFORME   210.A  L=4.29 m";
+        Ok(EstadoSeccion.EsRotulo(rot, "222+340.00") && !EstadoSeccion.EsRotulo(rot, "222+340.0") && !EstadoSeccion.EsRotulo("501.E 62.96 m3 CONFORME", "ALC-1"), "rótulo principal de la sección");
+        Ok(!EstadoSeccion.EsRotulo("ALC-10  REVISAR", "ALC-1") && EstadoSeccion.EsRotulo("ALC-1  REVISAR", "ALC-1"), "ALC-1 no es ALC-10");
+        Ok(EstadoSeccion.CambiarRotulo(rot, "ERROR") == "222+340.00   ERROR   210.A  L=4.29 m", "cambia solo el estado del rótulo");
+        Ok(EstadoSeccion.Todos.All(e => EstadoSeccion.DeCapa(EstadoSeccion.Capa(e)) == e) && EstadoSeccion.DeCapa("0") == "", "estado y capa");
+        Ok(MarcaSeccion.Clave("MPF", "222+340.00") == "MPF_222_2B_340_2E_00" && MarcaSeccion.Clave("MPF", "1+2") != MarcaSeccion.Clave("MPF", "1_2"), "clave del diccionario");
+
+        var t0 = new DateTime(2026, 12, 24, 9, 0, 0);
+        var m = new MarcaSeccion { App = "MPF", Id = "1+000.00" };
+        m.Marcar("Conforme", "ok\n  visto", "ERROR", t0);
+        Ok(m.Estado == "CONFORME" && m.Calculado == "ERROR" && m.Pendiente && m.Comentario == "ok visto", "marca nueva");
+        m.Atender("Pasada al Excel", t0.AddHours(1));
+        Ok(!m.Pendiente && m.Atendida > m.Fecha, "marca atendida");
+        m.Marcar("Revisar", null, "CONFORME", t0.AddHours(2));
+        Ok(m.Pendiente && m.Estado == "REVISAR" && m.Calculado == "ERROR" && m.Comentario == "ok visto" && m.Respuesta == "", "segunda marca conserva el estado calculado");
+        m.Marcar(null, "", "REVISAR", t0);
+        Ok(m.Estado == "REVISAR" && m.Comentario == "", "solo comentario no cambia el estado");
+
+        SeccionLeida S(string id, string est, string rotulo, double l, MarcaSeccion ma = null) => new SeccionLeida { App = "MPF", Id = id, Estado = est, Rotulo = rotulo, Longitud = l, Recuadro = "A1", Marca = ma };
+        var todas = new List<SeccionLeida> { S("1+000.00", "REVISAR", "REVISAR", 5, m), S("1+020.00", "ERROR", "ERROR", 0), S("1+040.00", "CONFORME", "CONFORME", 5), S("1+060.00", "CONFORME", "ERROR", 5) };
+        Ok(todas[3].Aviso.Contains("rótulo") && todas[0].Aviso == "" && todas[2].Aviso == "", "aviso de recuadro cambiado a mano");
+        Ok(string.Join(",", Revisiones.Filtrar(todas, "Por revisar", "").Select(s => s.Id)) == "1+020.00,1+060.00", "vista Por revisar");
+        Ok(Revisiones.Filtrar(todas, "Pendientes", "").Count == 1 && Revisiones.Filtrar(todas, "Todas", "1+04").Count == 1, "vista Pendientes y búsqueda");
+        var sm = new MarcaSeccion(); sm.Marcar("CONFORME", null, "ERROR", t0);
+        Ok(S("x", "CONFORME", "CONFORME", 0, sm).Aviso.Contains("sin longitud"), "CONFORME sin medida");
+        Ok(Revisiones.Comparar("ALC-2", "ALC-10") < 0 && Revisiones.Comparar("99+900.00", "100+000.00") < 0, "orden natural");
+        todas[0].Marca.Comentario = "a; \"b\"";
+        var inf = Revisiones.Informe(todas, "x.dwg");
+        Ok(inf.Split('\n').Length == 4 && inf.Contains("\"a; \"\"b\"\"\""), "informe de marcas");
     }
 
     static void PruebasObjetosYFormato()

@@ -2,11 +2,11 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     2.0 2026-12-23
+;;; @version     2.1 2026-12-24
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
-;;; @datos-dwg   XDATA "PMA" en cada objeto creado
+;;; @datos-dwg   XDATA "PMA" en cada objeto creado; lee las marcas del diccionario VMT_REVISION
 ;;; @probado     Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Prepara un DWG de secciones de alcantarillas para metrar corte y
@@ -27,13 +27,16 @@
 ;;; sobre la linea de fondo) y los codigos del elemento de entrada y salida.
 ;;; PMACAMBIA aplica un archivo de cambios sobre lo ya dibujado: quita solo
 ;;; los objetos que ese archivo nombra y dibuja los nuevos.
+;;; Si el usuario marco una seccion (paleta VMTSEC), su recuadro se dibuja
+;;; con su estado, y PMACAMBIA no la toca mientras la marca este pendiente
+;;; (salvo una fila R;alc;ATENDER en el archivo de cambios).
 ;;; Los cierres (terreno completado, subrasante y encauzamiento
 ;;; prolongados) van en las capas de esas lineas, como objetos nuevos.
 ;;; Antes de dibujar comprueba que cada seccion siga igual a los datos.
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "2.0")
+(setq *PMA:VERSION* "2.1")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -287,8 +290,59 @@
       (setq p (entget (vlax-vla-object->ename o)))
       (entmod (append p (list (PMA:xd (cadr d) (nth 3 d)))))
       o)))
-(defun PMA:dibujar (dat ok / n p k ult rec)
-  (regapp "PMA") (setq n 0)
+;;; ---------------- MARCAS DEL USUARIO (paleta VMTSEC de VinculosMetrado) ----------------
+(defun PMA:marcas (doc / d ty va i r l)
+  ;; diccionario VMT_REVISION del dibujo: ((seccion estado-del-usuario pendiente xrecord) ...)
+  (setq d (vl-catch-all-apply 'vla-Item (list (vla-get-Dictionaries doc) "VMT_REVISION")))
+  (if (not (vl-catch-all-error-p d))
+    (vlax-for x d
+      (setq ty nil va nil)
+      (vl-catch-all-apply 'vla-GetXRecordData (list x 'ty 'va))
+      (if (and ty va)
+        (progn
+          (setq l (mapcar '(lambda (a b) (cons a (vlax-variant-value b))) (vlax-safearray->list ty) (vlax-safearray->list va)))
+          (if (= (cdr (assoc 1 l)) "PMA")
+            (setq r (cons (list (cdr (assoc 2 l)) (cond ((cdr (assoc 3 l))) ("")) (/= (cond ((cdr (assoc 70 l))) (0)) 0) x) r)))))))
+  r)
+(defun PMA:calculado (x est / ty va i)
+  ;; anota en la marca el estado que dan los controles, sin tocar el que decidio el usuario
+  (vla-GetXRecordData x 'ty 'va)
+  (setq i (vl-position 4 (vlax-safearray->list ty)))
+  (if i (progn (vlax-safearray-put-element va i (vlax-make-variant est vlax-vbString)) (vla-SetXRecordData x ty va))))
+(defun PMA:doc () (vla-get-activedocument (vlax-get-acad-object)))
+(defun PMA:poner (l i v) (if (= i 0) (cons v (cdr l)) (cons (car l) (PMA:poner (cdr l) (1- i) v))))
+(defun PMA:estado-en (s / r)
+  ;; estado escrito en un texto o en una capa de estado
+  (foreach e '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR"))
+    (if (or (= (strcase s) (cdr e)) (vl-string-search (car e) s)) (setq r e)))
+  r)
+(defun PMA:con-marca (d marcas / m a n)
+  ;; el estado del usuario manda en el recuadro y en el rotulo principal; los de cada partida no cambian
+  (if (and (setq m (assoc (cadr d) marcas)) (/= (cadr m) ""))
+    (cond
+      ((and (= (car d) "A") (= (nth 3 d) "MET-ESTADO") (setq a (PMA:estado-en (nth 2 d))))
+       (PMA:calculado (cadddr m) (car a))
+       (PMA:poner d 2 (cdr (PMA:estado-en (cadr m)))))
+      ((and (= (car d) "E") (member (nth 6 d) '(nil "" "MET-ESTADO")) (= (vl-string-search (strcat (cadr d) " ") (nth 5 d)) 0)
+            (setq a (PMA:estado-en (nth 5 d))))
+       (PMA:poner (PMA:poner d 2 (cdr (PMA:estado-en (cadr m)))) 5 (vl-string-subst (cadr m) (car a) (nth 5 d))))
+      (T d))
+    d))
+(defun PMA:retocadas (/ x r e tx a v)
+  ;; secciones cuyo recuadro se cambio a mano: su capa no dice lo mismo que el rotulo principal
+  (foreach o (PMA:met)
+    (setq x (PMA:etiqueta o) v (entget o))
+    (if (= (cadr x) "MET-ESTADO")
+      (cond
+        ((= (cdr (assoc 0 v)) "LWPOLYLINE") (setq e (cons (cons (car x) (cdr (assoc 8 v))) e)))
+        ((and (= (cdr (assoc 0 v)) "TEXT") (= (vl-string-search (strcat (car x) " ") (cdr (assoc 1 v))) 0))
+         (setq tx (cons (cons (car x) (cdr (assoc 1 v))) tx))))))
+  (foreach s e
+    (if (and (setq a (cdr (assoc (car s) tx))) (not (equal (PMA:estado-en (cdr s)) (PMA:estado-en a)))) (setq r (cons (car s) r))))
+  r)
+(defun PMA:dibujar (dat ok / n p k ult rec marcas)
+  (regapp "PMA") (setq n 0 marcas (PMA:marcas (PMA:doc)))
+  (if marcas (setq dat (mapcar '(lambda (d) (if (member (cadr d) ok) (PMA:con-marca d marcas) d)) dat)))
   (if (assoc "K" dat) (PMA:traer-bloques))
   (foreach d dat
     (cond
@@ -328,7 +382,7 @@
                              (PMA:trocear (nth 4 d)) (list (PMA:xd (cadr d) (cond ((nth 5 d)) ("OBS"))))))
          (setq n (1+ n))))))
   n)
-(defun PMA:cambiar (dat / k a ss i e x v l s mal n ok)
+(defun PMA:cambiar (dat / k a ss i e x v l s mal n ok at)
   ;; filas X;alc;etiqueta;area: objetos que se reemplazan. Etiqueta * = todos los de ese alc.
   ;; Si el area de los recintos no es la esperada, fueron editados a mano: esa alc se omite completa.
   ;; Devuelve (borrados dibujados omitidas)
@@ -350,8 +404,12 @@
       (if (and (> (cdr v) 0.0) (not (member (car a) mal))
                (> (abs (- (cdr v) (cond ((cadr (assoc (strcat (car a) "|" (car v)) s))) (0.0)))) *PMA:TOL-AREA*))
         (setq mal (cons (car a) mal)))))
+  ;; recuadros cambiados a mano y marcas del usuario pendientes: no se tocan
+  (foreach d dat (if (and (= (car d) "R") (= (nth 2 d) "ATENDER")) (setq at (cons (cadr d) at))))
+  (foreach a (PMA:retocadas) (if (not (member a mal)) (setq mal (cons a mal))))
+  (foreach a (PMA:marcas (PMA:doc)) (if (and (caddr a) (not (member (car a) at)) (not (member (car a) mal))) (setq mal (cons (car a) mal))))
   (if (assoc "C" dat) (foreach a (cadr (PMA:comprobar dat)) (if (not (member a mal)) (setq mal (cons a mal)))))
-  (foreach d dat (if (and (not (member (car d) '("C" "X"))) (not (member (cadr d) ok)) (not (member (cadr d) mal))) (setq ok (cons (cadr d) ok))))
+  (foreach d dat (if (and (not (member (car d) '("C" "X" "R"))) (not (member (cadr d) ok)) (not (member (cadr d) mal))) (setq ok (cons (cadr d) ok))))
   (setq n 0)
   (foreach a l (if (and (not (member (car a) mal)) (entdel (cdr a))) (setq n (1+ n))))
   (list n (PMA:dibujar dat ok) mal))
@@ -435,7 +493,7 @@
   (if (and f (setq dat (PMA:leer f)))
     (progn
       (setq r (PMA:con-undo '(progn (PMA:preparar) (PMA:cambiar dat))))
-      (princ (strcat "\nObjetos reemplazados: " (itoa (car r)) ". Dibujados: " (itoa (cadr r)) ". Omitidas por cambios a mano: " (itoa (length (caddr r))) "."))
+      (princ (strcat "\nObjetos reemplazados: " (itoa (car r)) ". Dibujados: " (itoa (cadr r)) ". Omitidas (editadas a mano, otros datos o marca pendiente): " (itoa (length (caddr r))) "."))
       (foreach x (caddr r) (princ (strcat " " x)))))
   (princ))
 (defun c:PMACONTROL (/ m d)

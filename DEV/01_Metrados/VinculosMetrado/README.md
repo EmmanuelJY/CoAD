@@ -1,4 +1,4 @@
-# VinculosMetrado 0.2.7: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.3.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -26,7 +26,7 @@ Diseño y decisiones: [DISENO.md](DISENO.md).
 
 1. Ejecuta `Compilar.ps1` (o descarga el bundle ya compilado).
 2. Doble clic en `Instalar.bat`. Copia `VinculosMetrado.bundle` a `%APPDATA%\Autodesk\ApplicationPlugins` sin permisos de administrador.
-3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.2.7 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
+3. Abre AutoCAD o Civil 3D: debe aparecer `VinculosMetrado conector 0.3.0 listo en http://localhost:7797/` y, en la cinta, la pestaña **CoAD** con el panel **Vínculos de metrado**.
 4. Pulsa **Vínculos de metrado** en la cinta, o escribe `VMT`, para abrir la aplicación.
 
 Para que Claude Code use el MCP:
@@ -136,6 +136,7 @@ El panel **Vínculos de metrado** está en la pestaña **CoAD**, la misma que us
 | Ayuda | `VMTAYUDA` | Lista de comandos. |
 | Cambios (lista) | `VMTCAMBIOS` | **Con confirmación** o **Desactivado**: qué pasa al editar un objeto vinculado (se recuerda entre sesiones). |
 | (dos líneas de texto) | | Celda del Excel del objeto seleccionado (`M. PTE 05!J368.1`, `2 celdas: J368.1, F368` o `Sin vínculo`) y su estado de revisión. El tooltip da partida, elemento y valor guardado. |
+| Secciones | `VMTSEC` | Paleta de recuadros de estado por sección: recorrer, comentar y cambiar el estado. |
 | Estado del objeto | `VMTESTADO` | Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca. |
 
 Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero al Excel con el complemento VinculosMetradoExcel y, si no está abierto, a la aplicación (nunca a los dos). Responde enseguida y hace el trabajo después, así AutoCAD no se queda esperando.
@@ -146,6 +147,28 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 - **A AutoCAD**: con **Ir a objetos**, doble clic en un objeto, **Designar** o **Zona**, AutoCAD pasa a ser la ventana activa, la vista se centra en los objetos, quedan seleccionados y el cursor va al centro de la ventana.
 - "Encuadrar en AutoCAD al elegir una celda" encuadra sin quitarle el foco a la ventana en la que se trabaja. Las herramientas MCP tampoco cambian de ventana.
 - Windows solo deja traer una ventana al frente al programa que el usuario está usando. Por eso cada destino devuelve su ventana (`hwnd` en `/api/estado`, `/api/ir` y en la respuesta de `vmt_desde_cad`) y la activa quien hizo el pedido.
+
+### Marcas de revisión por sección (0.3.0)
+
+Trabaja sobre los recuadros `CONFORME`, `REVISAR` y `ERROR` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
+
+| Comando | Qué hace |
+|---|---|
+| `VMTSEC` | Abre la paleta: filtro por estado o por marca, buscador, anterior y siguiente, comentario y botones de estado. Elegir una sección la encuadra. |
+| `VMTSECMARCAR` | Lo mismo sin paleta: clic dentro de la sección, o selección de varias, estado y comentario. |
+| `VMTSECIR` | Encuadra una sección por su nombre. |
+| `VMTSECEXPORTAR` | Guarda las marcas en `<dibujo>_REVISION.csv`, junto al DWG. |
+
+- **El estado del usuario manda.** Cambia la capa del recuadro y el estado del rótulo principal. El estado que dieron los controles se guarda al lado. **Quitar marca** lo restituye. El motivo y los rótulos por partida no cambian.
+- Cada marca queda **pendiente** hasta que su cambio se pasa al reporte. Si se vuelve a marcar después de leer la lista, sigue pendiente.
+- `CONFORME` en una sección sin longitud medida da un aviso: el estado no agrega una medida al reporte.
+- `MPFCAMBIA` y `PMACAMBIA` no tocan una sección con marca pendiente y, si ya está atendida, la dibujan con el estado del usuario.
+
+**Dónde se guarda:** diccionario `VMT_REVISION` del DWG, un Xrecord por sección: 1 rutina, 2 sección, 3 estado del usuario, 4 estado calculado, 300 comentario, 301 respuesta, 70 pendiente (1) o atendida (0), 40 fecha, 41 fecha de atención. El XDATA de las rutinas no cambia.
+
+**Rutas para Claude:** `/api/secciones` devuelve las pendientes y las que tienen un aviso (`todas` para todas). `/api/secciones/atender` las marca como atendidas, con la `fecha` leída y una respuesta. Todavía no hay herramienta MCP ni vínculo con la hoja `Secciones` del Excel.
+
+**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 15 comprobaciones de la lógica de marcas. Los comandos, la paleta y las rutas **no se han probado dentro de AutoCAD**.
 
 ### Fichas de objetos (0.2.2)
 
@@ -203,6 +226,7 @@ Al enviar objetos a Excel (VMTCELDAS, VMTAGREGAR), el conector respeta lo que pi
 | `VMTESTADO` | Marca los objetos designados (Aprobado, Pendiente, Actualizado o Limpiar) en el Excel vinculado. |
 | `VMTCAMBIOS` | Modo de los cambios en objetos vinculados: Confirmación o Desactivado. |
 | `VMTMARCAR` | Lo lanza el conector tras una edición en modo Con confirmación (no hace falta escribirlo). |
+| `VMTSEC`, `VMTSECMARCAR`, `VMTSECIR`, `VMTSECEXPORTAR` | Marcas de revisión por sección (ver *Marcas de revisión por sección*). |
 | `VMTAYUDA` | Lista los comandos. |
 
 ## Herramientas MCP

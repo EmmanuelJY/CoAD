@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.2.7 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTAYUDA · @datos-dwg (nada)
+﻿// VinculosMetrado.Conector · @version 0.3.0 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXPORTAR, VMTAYUDA · @datos-dwg diccionario VMT_REVISION
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.2.7";
+        public const string Version = "0.3.0";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion
@@ -109,6 +109,7 @@ namespace VinculosMetrado
         {
             a.Ruta("/health", _ => AcadThread.Run(Acciones.Info, 10000, false));
             a.Ruta("/api/estado", _ => AcadThread.Run(Acciones.Info, 10000, false));
+            Secciones.Rutas(a);
             a.Ruta("/api/contexto", _ => AcadThread.Leer(Contexto, 120000));
             a.Ruta("/api/objetos", b =>
             {
@@ -461,6 +462,10 @@ namespace VinculosMetrado
             "\nVMTVOLCAR    Vuelca a %TEMP% los objetos que lee el conector (revisión)" +
             "\nVMTESTADO    Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel" +
             "\nVMTCAMBIOS   Al editar objetos vinculados: preguntar (Con confirmación) o no hacer nada (Desactivado)" +
+            "\nVMTSEC       Paleta de secciones: recorrer, marcar estado y comentar" +
+            "\nVMTSECMARCAR Marca el estado de las secciones designadas" +
+            "\nVMTSECIR     Encuadra una sección por su nombre" +
+            "\nVMTSECEXPORTAR  Guarda las marcas en <dibujo>_REVISION.csv" +
             "\nVMTAYUDA     Esta lista\n");
     }
 }

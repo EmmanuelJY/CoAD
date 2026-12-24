@@ -1,4 +1,4 @@
-# PrepMetradoAlc v2.0: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v2.1: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
@@ -65,6 +65,7 @@ Texto con `;`, una fila por elemento. Ejemplo en `plantilla_datos.txt`.
 | `E` | alcantarilla; capa; punto; altura; texto de una línea; etiqueta (opcional) |
 | `D` | alcantarilla; capa; etiqueta; inicio, fin y posición de la línea de cota; altura del texto; texto (`<>` es la medida) |
 | `X` | alcantarilla; etiqueta que se reemplaza (`*` = todas las de esa alcantarilla); área actual de sus recintos, 0 si no hay que comprobarla. Solo en el archivo de cambios |
+| `R` | alcantarilla; `ATENDER`: reemplaza la sección aunque su marca siga pendiente. Solo en el archivo de cambios |
 
 En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-ESTADO`, `MET-OBS`) y también va la fila `C` de cada sección. Ejemplo en `plantilla_metrado.txt`.
 
@@ -80,6 +81,8 @@ En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-EST
 | Cierres de terreno, subrasante y encauzamiento | Van como filas `P` en la capa de la línea que completan (`*PMA:CAPAS-CIERRE*`), con etiqueta `CIERRE-TN`, `CIERRE-SR` o `CIERRE-EN`. El original no se toca. Las reglas están en la directiva, sección 3 |
 | Relleno bajo la base del centro | Es parte de A10: va como otro recinto con la etiqueta `MET-A10` y el rótulo lleva la suma |
 | Recinto editado a mano antes de `PMACAMBIA` | Si su área no es la que espera el archivo (0.02 m²), esa sección se omite completa y se informa |
+| Recuadro cambiado a mano | Si su capa de estado no coincide con el rótulo principal, `PMACAMBIA` omite la sección |
+| Marca de revisión (paleta `VMTSEC` de VinculosMetrado) | Pendiente: `PMACAMBIA` omite la sección, salvo con una fila `R`. Atendida: el recuadro y el rótulo principal se dibujan con el estado del usuario y el calculado se anota en la marca. Los estados por partida no cambian |
 | Tamaño del rótulo | `*PMA:ESC-ROTULO*` en `CONFIGURACION`: 0.5 da texto de 0.125 m |
 | Hatch de corte y de relleno | Va en capas `00-CORTE-…` y `00-RELLENO-…`, separadas de las `05-…`: así una suma de áreas por capa no cuenta dos veces. Es asociativo: si se edita la polilínea, el hatch la sigue |
 | Corte y relleno en la misma zona | Las áreas se superponen. El hatch de relleno se gira respecto al de corte. `MTR-1-CORTE` y `MTR-2-RELLENO` muestran uno solo |
@@ -102,6 +105,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-23, v1.8: en el dibujo de criterios, 8 bloques ajustados sin explotar y 8 explotados, con el mismo límite de relleno. Los objetos del usuario no cambian.
 - 2026-12-23, v1.9: 957 hatch de relleno nuevos en el dibujo de 328 secciones. Los 3041 hatch tienen la misma área que sus polilíneas. Los tres estados de capas se probaron con las capas nuevas.
 - 2026-12-23, v2.0: en el dibujo de 328 secciones, cambio de 159 objetos por 1100 en 5 s. Las 3019 áreas coinciden con los datos, las 328 cotas con la longitud calculada (0.005 m) y no se omitió ninguna sección. En un dibujo vacío: la sección editada a mano se omite y un solo `U` deja todo como estaba.
+- **Sin probar en AutoCAD:** lo que agrega la v2.1 (lectura de marcas y recuadros cambiados a mano).
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACAMBIA`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
@@ -112,6 +116,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 2.1 (2026-12-24): `PMACAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano.
 - 2.0 (2026-12-23): comando `PMACAMBIA`, cota de longitud (fila `D`, capa `90-LONG`) y códigos de entrada y salida (capa `90-ELEM`). El relleno bajo la base pasa a A10 y se quitan las capas de la zona 13.
 - 1.9 (2026-12-23): capas `00-RELLENO-…` para el hatch de relleno y `95-OBS-POSPUESTA` para observaciones que no cuentan en el estado.
 - 1.8 (2026-12-23): campo opcional en la fila `K` para dejar el bloque ajustado y sin explotar.

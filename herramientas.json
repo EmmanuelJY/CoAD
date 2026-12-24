@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-23",
+  "_actualizado": "2026-12-24",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -203,7 +203,7 @@
       "id": "VinculosMetrado",
       "tipo": "plugin-net",
       "ruta": "DEV/01_Metrados/VinculosMetrado",
-      "version": "0.2.5",
+      "version": "0.3.0",
       "estado": "sin-probar",
       "prefijo": "VMT",
       "comandos": [
@@ -213,9 +213,13 @@
         "VMTLIMPIAR",
         "VMTCONECTOR",
         "VMTVOLCAR",
+        "VMTSEC",
+        "VMTSECMARCAR",
+        "VMTSECIR",
+        "VMTSECEXPORTAR",
         "VMTAYUDA"
       ],
-      "proposito": "Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo.",
+      "proposito": "Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para marcar secciones y cambiar su recuadro de estado.",
       "archivos": [
         "src/Nucleo/Excel.cs",
         "src/Nucleo/Metrado.cs",
@@ -225,6 +229,9 @@
         "src/Conector/Lector.cs",
         "src/Conector/Acciones.cs",
         "src/Conector/Cinta.cs",
+        "src/Nucleo/Revisiones.cs",
+        "src/Conector/Secciones.cs",
+        "src/Conector/PaletaSecciones.cs",
         "src/App/Ventana.cs",
         "src/App/VistaPartida.cs",
         "src/App/Tema.cs",
@@ -235,14 +242,14 @@
       "requiere": [
         "NomCapas (catalogo de capas, opcional)"
       ],
-      "datos_dwg": "ninguno (las reglas van en <excel>.vmt.json junto al Excel)",
+      "datos_dwg": "Diccionario VMT_REVISION (marcas de revision por seccion); las reglas van en <excel>.vmt.json junto al Excel",
       "acad": [
         "2024",
         "2025",
         "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro",
+      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027, sin probar dentro de AutoCAD",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md",
         "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"
@@ -254,7 +261,7 @@
       "tipo": "lisp",
       "area": "01_Metrados",
       "ruta": "DEV/01_Metrados/MetradoPerfilado",
-      "version": "1.1",
+      "version": "1.2",
       "estado": "beta",
       "prefijo": "MPF",
       "comandos": [
@@ -271,11 +278,11 @@
         "plantilla_datos.txt"
       ],
       "requiere": [],
-      "datos_dwg": "XDATA MPF en los objetos creados",
+      "datos_dwg": "XDATA MPF en los objetos creados; lee y actualiza VMT_REVISION",
       "acad": [
         "2027"
       ],
-      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; comandos interactivos sin probar",
+      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; comandos interactivos y lectura de marcas (1.2) sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md"
       ]
@@ -501,7 +508,7 @@
       "tipo": "lisp",
       "area": "04_Obras_de_arte",
       "ruta": "DEV/04_Obras_de_arte/PrepMetradoAlc",
-      "version": "2.0",
+      "version": "2.1",
       "estado": "beta",
       "prefijo": "PMA",
       "comandos": [
@@ -523,12 +530,12 @@
         "plantilla_metrado.txt"
       ],
       "requiere": [],
-      "datos_dwg": "XDATA PMA en los objetos creados",
+      "datos_dwg": "XDATA PMA en los objetos creados; lee y actualiza VMT_REVISION",
       "acad": [
         "2026",
         "2027"
       ],
-      "probado": "Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos sin probar",
+      "probado": "Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos y lectura de marcas (2.1) sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md"
       ]

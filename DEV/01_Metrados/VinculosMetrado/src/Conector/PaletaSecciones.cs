@@ -1,0 +1,265 @@
+// Paleta VMTSEC: lista de secciones con su estado, filtro, recorrido y marcas. Cada botón lanza un comando, así Ctrl+Z lo deshace.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.Windows;
+using AcCore = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+
+namespace VinculosMetrado
+{
+    public sealed class PaletaSecciones : UserControl
+    {
+        // ------------------------------------------------------------------ paleta acoplable
+
+        static PaletteSet ps;
+        static PaletaSecciones panel;
+        static bool sucia;
+
+        public static void Mostrar()
+        {
+            if (ps == null)
+            {
+                ps = new PaletteSet("Secciones", "VMTSEC", new Guid("2D0B9F5E-8C41-4B7B-A3F6-71C5E2D94A18"))
+                {
+                    Style = PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowPropertiesMenu,
+                    MinimumSize = new System.Drawing.Size(270, 420), DockEnabled = DockSides.Left | DockSides.Right, KeepFocus = false,
+                };
+                panel = new PaletaSecciones();
+                ps.AddVisual("Secciones", panel);
+                var dm = AcCore.DocumentManager;
+                foreach (Document d in dm) Enganchar(d);
+                dm.DocumentCreated += (s, e) => Enganchar(e.Document);
+                dm.DocumentActivated += (s, e) => Refrescar();
+                dm.DocumentDestroyed += (s, e) => Refrescar();
+                ps.StateChanged += (s, e) => { if (e.NewState == StateEventIndex.Show) Refrescar(); };
+                AcCore.SystemVariableChanged += (s, e) => { if (string.Equals(e.Name, "COLORTHEME", StringComparison.OrdinalIgnoreCase)) panel.Tema(); };
+            }
+            ps.Visible = true;
+            Refrescar();
+        }
+
+        // solo se vuelve a leer tras deshacer o tras las rutinas que redibujan secciones; el resto, con ↻
+        static void Enganchar(Document d)
+        {
+            if (d == null) return;
+            d.CommandEnded += (s, e) =>
+            {
+                var c = (e.GlobalCommandName ?? "").ToUpperInvariant();
+                if (c == "U" || c == "UNDO" || c == "REDO" || c == "MREDO") Refrescar();
+            };
+            d.LispEnded += (s, e) => { if (lisp) { lisp = false; Refrescar(); } };
+            d.LispWillStart += (s, e) => { var t = (e.FirstLine ?? "").ToUpperInvariant(); lisp = t.Contains("MPF") || t.Contains("PMA"); };
+        }
+        static bool lisp;
+
+        /// <summary>Vuelve a leer las secciones cuando AutoCAD quede libre.</summary>
+        public static void Refrescar()
+        {
+            if (panel == null || sucia) return;
+            sucia = true;
+            AcCore.Idle += AlReposo;
+        }
+
+        static void AlReposo(object s, EventArgs e)
+        {
+            AcCore.Idle -= AlReposo;
+            sucia = false;
+            if (ps == null || !ps.Visible) return;
+            try { panel.Leer(); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
+        }
+
+        static void Enviar(string comando, ComandosSecciones.Pedido pedido)
+        {
+            var doc = AcCore.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            if (!string.IsNullOrEmpty(doc.CommandInProgress)) { Plugin.Decir("\nTermina o cancela el comando en curso antes de usar la paleta."); return; }
+            ComandosSecciones.Siguiente = pedido;
+            try { Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView(); } catch { }
+            doc.SendStringToExecute("_" + comando + " ", true, false, false);
+        }
+
+        // ------------------------------------------------------------------ contenido
+
+        sealed class Fila
+        {
+            public SeccionLeida S;
+            public string Clave => S.App + "|" + S.Id;
+        }
+
+        static readonly string[] Vistas = { "Por revisar", "Pendientes", "Marcadas", "ERROR", "REVISAR", "CONFORME", "Todas" };
+        readonly TextBlock tResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 2, 4) };
+        readonly TextBlock tDetalle = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 6, 2, 4) };
+        readonly ComboBox cVista = new ComboBox { Margin = new Thickness(2) };
+        readonly TextBox tBuscar = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), ToolTip = "Buscar en progresiva, motivo o comentario" };
+        readonly TextBox tComentario = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), Height = 52, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                                     ToolTip = "Se guarda al pulsar un estado o Solo comentario" };
+        readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
+        List<SeccionLeida> todas = new List<SeccionLeida>();
+        bool cargando, comentarioEditado;
+
+        PaletaSecciones()
+        {
+            Tema();
+            var g = new Grid { Margin = new Thickness(6) };
+            g.SetResourceReference(BackgroundProperty, "Fondo");
+            SetResourceReference(BackgroundProperty, "Fondo");
+            SetResourceReference(ForegroundProperty, "Texto");
+            void Poner(UIElement u, GridLength alto) { g.RowDefinitions.Add(new RowDefinition { Height = alto }); Grid.SetRow(u, g.RowDefinitions.Count - 1); g.Children.Add(u); }
+
+            foreach (var c in new Control[] { tBuscar, tComentario, lista })
+            {
+                c.SetResourceReference(BackgroundProperty, "Panel"); c.SetResourceReference(ForegroundProperty, "Texto"); c.SetResourceReference(BorderBrushProperty, "Borde");
+            }
+            tBuscar.SetResourceReference(TextBox.CaretBrushProperty, "Texto");
+            tComentario.SetResourceReference(TextBox.CaretBrushProperty, "Texto");
+            // sin esto AutoCAD se lleva las teclas a la línea de comandos mientras se escribe en la paleta
+            foreach (var t in new[] { tBuscar, tComentario })
+            {
+                t.GotKeyboardFocus += (s, e) => { if (ps != null) ps.KeepFocus = true; };
+                t.LostKeyboardFocus += (s, e) => { if (ps != null) ps.KeepFocus = false; };
+            }
+
+            Poner(tResumen, GridLength.Auto);
+            foreach (var v in Vistas) cVista.Items.Add(v);
+            cVista.SelectedIndex = 0;
+            cVista.SelectionChanged += (s, e) => Listar();
+            tBuscar.TextChanged += (s, e) => Listar();
+            var filtro = new Grid();
+            filtro.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
+            filtro.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(tBuscar, 1);
+            filtro.Children.Add(cVista); filtro.Children.Add(tBuscar);
+            Poner(filtro, GridLength.Auto);
+
+            VirtualizingPanel.SetIsVirtualizing(lista, true);
+            lista.SelectionChanged += (s, e) => { if (!cargando) { Detalle(); if (lista.SelectedItems.Count == 1) IrA(); } };
+            Poner(lista, new GridLength(1, GridUnitType.Star));
+
+            Poner(Botones(("◀ Anterior", () => Mover(-1), "Sección anterior de la lista"), ("Siguiente ▶", () => Mover(1), "Sección siguiente de la lista"), ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
+            Poner(tDetalle, GridLength.Auto);
+            tComentario.TextChanged += (s, e) => { if (!cargando) comentarioEditado = true; };
+            Poner(tComentario, GridLength.Auto);
+
+            var est = Botones(("Conforme", () => Marcar("Conforme"), "Marca las secciones elegidas como CONFORME"), ("Revisar", () => Marcar("Revisar"), "Marca las secciones elegidas como REVISAR"),
+                              ("Error", () => Marcar("Error"), "Marca las secciones elegidas como ERROR"));
+            var colores = new[] { "#2E8B57", "#C9741A", "#C0392B" };
+            for (int i = 0; i < 3; i++)
+            {
+                var b = (Button)est.Children[i];
+                b.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colores[i])); b.Foreground = Brushes.White; b.FontWeight = FontWeights.SemiBold; b.Padding = new Thickness(4, 6, 4, 6);
+            }
+            Poner(est, GridLength.Auto);
+            Poner(Botones(("Solo comentario", () => Marcar("Solocomentario"), "Guarda el comentario sin cambiar el estado"), ("Quitar marca", () => Marcar("Quitar"), "Quita tu marca; el recuadro vuelve al estado calculado")), GridLength.Auto);
+            Poner(Botones(("Marcar en el dibujo", () => Enviar("VMTSECMARCAR", null), "Haz clic dentro de una sección, o usa la selección actual"), ("Exportar", () => Enviar("VMTSECEXPORTAR", null), "Guarda <dibujo>_REVISION.csv junto al DWG")), GridLength.Auto);
+            Content = g;
+        }
+
+        static System.Windows.Controls.Primitives.UniformGrid Botones(params (string texto, Action accion, string ayuda)[] bs)
+        {
+            var u = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+            foreach (var (texto, accion, ayuda) in bs)
+            {
+                // al pulsar y no al soltar: AutoCAD consume el soltar del primer clic si la paleta no estaba activa
+                var b = new Button { Content = texto, ToolTip = ayuda, Margin = new Thickness(2), Padding = new Thickness(4, 3, 4, 3), ClickMode = ClickMode.Press, Focusable = false };
+                b.SetResourceReference(BackgroundProperty, "Boton"); b.SetResourceReference(ForegroundProperty, "Texto"); b.SetResourceReference(BorderBrushProperty, "Borde");
+                b.Click += (s, e) => accion();
+                u.Children.Add(b);
+            }
+            return u;
+        }
+
+        void Tema()
+        {
+            bool oscuro = true;
+            try { oscuro = Convert.ToInt32(AcCore.GetSystemVariable("COLORTHEME")) == 0; } catch { }
+            void B(string k, string osc, string cla) => Resources[k] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(oscuro ? osc : cla));
+            B("Fondo", "#2B2F36", "#F3F3F3"); B("Panel", "#353A42", "#FFFFFF"); B("Texto", "#E6E8EB", "#1F2328"); B("Borde", "#4A515C", "#C9CED6"); B("Boton", "#3C424B", "#E8EAED");
+        }
+
+        void Leer()
+        {
+            var doc = AcCore.DocumentManager.MdiActiveDocument;
+            todas = doc == null ? new List<SeccionLeida>() : Secciones.Leer(doc.Database);
+            tResumen.Text = todas.Count == 0
+                ? "Este dibujo no tiene recuadros de estado."
+                : Path.GetFileNameWithoutExtension(doc.Name) + "\n" + todas.Count + " secciones · " + todas.Count(s => s.Estado == EstadoSeccion.Revisar) + " REVISAR · " + todas.Count(s => s.Estado == EstadoSeccion.Error) +
+                  " ERROR\n" + todas.Count(s => s.Marca != null) + " marcadas por ti, " + todas.Count(s => s.Pendiente) + " pendientes de pasar al reporte";
+            Listar();
+        }
+
+        void Listar()
+        {
+            var antes = new HashSet<string>(lista.SelectedItems.OfType<ListBoxItem>().Select(i => ((Fila)i.Tag).Clave));
+            int pos = lista.SelectedIndex;
+            cargando = true;
+            try
+            {
+                lista.Items.Clear();
+                foreach (var s in Revisiones.Filtrar(todas, cVista.SelectedItem as string, tBuscar.Text))
+                {
+                    var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+                    t.Inlines.Add(new System.Windows.Documents.Run("■ ") { Foreground = s.Estado == EstadoSeccion.Conforme ? Brushes.MediumSeaGreen : s.Estado == EstadoSeccion.Revisar ? Brushes.Orange : Brushes.Tomato });
+                    t.Inlines.Add(new System.Windows.Documents.Run(s.Id) { FontWeight = FontWeights.SemiBold });
+                    t.Inlines.Add(new System.Windows.Documents.Run((s.Pendiente ? "  ⚑" : s.Marca != null ? "  ✔" : "") + (s.Aviso.Length > 0 ? "  ⚠" : "") + "  " + (s.Marca != null && s.Marca.Comentario.Length > 0 ? "«" + s.Marca.Comentario + "»" : s.Motivo)));
+                    var it = new ListBoxItem { Content = t, Tag = new Fila { S = s }, Padding = new Thickness(3, 2, 3, 2) };
+                    it.SetResourceReference(ForegroundProperty, "Texto");
+                    lista.Items.Add(it);
+                    if (antes.Contains(s.App + "|" + s.Id)) it.IsSelected = true;
+                }
+                // la sección recién marcada sale de "Por revisar": queda elegida la que ocupa su lugar, sin mover la vista
+                if (lista.SelectedItems.Count == 0 && pos >= 0 && lista.Items.Count > 0) lista.SelectedIndex = Math.Min(pos, lista.Items.Count - 1);
+            }
+            finally { cargando = false; }
+            Detalle();
+        }
+
+        List<SeccionLeida> Elegidas() => lista.SelectedItems.OfType<ListBoxItem>().Select(i => ((Fila)i.Tag).S).ToList();
+
+        void Detalle()
+        {
+            var l = Elegidas();
+            var s = l.Count == 1 ? l[0] : null;
+            tDetalle.Text = l.Count == 0 ? lista.Items.Count + " en la lista. Elige una para verla en el dibujo."
+                : s == null ? l.Count + " secciones elegidas. El estado se aplica a todas."
+                : s.Id + " · " + s.Estado + (s.Marca != null ? " (calculado: " + s.Calculado + ")" : "") + (s.App == "MPF" ? " · L=" + (s.Longitud ?? 0).ToString("0.00") + " m" : "") +
+                  (s.Motivo.Length > 0 ? "\n" + s.Motivo : "") + (s.Aviso.Length > 0 ? "\n⚠ " + s.Aviso : "") + (s.Marca != null && s.Marca.Respuesta.Length > 0 ? "\nAtendida: " + s.Marca.Respuesta : "");
+            cargando = true;
+            tComentario.Text = s?.Marca?.Comentario ?? "";
+            comentarioEditado = false;
+            cargando = false;
+        }
+
+        void IrA()
+        {
+            var l = Elegidas();
+            if (l.Count == 1) Enviar("VMTSECIR", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
+        }
+
+        void Mover(int paso)
+        {
+            if (lista.Items.Count == 0) return;
+            int i = lista.SelectedIndex < 0 ? (paso > 0 ? 0 : lista.Items.Count - 1) : Math.Max(0, Math.Min(lista.Items.Count - 1, lista.SelectedIndex + paso));
+            if (i == lista.SelectedIndex) { IrA(); return; }
+            cargando = true;
+            lista.SelectedItems.Clear();
+            cargando = false;
+            lista.SelectedIndex = i;
+            lista.ScrollIntoView(lista.Items[i]);
+        }
+
+        void Marcar(string accion)
+        {
+            var l = Elegidas();
+            if (l.Count == 0) { tDetalle.Text = "Elige una o más secciones de la lista, o usa Marcar en el dibujo."; return; }
+            if (accion == "Solocomentario" && !comentarioEditado) { tDetalle.Text = "Escribe primero el comentario."; return; }
+            if (l.Count > 20 && MessageBox.Show("Se van a marcar " + l.Count + " secciones. ¿Continuar?", "Secciones", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            Enviar("VMTSECMARCAR", new ComandosSecciones.Pedido { Accion = accion, Comentario = comentarioEditado ? tComentario.Text : null, Claves = l.Select(s => s.App + "|" + s.Id).ToList() });
+        }
+    }
+}
