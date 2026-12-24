@@ -271,7 +271,7 @@ Conservación y MCP (v0.3), probados el 2026-12-18 con una copia del metrado y A
 - Al renombrar la hoja, los vínculos pasan a la hoja nueva.
 - Al guardar queda una sola parte XML y se escribe el `.vmx.json`. Al reabrir, todo sigue en F56 y F59 de la hoja renombrada.
 
-Reporte por secciones (v0.5), 2026-12-24: pasan las 23 comprobaciones de la lógica (columnas, claves, dibujo de cada corredor, cambios, áreas y avance), y con un reporte real de 6747 secciones y 15 corredores todas las claves son únicas y se lee en menos de 0,1 s. Falta probarlo dentro de Excel y AutoCAD.
+Reporte por secciones (v0.5), 2026-12-24: pasan las 23 comprobaciones de la lógica (columnas, claves, dibujo de cada corredor, cambios, áreas y avance), y con un reporte real de 6747 secciones y 15 corredores todas las claves son únicas y se lee en menos de 0,1 s. En Excel 365, con un libro de prueba y AutoCAD simulado (`tests/Probar-Secciones.ps1`), pasan las 19 comprobaciones: cambios, escritura, respaldo, avance e ir en los dos sentidos. Falta probarlo con AutoCAD real y con los botones de la cinta.
 
 No probado todavía:
 

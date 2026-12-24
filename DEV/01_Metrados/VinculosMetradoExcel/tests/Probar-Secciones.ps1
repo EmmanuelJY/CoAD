@@ -19,7 +19,8 @@ $cad = Start-Job -ArgumentList $PuertoCad, $registro -ScriptBlock {
     $sec = @((M '1+000.00' 'CONFORME' '' '' 10.0), (M '1+010.00' 'REVISAR' 'CONFORME' '' 11.0), (M '1+020.00' 'REVISAR' 'ERROR' '=falta el borde' 12.0), (M '1+030.00' 'ERROR' 'CONFORME' '' 15.0), (M '1+040.00' 'CONFORME' '' '' 10.0))
     $l = [Net.HttpListener]::new(); $l.Prefixes.Add("http://localhost:$puerto/"); $l.Start()
     while ($true) {
-        $c = $l.GetContext(); $ruta = $c.Request.Url.AbsolutePath
+        $e = $l.GetContextAsync(); while (-not $e.Wait(200)) { }   # espera corta: con GetContext, Stop-Job tarda un par de minutos
+        $c = $e.Result; $ruta = $c.Request.Url.AbsolutePath
         $t = [IO.StreamReader]::new($c.Request.InputStream, [Text.Encoding]::UTF8).ReadToEnd()
         Add-Content $registro "$ruta $t" -Encoding UTF8
         $r = switch ($ruta) {
@@ -59,7 +60,8 @@ try {
     $ws.Range('A1:G1').Font.Bold = $true
     $f = 1
     foreach ($x in @('CORR-1', '1+000.00', 'CONFORME', 10), @('CORR-1', '1+010.00', 'REVISAR', 11), @('CORR-1', '1+020.00', 'REVISAR', 12), @('CORR-1', '1+030.00', 'ERROR', 13), @('CORR-1', '1+040.00', 'CONFORME', 10), @('CORR-15', '1+010.00', 'REVISAR', 9)) {
-        $f++; for ($k = 0; $k -lt 4; $k++) { $ws.Cells.Item($f, $k + 1).Value2 = $x[$k] }
+        $f++; for ($k = 0; $k -lt 3; $k++) { $ws.Cells.Item($f, $k + 1).Value2 = $x[$k] }
+        $ws.Cells.Item($f, 4).Value2 = [double]$x[3]   # aparte: PowerShell 5.1 fija el tipo COM en la primera asignacion
         if ($f -gt 2 -and $f -lt 7) { $ws.Cells.Item($f, 5).Value2 = 10; $ws.Cells.Item($f, 6).Formula = "=(D$($f-1)+D$f)/2*E$f" }
     }
     $libro = Join-Path $dir 'reporte.xlsx'
@@ -106,7 +108,9 @@ try {
 }
 finally {
     try { foreach ($w in @($xl.Workbooks)) { $w.Close($false) }; $xl.Quit() } catch { }
-    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
+    # Excel no termina mientras este proceso conserve alguna referencia (hojas, rangos)
+    $w = $ws = $wb = $xl = $null
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect(); [GC]::WaitForPendingFinalizers()
     Stop-Job $cad; Remove-Job $cad -Force
 }
 Write-Host "$($script:total - $script:fallos)/$($script:total) pruebas correctas · $dir"
