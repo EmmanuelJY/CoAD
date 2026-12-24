@@ -612,6 +612,39 @@
       "docs": []
     },
     {
+      "id": "HatchMuros",
+      "tipo": "lisp",
+      "area": "04_Obras_de_arte",
+      "ruta": "DEV/04_Obras_de_arte/HatchMuros",
+      "version": "1.6 2026-12-22",
+      "estado": "beta",
+      "prefijo": "HMU",
+      "comandos": [
+        "HMU",
+        "HMUPREP",
+        "HMUCAPAS",
+        "HMUEXT",
+        "HMUHATCH",
+        "HMUMARCA",
+        "HMUREP",
+        "HMUTODO",
+        "HMUREV",
+        "HMUAYUDA"
+      ],
+      "proposito": "Sombreado de corte y relleno de muros en secciones transversales: reconoce muro, corte, etiqueta y cotas, los pasa a capas de metrado, extiende el corte al pavimento, colorea marcos y reporta areas por muro.",
+      "archivos": [
+        "HatchMuros.lsp"
+      ],
+      "requiere": [],
+      "datos_dwg": "xdata COAD_HMU en lo creado, en taludes extendidos y en marcos",
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-22 con accoreconsole 2027, en 15 dibujos de trabajo; la v1.5 sin probar en la ventana de AutoCAD",
+      "docs": []
+    },
+    {
       "id": "EditarHatch",
       "tipo": "lisp",
       "ruta": "DEV/05_Geometria/EditarHatch",

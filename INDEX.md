@@ -41,6 +41,7 @@ Actualizado: 2026-12-24.
 | [PrepMetradoAlc](DEV/04_Obras_de_arte/PrepMetradoAlc) | LISP | 2.1 | beta | `PMA` | `PMA`, `PMACAPAS`, `PMADIBUJA`, `PMAMETRADO`… | Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas. |
 | [Alcantarillas](DEV/04_Obras_de_arte/Alcantarillas) | coleccion | — | sin-probar | — | `RELLALC3`, `HTN`, `EXTTN`, `COMPEMBO`… | Juego de rutinas para secciones de alcantarillas: TN, emboquillado, cabezal, rellenos, guias y sombreados por tramos. |
 | [SeccionesPerfil](DEV/04_Obras_de_arte/SeccionesPerfil) | LISP | — | sin-probar | — | `TRSP` | Recorta mallas de perfil (00-MTR-PERF) contra el terreno natural (00-TN) y lineas de corte (00-MTR-M). |
+| [HatchMuros](DEV/04_Obras_de_arte/HatchMuros) | LISP | 1.6 | beta | `HMU` | `HMU`, `HMUPREP`, `HMUCAPAS`, `HMUEXT`… | Sombreado de corte y relleno de muros en secciones transversales: reconoce muro, corte, etiqueta y cotas, los pasa a capas de metrado, extiende el corte al pavimento, colorea marcos y reporta areas por muro. |
 
 ### 05 Geometria: Edicion de sombreados, polilineas y regiones
 
@@ -92,4 +93,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
