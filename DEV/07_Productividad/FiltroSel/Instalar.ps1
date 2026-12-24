@@ -6,11 +6,22 @@ $src = Join-Path $PSScriptRoot 'FiltroSel.bundle'
 if (-not (Test-Path $src)) { throw 'No se encuentra FiltroSel.bundle junto a este script.' }
 $dest = Join-Path $env:APPDATA 'Autodesk\ApplicationPlugins\FiltroSel.bundle'
 New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+$enUso = $false
 if (Test-Path $dest) {
-    try { Remove-Item -Recurse -Force $dest }
-    catch { throw 'No se pudo reemplazar la version instalada: cierre AutoCAD y vuelva a ejecutar Instalar.bat.' }
+    # Una DLL cargada no se puede borrar, pero si renombrar: AutoCAD abierto sigue con la anterior
+    # y toma la nueva al reiniciar. Los .viejo se borran en la siguiente instalacion.
+    Get-ChildItem -Recurse -File $dest -Filter '*.viejo' | Remove-Item -Force -ErrorAction SilentlyContinue
+    foreach ($dll in Get-ChildItem -Recurse -File $dest -Filter '*.dll') {
+        try { Remove-Item -Force $dll.FullName -ErrorAction Stop }
+        catch {
+            Rename-Item $dll.FullName ($dll.Name + '.' + (Get-Date -Format 'yyyyMMddHHmmss') + '.viejo')
+            $enUso = $true
+        }
+    }
 }
-Copy-Item -Recurse -Force $src $dest
+New-Item -ItemType Directory -Force -Path $dest | Out-Null
+Copy-Item -Recurse -Force (Join-Path $src '*') $dest
 Get-ChildItem -Recurse -File $dest | Unblock-File
 Write-Host "Instalado en: $dest" -ForegroundColor Green
-Write-Host 'Si AutoCAD ya estaba abierto y no aparece "FiltroSel ... cargado", use NETLOAD con la DLL de Contents\<version>.'
+if ($enUso) { Write-Host 'La version anterior esta cargada en AutoCAD: reinicielo para usar la nueva.' -ForegroundColor Yellow }
+else { Write-Host 'Si AutoCAD ya estaba abierto y no aparece "FiltroSel ... cargado", use NETLOAD con la DLL de Contents\<version>.' }

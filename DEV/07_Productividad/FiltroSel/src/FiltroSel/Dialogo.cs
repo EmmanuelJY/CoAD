@@ -1,3 +1,4 @@
+// Interfaz del filtro (WinForms): cuadro modal de FSEL y ventana independiente de FSELW.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -34,7 +35,8 @@ namespace FiltroSel
         const string AYUDA = "Enter = marcar solo coincidencias · Mayús+Enter = añadir · Ctrl+Enter = quitar · Esc = limpiar\n" +
                              "Comodines * y ?  ·  varios términos con coma  ·  !texto excluye  ·  =texto coincidencia exacta";
 
-        readonly Modelo m;
+        Modelo m;
+        readonly bool flotante;        // ventana independiente (FSELW)
         readonly EstadoFiltro ultimo;
         readonly List<Pestana> pest = new List<Pestana>();
         readonly CajaBusqueda txtProps = new CajaBusqueda();
@@ -51,10 +53,18 @@ namespace FiltroSel
         bool guard;
         Font negrita;
 
-        public Dialogo(Modelo modelo, EstadoFiltro ult, double segLectura)
+        // Solo en la ventana independiente
+        readonly CheckBox chkActivo = new CheckBox { Appearance = Appearance.Button, TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat, Dock = DockStyle.Left, Width = 230, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+        readonly Label lblAviso = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Padding = new Padding(8, 0, 0, 0) };
+        readonly Button btnFiltrar = Boton("Filtrar selección"), btnAct = Boton("Actualizar");
+        public event Action<EstadoFiltro> EstadoCambiado;
+        public event Action<bool> ActivoCambiado;
+        public event Action PideActualizar;
+        public event Action<string> PideComando;
+
+        public Dialogo(Modelo modelo, EstadoFiltro ult, double segLectura, bool ventana = false)
         {
-            m = modelo; ultimo = ult;
-            Text = "Filtro de selección dinámico (FSEL)";
+            m = modelo; ultimo = ult; flotante = ventana;
             Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterScreen;
@@ -77,20 +87,22 @@ namespace FiltroSel
             var gVal = new GroupBox { Text = "Valores de cada propiedad  (marcar = el objeto pasa el filtro)", Dock = DockStyle.Fill, Padding = new Padding(6) };
             gVal.Controls.Add(tabs);
             split.Panel2.Controls.Add(gVal);
-            foreach (var p in m.Props) pest.Add(CrearPestana(p));
+            CrearPestanas();
 
             // ---------------- pie
             var ayuda = new Label
             {
-                Dock = DockStyle.Bottom, Height = 36, ForeColor = SystemColors.GrayText, Padding = new Padding(8, 2, 8, 0),
+                Dock = DockStyle.Bottom, Height = 46, ForeColor = SystemColors.GrayText, Padding = new Padding(8, 2, 8, 0),
                 Text = "Búsqueda: " + AYUDA.Replace("\n", "\n                  ")
             };
             var pie = new Panel { Dock = DockStyle.Bottom, Height = 46 };
             chkInv.Location = new Point(10, 14);
             lblRes.Location = new Point(150, 14);
             var botones = new FlowLayoutPanel { Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(0, 8, 6, 0), WrapContents = false };
-            botones.Controls.AddRange(new Control[] { btnCanc, btnSel, btnRest, btnUlt });
-            btnSel.Width = 150;
+            botones.Controls.AddRange(flotante ? new Control[] { btnCanc, btnSel, btnFiltrar, btnRest, btnAct }
+                                               : new Control[] { btnCanc, btnSel, btnRest, btnUlt });
+            btnSel.Width = flotante ? 180 : 150;
+            if (flotante) { pie.Height = 82; botones.Dock = DockStyle.Bottom; btnFiltrar.Width = 120; }
             pie.Controls.Add(botones);
             pie.Controls.Add(chkInv);
             pie.Controls.Add(lblRes);
@@ -98,17 +110,22 @@ namespace FiltroSel
             Controls.Add(split);
             Controls.Add(ayuda);
             Controls.Add(pie);
+            if (flotante) Controls.Add(PanelActivo());
             split.BringToFront();
 
-            btnSel.DialogResult = DialogResult.OK;
-            btnCanc.DialogResult = DialogResult.Cancel;
-            CancelButton = btnCanc;
+            if (flotante) ConfigurarVentana();
+            else
+            {
+                btnSel.DialogResult = DialogResult.OK;
+                btnCanc.DialogResult = DialogResult.Cancel;
+                CancelButton = btnCanc;
+            }
             btnUlt.Enabled = ultimo != null;
             tip.SetToolTip(btnUlt, "Vuelve a aplicar el último filtro usado (también con el comando FSELR).");
             tip.SetToolTip(btnRest, "Desactiva todas las propiedades y vuelve a marcar todos los valores.");
             tip.SetToolTip(chkInv, "Selecciona los objetos que NO cumplen el filtro.");
             tip.SetToolTip(txtProps, AYUDA);
-            Text += "   ·   " + m.Ids.Length.ToString("N0") + " objetos leídos en " + segLectura.ToString("0.00") + " s";
+            Titulo(segLectura);
 
             // ---------------- eventos
             ConfigurarLista(lvProps, ItemsProps, MarcarProps);
@@ -161,7 +178,114 @@ namespace FiltroSel
             Shown += (s, e) => txtProps.Focus();
         }
 
+        // ================================================================ ventana independiente
+        Panel PanelActivo()
+        {
+            var pan = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(6, 6, 6, 4) };
+            pan.Controls.Add(chkActivo);
+            pan.Controls.Add(lblAviso);
+            lblAviso.BringToFront();
+            return pan;
+        }
+
+        void ConfigurarVentana()
+        {
+            MinimumSize = new Size(720, 520);
+            MaximizeBox = false;
+            btnCanc.Text = "Cerrar";
+            btnCanc.Click += (s, e) => Close();
+            btnSel.Click += (s, e) => PideComando?.Invoke("FSELT");
+            btnFiltrar.Click += (s, e) => PideComando?.Invoke("FSELA");
+            btnAct.Click += (s, e) => PideActualizar?.Invoke();
+            chkActivo.CheckedChanged += (s, e) => { if (!guard) ActivoCambiado?.Invoke(chkActivo.Checked); };
+            tip.SetToolTip(chkActivo, "Con el filtrado activo, al seleccionar en el dibujo solo quedan los objetos que cumplen el filtro.\nSe puede cambiar en medio de un comando. Comando: FSELON");
+            tip.SetToolTip(btnSel, "Selecciona todos los objetos del espacio actual que cumplen el filtro. Comando: FSELT");
+            tip.SetToolTip(btnFiltrar, "Deja en la selección actual solo los objetos que cumplen el filtro. Comando: FSELA");
+            tip.SetToolTip(btnAct, "Vuelve a leer los valores del dibujo y conserva el filtro.");
+            tip.SetToolTip(btnCanc, "Cierra la ventana y apaga el filtrado activo.");
+            MostrarActivo(false);
+        }
+
+        public void MostrarActivo(bool v)
+        {
+            if (IsDisposed) return;
+            guard = true;
+            chkActivo.Checked = v;
+            guard = false;
+            chkActivo.Text = v ? "● Filtrado activo: SÍ" : "○ Filtrado activo: NO";
+            chkActivo.BackColor = v ? Color.FromArgb(198, 239, 206) : SystemColors.Control;
+            chkActivo.ForeColor = v ? Color.FromArgb(0, 97, 0) : SystemColors.ControlText;
+            Aviso(v ? "Seleccione en el dibujo: solo quedarán los objetos que cumplen." : "La selección en el dibujo no se filtra.");
+        }
+
+        public void Aviso(string t) { if (!IsDisposed) lblAviso.Text = t; }
+
+        public void Ultima(int quedan, int fuera) =>
+            Aviso("Última selección: " + quedan.ToString("N0") + " cumplen, " + fuera.ToString("N0") + " descartados.");
+
+        /// Cambia los datos por una lectura nueva (el filtro ya viene aplicado) sin perder pestaña ni busquedas.
+        public void Cargar(Modelo nuevo, double seg)
+        {
+            bool iguales = nuevo.Props.Count == m.Props.Count &&
+                           nuevo.Props.Zip(m.Props, (a, b) => a.Clave == b.Clave && a.Valores.SequenceEqual(b.Valores)).All(x => x);
+            string actual = tabs.SelectedIndex >= 0 && tabs.SelectedIndex < pest.Count ? pest[tabs.SelectedIndex].P.Clave : null;
+            // Lo marcado en propiedades que no estan filtrando no forma parte del filtro: se conserva aparte
+            foreach (var p in nuevo.Props.Where(x => !x.Activa))
+            {
+                var v = m.Props.Find(x => x.Clave == p.Clave);
+                if (v == null) continue;
+                p.Activa = v.Activa;
+                var sin = new HashSet<string>(v.Valores.Where((x, i) => !v.Marcado[i]));
+                if (!v.Activa) for (int i = 0; i < p.Valores.Length; i++) p.Marcado[i] = !sin.Contains(p.Valores[i]);
+            }
+            m = nuevo;
+            if (iguales) for (int i = 0; i < pest.Count; i++) pest[i].P = m.Props[i];
+            else
+            {
+                var antes = pest.ToDictionary(t => t.P.Clave);
+                guard = true;
+                tabs.SuspendLayout();
+                try
+                {
+                    tabs.TabPages.Clear();
+                    pest.Clear();
+                    CrearPestanas();
+                    foreach (var t in pest)
+                        if (antes.TryGetValue(t.P.Clave, out var v)) { t.Col = v.Col; t.Desc = v.Desc; t.Txt.Text = v.Txt.Text; }
+                    int k = m.Props.FindIndex(p => p.Clave == actual);
+                    if (k >= 0) tabs.SelectedIndex = k;
+                }
+                finally { tabs.ResumeLayout(); guard = false; }
+                foreach (var v in antes.Values) { v.Lv.ContextMenuStrip?.Dispose(); v.Page.Dispose(); }
+                LlenarProps();
+            }
+            Titulo(seg);
+            Recalcular();
+        }
+
+        /// Marca los valores de una propiedad que cumplen el patron; vacio o * = no filtrar por ella.
+        public bool FijarPatron(string clave, string patron)
+        {
+            int k = m.Props.FindIndex(p => p.Clave.Equals(clave, StringComparison.OrdinalIgnoreCase));
+            if (k < 0) return false;
+            var pr = m.Props[k];
+            var pat = new Patron(patron);
+            for (int i = 0; i < pr.Valores.Length; i++) pr.Marcado[i] = pat.Cumple(pr.Valores[i]);
+            pr.Extra.Clear();
+            pr.Cambiada();
+            if (pr.TodoMarcado) pr.Activa = false;
+            tabs.SelectedIndex = k;
+            Recalcular();
+            return true;
+        }
+
         // ================================================================ construccion
+        void Titulo(double seg) =>
+            Text = (flotante ? "FiltroSel: ventana de filtrado (FSELW)" : "Filtro de selección dinámico (FSEL)") +
+                   "   ·   " + m.Ids.Length.ToString("N0") + " objetos leídos en " + seg.ToString("0.00") + " s";
+
+        void CrearPestanas() { foreach (var p in m.Props) pest.Add(CrearPestana(p)); }
+
         static ListView Lista() => new ListView
         {
             Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, MultiSelect = true,
@@ -207,10 +331,10 @@ namespace FiltroSel
             B("Desmarcar todo", "Desmarca todos los valores visibles.", () => MarcarValores(t, Visibles(t), false));
             B("Invertir", "Invierte la marca de los valores visibles.", () => InvertirValores(t));
             B("Solo con coincidencias", "Marca solo los valores que tienen objetos que cumplen los demás filtros.",
-              () => { for (int i = 0; i < p.Valores.Length; i++) p.Marcado[i] = p.EnResultado[i] > 0; p.Activa = true; Recalcular(); });
+              () => { for (int i = 0; i < t.P.Valores.Length; i++) t.P.Marcado[i] = t.P.EnResultado[i] > 0; t.P.Cambiada(); Recalcular(); });
             var chkAct = new CheckBox { Text = "Usar esta propiedad", AutoSize = true, Margin = new Padding(14, 5, 0, 0) };
             chkAct.Tag = "act";
-            chkAct.CheckedChanged += (s, e) => { if (guard || p.Activa == chkAct.Checked) return; p.Activa = chkAct.Checked; Recalcular(); };
+            chkAct.CheckedChanged += (s, e) => { if (guard || t.P.Activa == chkAct.Checked) return; t.P.Activa = chkAct.Checked; Recalcular(); };
             bar.Controls.Add(chkAct);
 
             t.Page.Controls.Add(fila);
@@ -230,14 +354,16 @@ namespace FiltroSel
             t.Txt.KeyDown += (s, e) => TeclaBusqueda(e, t.Txt, mods =>
             {
                 var pat = new Patron(t.Txt.Text);
-                for (int i = 0; i < p.Valores.Length; i++)
+                var pr = t.P;
+                for (int i = 0; i < pr.Valores.Length; i++)
                 {
-                    bool c = pat.Cumple(p.Valores[i]);
-                    if (mods == Keys.Shift) { if (c) p.Marcado[i] = true; }
-                    else if (mods == Keys.Control) { if (c) p.Marcado[i] = false; }
-                    else p.Marcado[i] = c;
+                    bool c = pat.Cumple(pr.Valores[i]);
+                    if (mods == Keys.Shift) { if (c) pr.Marcado[i] = true; }
+                    else if (mods == Keys.Control) { if (c) pr.Marcado[i] = false; }
+                    else pr.Marcado[i] = c;
                 }
-                p.Activa = true;
+                if (mods == Keys.None) pr.Extra.Clear();
+                pr.Cambiada();
                 Recalcular();
             });
             return t;
@@ -308,6 +434,7 @@ namespace FiltroSel
             else if (e.KeyCode == Keys.Escape)
             {
                 if (txt.TextLength > 0) txt.Clear();
+                else if (flotante) Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView();   // Esc no cierra la ventana
                 else { DialogResult = DialogResult.Cancel; Close(); }
                 e.Handled = e.SuppressKeyPress = true;
             }
@@ -367,7 +494,7 @@ namespace FiltroSel
                     int obj = 0;
                     for (int i = 0; i < p.Total.Length; i++) if (p.Marcado[i]) obj += p.Total[i];
                     it.SubItems[2].Text = obj.ToString("N0");
-                    bool filtra = p.Activa && nm < p.Valores.Length;
+                    bool filtra = p.Filtra;
                     it.Font = filtra ? (negrita ??= new Font(lvProps.Font, FontStyle.Bold)) : lvProps.Font;
                     it.ForeColor = p.Activa ? SystemColors.WindowText : SystemColors.GrayText;
                 }
@@ -387,14 +514,14 @@ namespace FiltroSel
                 if (t.P.Marcado[i] != v) { t.P.Marcado[i] = v; cambio = true; }
             }
             if (!cambio) { if (!guard) RefrescarValores(t); return; }   // evento espurio (p. ej. al crear la lista)
-            t.P.Activa = true;
+            t.P.Cambiada();
             Recalcular();
         }
 
         void InvertirValores(Pestana t)
         {
             foreach (ListViewItem it in t.Lv.Items) { int i = (int)it.Tag; t.P.Marcado[i] = !t.P.Marcado[i]; }
-            t.P.Activa = true;
+            t.P.Cambiada();
             Recalcular();
         }
 
@@ -447,6 +574,7 @@ namespace FiltroSel
                 {
                     int i = (int)it.Tag;
                     if (it.Checked != p.Marcado[i]) it.Checked = p.Marcado[i];
+                    it.SubItems[1].Text = p.Total[i].ToString("N0");
                     it.SubItems[2].Text = p.EnResultado[i].ToString("N0");
                     var c = p.EnResultado[i] == 0 ? SystemColors.GrayText : SystemColors.WindowText;
                     if (it.ForeColor != c) it.ForeColor = c;
@@ -477,7 +605,7 @@ namespace FiltroSel
             RefrescarProps();
             foreach (var t in pest)
             {
-                bool filtra = t.P.Activa && !t.P.TodoMarcado;
+                bool filtra = t.P.Filtra;
                 string tit = filtra ? "● " + t.P.Nombre + " (" + t.P.NumMarcados + "/" + t.P.Valores.Length + ")" : t.P.Nombre;
                 if (t.Page.Text != tit) t.Page.Text = tit;
                 t.Sucia = true;
@@ -485,8 +613,9 @@ namespace FiltroSel
             MostrarPestana();
             int n = m.Ids.Length;
             lblRes.Text = "Resultado: " + m.Resultado.ToString("N0") + " de " + n.ToString("N0") + " objetos";
-            btnSel.Text = "Seleccionar (" + m.Resultado.ToString("N0") + ")";
+            btnSel.Text = (flotante ? "Seleccionar todos (" : "Seleccionar (") + m.Resultado.ToString("N0") + ")";
             btnSel.Enabled = m.Resultado > 0;
+            EstadoCambiado?.Invoke(m.Estado());
         }
     }
 }

@@ -881,16 +881,23 @@
       "id": "FiltroSel",
       "tipo": "plugin-net",
       "ruta": "DEV/07_Productividad/FiltroSel",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "estado": "beta",
       "prefijo": "FSEL",
       "comandos": [
         "FSEL",
-        "FSELR"
+        "FSELR",
+        "FSELW",
+        "FSELON",
+        "FSELA",
+        "FSELT",
+        "-FSEL",
+        "FSELAYUDA"
       ],
-      "proposito": "Filtro de seleccion con casillas, pestanas por propiedad, busqueda y conteos en vivo (mejora de FILTER y QSELECT).",
+      "proposito": "Filtro de seleccion con casillas, pestanas por propiedad, busqueda y conteos en vivo, y ventana independiente que filtra lo que se selecciona (mejora de FILTER y QSELECT).",
       "archivos": [
         "src/FiltroSel/Comandos.cs",
+        "src/FiltroSel/Activo.cs",
         "src/FiltroSel/Datos.cs",
         "src/FiltroSel/Dialogo.cs"
       ],
@@ -900,7 +907,7 @@
         "2026",
         "2027"
       ],
-      "probado": "sin registro en el README",
+      "probado": "2026-12-24, AutoCAD 2027 (sin clics de raton); 2026 solo compilado",
       "docs": [],
       "area": "07_Productividad"
     },

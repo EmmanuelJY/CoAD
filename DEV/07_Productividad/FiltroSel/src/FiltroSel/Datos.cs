@@ -22,6 +22,19 @@ namespace FiltroSel
 
         public int NumMarcados { get { int n = 0; foreach (var b in Marcado) if (b) n++; return n; } }
         public bool TodoMarcado => Marcado.All(b => b);
+
+        // Filtro que viene de otro dibujo o de una lectura anterior (ventana independiente)
+        public HashSet<string> Extra = new HashSet<string>(StringComparer.Ordinal);   // valores marcados que aqui no existen
+        public bool Restringe;        // aunque todo lo visible este marcado, los valores no vistos no pasan
+        public bool Filtra => Activa && (Restringe || !TodoMarcado);
+
+        /// El usuario cambio las marcas: la propiedad pasa a filtrar.
+        public void Cambiada()
+        {
+            Activa = true;
+            if (TodoMarcado) { Restringe = false; Extra.Clear(); }
+            else if (NumMarcados == 0) Extra.Clear();
+        }
     }
 
     /// Estado de un filtro para repetirlo (FSELR / boton "Ultimo filtro").
@@ -29,6 +42,7 @@ namespace FiltroSel
     {
         public Dictionary<string, HashSet<string>> Marcados = new Dictionary<string, HashSet<string>>();
         public bool Invertir;
+        public bool Vacio => Marcados.Count == 0 && !Invertir;
     }
 
     public sealed class Modelo
@@ -46,7 +60,7 @@ namespace FiltroSel
         {
             int n = Ids.Length, P = Props.Count, cumplen = 0;
             foreach (var p in Props) Array.Clear(p.EnResultado, 0, p.EnResultado.Length);
-            var act = Props.Select(p => p.Activa && !p.TodoMarcado).ToArray();
+            var act = Props.Select(p => p.Filtra).ToArray();
             for (int i = 0; i < n; i++)
             {
                 int fallos = 0, fp = -1;
@@ -70,7 +84,7 @@ namespace FiltroSel
 
         public void Restablecer()
         {
-            foreach (var p in Props) { p.Activa = false; for (int i = 0; i < p.Marcado.Length; i++) p.Marcado[i] = true; }
+            foreach (var p in Props) { p.Activa = p.Restringe = false; p.Extra.Clear(); for (int i = 0; i < p.Marcado.Length; i++) p.Marcado[i] = true; }
             Invertir = false;
         }
 
@@ -78,8 +92,8 @@ namespace FiltroSel
         {
             var e = new EstadoFiltro { Invertir = Invertir };
             foreach (var p in Props)
-                if (p.Activa && !p.TodoMarcado)
-                    e.Marcados[p.Clave] = new HashSet<string>(p.Valores.Where((v, i) => p.Marcado[i]), StringComparer.Ordinal);
+                if (p.Filtra)
+                    e.Marcados[p.Clave] = new HashSet<string>(p.Valores.Where((v, i) => p.Marcado[i]).Concat(p.Extra), StringComparer.Ordinal);
             return e;
         }
 
@@ -91,9 +105,36 @@ namespace FiltroSel
             foreach (var p in Props)
             {
                 if (!e.Marcados.TryGetValue(p.Clave, out var set)) continue;
-                p.Activa = true;
+                p.Activa = p.Restringe = true;
                 for (int i = 0; i < p.Valores.Length; i++) p.Marcado[i] = set.Contains(p.Valores[i]);
+                p.Extra.UnionWith(set);
+                p.Extra.ExceptWith(p.Valores);
             }
+        }
+
+        /// Dice que objetos cumplen un filtro guardado, leyendo solo las propiedades que usa.
+        /// Un valor que no estaba marcado (o que no existia al crear el filtro) no pasa.
+        public static bool[] Evaluar(Database db, IList<ObjectId> ids, EstadoFiltro e)
+        {
+            var res = new bool[ids.Count];
+            var usar = Defs.Select(d => e.Marcados.ContainsKey(d.Clave)).ToArray();
+            var sets = Defs.Select(d => e.Marcados.TryGetValue(d.Clave, out var h) ? h : null).ToArray();
+            var fila = Defs.Select(d => new string[1]).ToArray();
+            var lector = new Lector();
+            using (var tr = db.TransactionManager.StartOpenCloseTransaction())
+            {
+                for (int i = 0; i < res.Length; i++)
+                {
+                    Entity ent = null;
+                    try { ent = tr.GetObject(ids[i], OpenMode.ForRead, false, true) as Entity; } catch { }
+                    lector.Leer(ent, tr, fila, 0, usar);
+                    bool ok = true;
+                    for (int p = 0; ok && p < sets.Length; p++) if (sets[p] != null && !sets[p].Contains(fila[p][0])) ok = false;
+                    res[i] = ok != e.Invertir;
+                }
+                tr.Commit();
+            }
+            return res;
         }
 
         // ------------------------------------------------------------ lectura
@@ -120,13 +161,16 @@ namespace FiltroSel
             new Def("nombre",  "Nombre (Civil 3D)", false),
         };
 
-        public static Modelo Construir(Database db, ObjectId[] ids)
+        public static string[] Claves => Defs.Select(d => d.Clave).ToArray();
+
+        /// forzar: filtro cuyas propiedades se incluyen aunque ningun objeto las tenga.
+        public static Modelo Construir(Database db, ObjectId[] ids, EstadoFiltro forzar = null)
         {
             int n = ids.Length, P = Defs.Length;
             var raw = new string[P][];
             for (int p = 0; p < P; p++) raw[p] = new string[n];
             var lector = new Lector();
-            using (var tr = db.TransactionManager.StartOpenCloseTransaction())
+            if (n > 0) using (var tr = db.TransactionManager.StartOpenCloseTransaction())
             {
                 for (int i = 0; i < n; i++)
                 {
@@ -143,7 +187,7 @@ namespace FiltroSel
             {
                 var col = raw[p];
                 var distintos = new HashSet<string>(col, StringComparer.Ordinal);
-                if (!Defs[p].Siempre && (distintos.Count == 0 || (distintos.Count == 1 && distintos.Contains(NA)))) continue;
+                if (!Defs[p].Siempre && !(forzar != null && forzar.Marcados.ContainsKey(Defs[p].Clave)) && (distintos.Count == 0 || (distintos.Count == 1 && distintos.Contains(NA)))) continue;
                 var orden = distintos.ToList();
                 orden.Sort(Comparar);
                 var idx = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -184,25 +228,27 @@ namespace FiltroSel
             readonly Dictionary<ObjectId, string> nombresObj = new Dictionary<ObjectId, string>();
             readonly Dictionary<Type, PropertyInfo[]> civil = new Dictionary<Type, PropertyInfo[]>();
 
-            public void Leer(Entity e, Transaction tr, string[][] r, int i)
+            /// usar: columnas que hacen falta (null = todas).
+            public void Leer(Entity e, Transaction tr, string[][] r, int i, bool[] usar = null)
             {
+                bool U(int p) => usar == null || usar[p];
                 if (e == null) { for (int p = 0; p < r.Length; p++) r[p][i] = NA; r[0][i] = "(no legible)"; return; }
                 string bloque = NA; bool xref = false;
                 if (e is BlockReference br) { bloque = NombreBloque(br, tr, out xref); }
 
                 r[0][i] = Tipo(e, xref);
-                r[1][i] = Seguro(() => e.Layer);
-                r[2][i] = Seguro(() => Color(e.Color));
-                r[3][i] = Seguro(() => Lt(e.Linetype));
-                r[4][i] = Seguro(() => Grosor(e.LineWeight));
-                r[5][i] = Seguro(() => Transp(e.Transparency));
-                r[6][i] = Seguro(() => e.LinetypeScale.ToString("0.####", IC));
+                if (U(1)) r[1][i] = Seguro(() => e.Layer);
+                if (U(2)) r[2][i] = Seguro(() => Color(e.Color));
+                if (U(3)) r[3][i] = Seguro(() => Lt(e.Linetype));
+                if (U(4)) r[4][i] = Seguro(() => Grosor(e.LineWeight));
+                if (U(5)) r[5][i] = Seguro(() => Transp(e.Transparency));
+                if (U(6)) r[6][i] = Seguro(() => e.LinetypeScale.ToString("0.####", IC));
                 r[7][i] = bloque;
-                r[8][i] = Seguro(() => Estilo(e, tr));
-                r[9][i] = Seguro(() => Texto(e));
-                r[10][i] = Seguro(() => Patron(e));
-                r[11][i] = Seguro(() => Cerrado(e));
-                r[12][i] = Seguro(() => Civil(e, "Name"));
+                if (U(8)) r[8][i] = Seguro(() => Estilo(e, tr));
+                if (U(9)) r[9][i] = Seguro(() => Texto(e));
+                if (U(10)) r[10][i] = Seguro(() => Patron(e));
+                if (U(11)) r[11][i] = Seguro(() => Cerrado(e));
+                if (U(12)) r[12][i] = Seguro(() => Civil(e, "Name"));
             }
 
             static string Seguro(Func<string> f)
