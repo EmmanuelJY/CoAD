@@ -12,23 +12,23 @@ namespace VinculosMetrado
     /// <summary>Estados de una sección (directiva general de metrados, 3.6) y su capa.</summary>
     public static class EstadoSeccion
     {
-        public const string Conforme = "CONFORME", Revisar = "REVISAR", Error = "ERROR";
-        public static readonly string[] Todos = { Conforme, Revisar, Error };
+        public const string Conforme = "CONFORME", Revisar = "REVISAR", Error = "ERROR", NoAplica = "NO APLICA";
+        public static readonly string[] Todos = { Conforme, Revisar, Error, NoAplica };
 
         /// <summary>Nombre canónico; "" si no es un estado.</summary>
         public static string Normalizar(string s)
         {
             s = (s ?? "").Trim().ToUpperInvariant();
-            return s.StartsWith("CONF") ? Conforme : s.StartsWith("REV") ? Revisar : s.StartsWith("ERR") ? Error : "";
+            return s.StartsWith("CONF") ? Conforme : s.StartsWith("REV") ? Revisar : s.StartsWith("ERR") ? Error : Regex.IsMatch(s, @"^NO\s*APLICA$") ? NoAplica : "";
         }
 
         public static string Capa(string estado) =>
-            estado == Conforme ? "95-EMET-CONF" : estado == Revisar ? "95-EMET-REV" : estado == Error ? "95-EMET-ERR" : "";
+            estado == Conforme ? "95-EMET-CONF" : estado == Revisar ? "95-EMET-REV" : estado == Error ? "95-EMET-ERR" : estado == NoAplica ? "95-EMET-NA" : "";
 
         public static string DeCapa(string capa) => Todos.FirstOrDefault(e => string.Equals(Capa(e), capa, StringComparison.OrdinalIgnoreCase)) ?? "";
-        public static short Color(string estado) => estado == Conforme ? (short)3 : estado == Revisar ? (short)30 : (short)1;
+        public static short Color(string estado) => estado == Conforme ? (short)3 : estado == Revisar ? (short)30 : estado == NoAplica ? (short)8 : (short)1;
 
-        static readonly Regex Palabra = new Regex(@"\b(CONFORME|REVISAR|ERROR)\b", RegexOptions.Compiled);
+        static readonly Regex Palabra = new Regex(@"\b(CONFORME|REVISAR|ERROR|NO APLICA)\b", RegexOptions.Compiled);
 
         /// <summary>El texto es el rótulo principal de la sección: empieza por su nombre y trae un estado escrito.</summary>
         public static bool EsRotulo(string texto, string id)
@@ -110,6 +110,7 @@ namespace VinculosMetrado
                 if (Rotulo.Length > 0 && Rotulo != Estado) return "La capa dice " + Estado + " y el rótulo " + Rotulo;
                 if (Marca != null && Marca.Estado.Length > 0 && Marca.Estado != Estado) return "El usuario marcó " + Marca.Estado + " y el recuadro dice " + Estado;
                 if (Marca != null && Marca.Estado == EstadoSeccion.Conforme && SinMedida) return "CONFORME sin longitud medida";
+                if (Estado == EstadoSeccion.NoAplica && App == "MPF" && !SinMedida) return "NO APLICA con longitud medida";
                 return "";
             }
         }
@@ -126,13 +127,13 @@ namespace VinculosMetrado
 
     public static class Revisiones
     {
-        /// <summary>Filtro de la paleta: Por revisar (sin decidir por el usuario y no CONFORME), Pendientes, Marcadas, un estado o Todas; y un texto.</summary>
+        /// <summary>Filtro de la paleta: Por revisar (sin decidir por el usuario y no CONFORME ni NO APLICA), Pendientes, Marcadas, un estado o Todas; y un texto.</summary>
         public static List<SeccionLeida> Filtrar(IEnumerable<SeccionLeida> l, string vista, string texto)
         {
             texto = Analizador.Normal(texto);
             return l.Where(s =>
             {
-                bool v = vista == "Por revisar" ? s.Estado != EstadoSeccion.Conforme && s.Marca == null || s.Aviso.Length > 0
+                bool v = vista == "Por revisar" ? s.Estado != EstadoSeccion.Conforme && s.Estado != EstadoSeccion.NoAplica && s.Marca == null || s.Aviso.Length > 0
                        : vista == "Pendientes" ? s.Pendiente
                        : vista == "Marcadas" ? s.Marca != null
                        : EstadoSeccion.Todos.Contains(vista) ? s.Estado == vista : true;

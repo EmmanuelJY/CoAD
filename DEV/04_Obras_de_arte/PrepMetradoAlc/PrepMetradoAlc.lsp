@@ -17,7 +17,7 @@
 ;;; No cambia ni borra nada de lo que ya existe en el dibujo.
 ;;; Con PMAMETRADO dibuja las areas cerradas por zona, sus rotulos, el
 ;;; sombreado asociativo de las areas de corte y de relleno y un
-;;; recuadro de estado por seccion (CONFORME, REVISAR o ERROR). PMACONTROL
+;;; recuadro de estado por seccion (CONFORME, REVISAR, ERROR o NO APLICA). PMACONTROL
 ;;; vuelve a medir las areas dibujadas y las compara con sus rotulos.
 ;;; El limite superior del relleno en cada alero o caja sale de un bloque
 ;;; dinamico (*PMA:BLOQUES-REL*) que se ajusta a la seccion y se explota.
@@ -92,7 +92,8 @@
     ("05-MCA-RELL-12_EMB_SAL" 52 "Continuous" -3 "Muro: emboquillado de salida, relleno")
     ("95-EMET-CONF" 3 "Continuous" 18 "Estado del metrado: conforme")
     ("95-EMET-REV" 30 "Continuous" 18 "Estado del metrado: revisar")
-    ("95-EMET-ERR" 1 "Continuous" 18 "Estado del metrado: error")))
+    ("95-EMET-ERR" 1 "Continuous" 18 "Estado del metrado: error")
+    ("95-EMET-NA" 8 "Continuous" 18 "Estado del metrado: no aplica")))
 ;;; ---------------- UTILIDADES ----------------
 (defun PMA:split (s d / p r)
   (while (setq p (vl-string-search d s))
@@ -313,7 +314,7 @@
 (defun PMA:poner (l i v) (if (= i 0) (cons v (cdr l)) (cons (car l) (PMA:poner (cdr l) (1- i) v))))
 (defun PMA:estado-en (s / r)
   ;; estado escrito en un texto o en una capa de estado
-  (foreach e '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR"))
+  (foreach e '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR") ("NO APLICA" . "95-EMET-NA"))
     (if (or (= (strcase s) (cdr e)) (vl-string-search (car e) s)) (setq r e)))
   r)
 (defun PMA:con-marca (d marcas / m a n)

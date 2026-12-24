@@ -150,7 +150,7 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 
 ### Marcas de revisión por sección (0.3.0)
 
-Trabaja sobre los recuadros `CONFORME`, `REVISAR` y `ERROR` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
+Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
 
 | Comando | Qué hace |
 |---|---|
@@ -160,6 +160,7 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR` y `ERROR` que dibujan [Metrado
 | `VMTSECEXPORTAR` | Guarda las marcas en `<dibujo>_REVISION.csv`, junto al DWG. |
 
 - **El estado del usuario manda.** Cambia la capa del recuadro y el estado del rótulo principal. El estado que dieron los controles se guarda al lado. **Quitar marca** lo restituye. El motivo y los rótulos por partida no cambian.
+- `NO APLICA` (capa `95-EMET-NA`) es para secciones que no llevan la partida: no quedan por revisar. Con longitud medida dan un aviso.
 - Cada marca queda **pendiente** hasta que su cambio se pasa al reporte. Si se vuelve a marcar después de leer la lista, sigue pendiente.
 - `CONFORME` en una sección sin longitud medida da un aviso: el estado no agrega una medida al reporte.
 - `MPFCAMBIA` y `PMACAMBIA` no tocan una sección con marca pendiente y, si ya está atendida, la dibujan con el estado del usuario.
@@ -168,7 +169,7 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR` y `ERROR` que dibujan [Metrado
 
 **Rutas para Claude:** `/api/secciones` devuelve las pendientes y las que tienen un aviso (`todas` para todas). `/api/secciones/atender` las marca como atendidas, con la `fecha` leída y una respuesta. Todavía no hay herramienta MCP ni vínculo con la hoja `Secciones` del Excel.
 
-**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 15 comprobaciones de la lógica de marcas. Los comandos, la paleta y las rutas **no se han probado dentro de AutoCAD**.
+**Probado (2026-12-24):** compila para 2024, 2025, 2026 y 2027 sin errores y pasan las 17 comprobaciones de la lógica de marcas. Los comandos, la paleta y las rutas **no se han probado dentro de AutoCAD**.
 
 ### Fichas de objetos (0.2.2)
 

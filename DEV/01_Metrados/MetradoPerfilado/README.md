@@ -2,7 +2,7 @@
 
 ## Qué hace
 
-Dibuja en cada sección el trazo de **perfilado y compactado en zona de corte** y un marco con su estado (`CONFORME`, `REVISAR`, `ERROR`), a partir de un archivo de datos. Debajo del marco escribe la progresiva, la longitud, el motivo del estado y las notas. Las reglas están en la directiva [210.A](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md).
+Dibuja en cada sección el trazo de **perfilado y compactado en zona de corte** y un marco con su estado (`CONFORME`, `REVISAR`, `ERROR`, `NO APLICA`), a partir de un archivo de datos. Debajo del marco escribe la progresiva, la longitud, el motivo del estado y las notas. Las reglas están en la directiva [210.A](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md).
 
 La rutina **no calcula** el trazo: dibuja y vuelve a medir lo que trae el archivo de datos. No cambia ni borra lo que ya existe.
 
@@ -46,7 +46,7 @@ Con la paleta `VMTSEC` de [VinculosMetrado](../VinculosMetrado/README.md) se cam
 | Capa | Contenido |
 |---|---|
 | `02-PERF` | Trazo de la partida |
-| `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR` | Marco y rótulo según el estado |
+| `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR`, `95-EMET-NA` | Marco y rótulo según el estado |
 | `95-OBS-ABIERTA` | Motivo de `REVISAR` y `ERROR` |
 | `90-ETQ` | Notas que no cambian el estado |
 
@@ -61,7 +61,7 @@ Texto ASCII, una línea por sección, campos separados por `;`. El modelo está 
 | 1 | `S` |
 | 2 | Progresiva |
 | 3 | Estado |
-| 4 | Handle del marco de la sección (capa `LOTE_MARCOS`) |
+| 4 | Handle del marco de la sección (capa `LOTE_MARCOS`) o, si el dibujo no tiene marcos, del título de la sección (TEXT en `O-SECC-TXT-VISTA-TIT`) |
 | 5 | Esquinas del marco: `xmin,ymin,xmax,ymax` |
 | 6 | Longitud total (m) |
 | 7 | Trazos: vértices `x,y` separados por espacio; varios trazos separados por `\|` |
@@ -70,7 +70,9 @@ Texto ASCII, una línea por sección, campos separados por `;`. El modelo está 
 | 10 | Solo en `_CAMBIOS.txt`: longitud anterior (m). Si el dibujo mide otra cosa, la sección se editó a mano |
 | 11 | Solo en `_CAMBIOS.txt`, opcional: `ATENDER` reemplaza la sección aunque su marca siga pendiente |
 
-Si el marco no existe o cambió de posición (0.002 m), la sección se omite y se informa.
+Si el marco no existe o cambió de posición (0.002 m), la sección se omite y se informa. Con el título se comprueba que su texto sea la progresiva y que su punto de inserción esté entre `xmin` y `xmax` y a menos de 1 m de `ymax`.
+
+`NO APLICA` es para secciones que no llevan la partida: no suman ni entran en el promedio del reporte.
 
 ## Notas
 
@@ -82,10 +84,10 @@ Si el marco no existe o cambió de posición (0.002 m), la sección se omite y s
 
 AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado, reemplazo de secciones y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
 
-Lo que agrega la versión 1.2 (lectura de marcas) **no se ha probado en AutoCAD**.
+Lo que agrega la versión 1.2 (lectura de marcas, `NO APLICA` y secciones por título) **no se ha probado en AutoCAD**.
 
 ## Historial
 
-- 1.2 (2026-12-24): `MPFCAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano.
+- 1.2 (2026-12-24): `MPFCAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano. Estado `NO APLICA` y secciones ubicadas por su título.
 - 1.1 (2026-12-23): `MPFCAMBIA` reemplaza solo las secciones que cambiaron.
 - 1.0 (2026-12-23): versión inicial.

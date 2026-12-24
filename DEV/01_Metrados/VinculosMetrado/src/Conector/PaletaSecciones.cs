@@ -92,7 +92,7 @@ namespace VinculosMetrado
             public string Clave => S.App + "|" + S.Id;
         }
 
-        static readonly string[] Vistas = { "Por revisar", "Pendientes", "Marcadas", "ERROR", "REVISAR", "CONFORME", "Todas" };
+        static readonly string[] Vistas = { "Por revisar", "Pendientes", "Marcadas", "ERROR", "REVISAR", "CONFORME", "NO APLICA", "Todas" };
         readonly TextBlock tResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 2, 4) };
         readonly TextBlock tDetalle = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 6, 2, 4) };
         readonly ComboBox cVista = new ComboBox { Margin = new Thickness(2) };
@@ -147,9 +147,10 @@ namespace VinculosMetrado
             Poner(tComentario, GridLength.Auto);
 
             var est = Botones(("Conforme", () => Marcar("Conforme"), "Marca las secciones elegidas como CONFORME"), ("Revisar", () => Marcar("Revisar"), "Marca las secciones elegidas como REVISAR"),
-                              ("Error", () => Marcar("Error"), "Marca las secciones elegidas como ERROR"));
-            var colores = new[] { "#2E8B57", "#C9741A", "#C0392B" };
-            for (int i = 0; i < 3; i++)
+                              ("Error", () => Marcar("Error"), "Marca las secciones elegidas como ERROR"),
+                              ("No aplica", () => Marcar("Noaplica"), "Marca las secciones elegidas como NO APLICA: no suman ni entran en el promedio"));
+            var colores = new[] { "#2E8B57", "#C9741A", "#C0392B", "#6B7280" };
+            for (int i = 0; i < colores.Length; i++)
             {
                 var b = (Button)est.Children[i];
                 b.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colores[i])); b.Foreground = Brushes.White; b.FontWeight = FontWeights.SemiBold; b.Padding = new Thickness(4, 6, 4, 6);
@@ -204,7 +205,7 @@ namespace VinculosMetrado
                 foreach (var s in Revisiones.Filtrar(todas, cVista.SelectedItem as string, tBuscar.Text))
                 {
                     var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-                    t.Inlines.Add(new System.Windows.Documents.Run("■ ") { Foreground = s.Estado == EstadoSeccion.Conforme ? Brushes.MediumSeaGreen : s.Estado == EstadoSeccion.Revisar ? Brushes.Orange : Brushes.Tomato });
+                    t.Inlines.Add(new System.Windows.Documents.Run("■ ") { Foreground = s.Estado == EstadoSeccion.Conforme ? Brushes.MediumSeaGreen : s.Estado == EstadoSeccion.Revisar ? Brushes.Orange : s.Estado == EstadoSeccion.NoAplica ? Brushes.Gray : Brushes.Tomato });
                     t.Inlines.Add(new System.Windows.Documents.Run(s.Id) { FontWeight = FontWeights.SemiBold });
                     t.Inlines.Add(new System.Windows.Documents.Run((s.Pendiente ? "  ⚑" : s.Marca != null ? "  ✔" : "") + (s.Aviso.Length > 0 ? "  ⚠" : "") + "  " + (s.Marca != null && s.Marca.Comentario.Length > 0 ? "«" + s.Marca.Comentario + "»" : s.Motivo)));
                     var it = new ListBoxItem { Content = t, Tag = new Fila { S = s }, Padding = new Thickness(3, 2, 3, 2) };

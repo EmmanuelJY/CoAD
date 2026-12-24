@@ -62,6 +62,9 @@ static class Program
         Ok(Revisiones.Filtrar(todas, "Pendientes", "").Count == 1 && Revisiones.Filtrar(todas, "Todas", "1+04").Count == 1, "vista Pendientes y búsqueda");
         var sm = new MarcaSeccion(); sm.Marcar("CONFORME", null, "ERROR", t0);
         Ok(S("x", "CONFORME", "CONFORME", 0, sm).Aviso.Contains("sin longitud"), "CONFORME sin medida");
+        var na = EstadoSeccion.CambiarRotulo(rot, "NO APLICA");
+        Ok(EstadoSeccion.Normalizar("Noaplica") == "NO APLICA" && EstadoSeccion.EnRotulo(na) == "NO APLICA" && EstadoSeccion.CambiarRotulo(na, "CONFORME") == rot && EstadoSeccion.Capa("NO APLICA") == "95-EMET-NA", "estado NO APLICA");
+        Ok(S("x", "NO APLICA", "NO APLICA", 5).Aviso.Contains("con longitud") && S("x", "NO APLICA", "NO APLICA", 0).Aviso == "" && Revisiones.Filtrar(new[] { S("x", "NO APLICA", "NO APLICA", 0) }, "Por revisar", "").Count == 0, "NO APLICA no queda por revisar");
         Ok(Revisiones.Comparar("ALC-2", "ALC-10") < 0 && Revisiones.Comparar("99+900.00", "100+000.00") < 0, "orden natural");
         todas[0].Marca.Comentario = "a; \"b\"";
         var inf = Revisiones.Informe(todas, "x.dwg");

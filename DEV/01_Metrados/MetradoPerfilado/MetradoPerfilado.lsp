@@ -12,7 +12,7 @@
 ;;; Dibuja el metrado de la partida 210.A (perfilado y compactado en zona
 ;;; de corte) en secciones transversales, desde un archivo de datos:
 ;;;   - los trazos de subrasante en corte, en la capa 02-PERF
-;;;   - un recuadro por seccion con su estado: CONFORME, REVISAR o ERROR
+;;;   - un recuadro por seccion con su estado: CONFORME, REVISAR, ERROR o NO APLICA
 ;;;   - la longitud, el motivo y las notas debajo del recuadro
 ;;; No modifica ni borra objetos que no haya creado la rutina.
 ;;; Si el usuario marco una seccion (paleta VMTSEC), se dibuja con su estado.
@@ -25,14 +25,15 @@
 ;;; ---------------- CONFIGURACION ----------------
 (setq *MPF:CAPA* "02-PERF")            ; trazos de la partida 210.A
 (setq *MPF:CAPA-MARCO* "LOTE_MARCOS")  ; marcos de seccion del dibujo
+(setq *MPF:CAPA-TITULO* "O-SECC-TXT-VISTA-TIT") ; titulo de seccion, si el dibujo no tiene marcos
 (setq *MPF:MARGEN* 0.60)               ; separacion entre el marco y el recuadro
 (setq *MPF:ALTO* 0.90)                 ; altura de texto
 (setq *MPF:TOL* 0.002)                 ; tolerancia de posicion del marco
 (setq *MPF:TOL-L* 0.01)                ; tolerancia de longitud en MPFCONTROL
 (setq *MPF:CAPAS*                      ; nombre, color, grosor
   '(("02-PERF" 6 40) ("95-EMET-CONF" 3 50) ("95-EMET-REV" 30 50)
-    ("95-EMET-ERR" 1 50) ("95-OBS-ABIERTA" 1 18) ("90-ETQ" 7 13)))
-(setq *MPF:ESTADOS* '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR")))
+    ("95-EMET-ERR" 1 50) ("95-EMET-NA" 8 50) ("95-OBS-ABIERTA" 1 18) ("90-ETQ" 7 13)))
+(setq *MPF:ESTADOS* '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR") ("NO APLICA" . "95-EMET-NA")))
 ;;; ---------------- UTILIDADES ----------------
 (defun MPF:partir (s d / p r)
   (while (setq p (vl-string-search d s))
@@ -78,10 +79,16 @@
       (setq r (cons o r))))
   r)
 (defun MPF:marco-igual (doc s / o c x y b)
-  ;; el marco de la seccion existe y esta donde dicen los datos
+  ;; la seccion existe y esta donde dicen los datos: por su marco o, si el dibujo no los tiene, por su titulo
   (setq o (vl-catch-all-apply 'vla-HandleToObject (list doc (nth 2 s))) b (nth 3 s))
-  (if (and (not (vl-catch-all-error-p o)) (= (vla-get-ObjectName o) "AcDbPolyline") (= (vla-get-Layer o) *MPF:CAPA-MARCO*))
-    (progn
+  (cond
+    ((vl-catch-all-error-p o) nil)
+    ((and (= (vla-get-ObjectName o) "AcDbText") (= (strcase (vla-get-Layer o)) (strcase *MPF:CAPA-TITULO*)))
+      ;; el texto es la progresiva y se inserta entre xmin y xmax, a menos de 1 m de ymax
+      (setq c (vlax-safearray->list (vlax-variant-value (vla-get-InsertionPoint o))))
+      (and (= (vl-string-trim " " (vla-get-TextString o)) (car s))
+           (<= (nth 0 b) (car c) (nth 2 b)) (< (abs (- (cadr c) (nth 3 b))) 1.0)))
+    ((and (= (vla-get-ObjectName o) "AcDbPolyline") (= (vla-get-Layer o) *MPF:CAPA-MARCO*))
       (setq c (vlax-safearray->list (vlax-variant-value (vla-get-Coordinates o))))
       (while c (setq x (cons (car c) x) y (cons (cadr c) y) c (cddr c)))
       (vl-every '(lambda (a z) (<= (abs (- a z)) *MPF:TOL*))

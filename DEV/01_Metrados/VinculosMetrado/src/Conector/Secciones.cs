@@ -1,4 +1,4 @@
-// Revisión por secciones: lee los recuadros CONFORME / REVISAR / ERROR que dibujan MetradoPerfilado (XDATA MPF) y PrepMetradoAlc (XDATA PMA),
+// Revisión por secciones: lee los recuadros CONFORME / REVISAR / ERROR / NO APLICA que dibujan MetradoPerfilado (XDATA MPF) y PrepMetradoAlc (XDATA PMA),
 // cambia su estado (capa y rótulo juntos) y guarda la marca del usuario en el DWG, aparte del recuadro:
 //   diccionario VMT_REVISION, un Xrecord por sección:
 //   (1 rutina)(2 sección)(3 estado del usuario)(4 estado calculado)(300 comentario)(301 respuesta)(70 1 = pendiente, 0 = atendida)(40 fecha)(41 fecha de atención)
@@ -268,7 +268,7 @@ namespace VinculosMetrado
                     return new
                     {
                         dibujo = doc.Name, total = l.Count, conforme = l.Count(s => s.Estado == EstadoSeccion.Conforme), revisar = l.Count(s => s.Estado == EstadoSeccion.Revisar),
-                        error = l.Count(s => s.Estado == EstadoSeccion.Error), pendientes = l.Count(s => s.Pendiente),
+                        error = l.Count(s => s.Estado == EstadoSeccion.Error), noAplica = l.Count(s => s.Estado == EstadoSeccion.NoAplica), pendientes = l.Count(s => s.Pendiente),
                         secciones = l.Where(s => todas || s.Pendiente || s.Aviso.Length > 0).Select(s => s.ParaApi()).ToList(),
                     };
                 }, 60000);
@@ -332,7 +332,7 @@ namespace VinculosMetrado
             if (accion == null)
             {
                 var pko = new PromptKeywordOptions("\n" + (l.Count == 1 ? "Sección " + l[0].Id + " (" + l[0].Estado + ")" : l.Count + " secciones")) { AllowNone = true, AppendKeywordsToMessage = true };
-                foreach (var k in new[] { "Conforme", "Revisar", "Error", "Solocomentario", "Quitar" }) pko.Keywords.Add(k, k, k);
+                foreach (var k in new[] { "Conforme", "Revisar", "Error", "Noaplica", "Solocomentario", "Quitar" }) pko.Keywords.Add(k, k, k);
                 pko.Keywords.Default = ultima;
                 var r = ed.GetKeywords(pko);
                 if (r.Status != PromptStatus.OK) return;
