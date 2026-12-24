@@ -122,7 +122,8 @@ namespace VinculosMetrado
             motivo = Motivo, longitud = Longitud == null ? (double?)null : Math.Round(Longitud.Value, 4), recuadro = Recuadro, aviso = Aviso,
         };
 
-        public static string Fecha(double? f) => f == null || f.Value <= 0 ? "" : DateTime.FromOADate(f.Value).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        /// <summary>Con milésimas: identifica la marca al atenderla, y dos marcas pueden caer en el mismo minuto.</summary>
+        public static string Fecha(double? f) => f == null || f.Value <= 0 ? "" : DateTime.FromOADate(f.Value).ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
     }
 
     public static class Revisiones

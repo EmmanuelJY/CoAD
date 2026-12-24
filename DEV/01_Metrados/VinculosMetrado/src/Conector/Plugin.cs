@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.3.0 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXPORTAR, VMTAYUDA · @datos-dwg diccionario VMT_REVISION
+﻿// VinculosMetrado.Conector · @version 0.3.1 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXPORTAR, VMTAYUDA · @datos-dwg diccionario VMT_REVISION
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.3.0";
+        public const string Version = "0.3.1";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion

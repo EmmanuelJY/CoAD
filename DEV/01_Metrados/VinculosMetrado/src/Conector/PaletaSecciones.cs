@@ -23,7 +23,8 @@ namespace VinculosMetrado
 
         public static void Mostrar()
         {
-            if (ps == null)
+            bool nueva = ps == null;
+            if (nueva)
             {
                 ps = new PaletteSet("Secciones", "VMTSEC", new Guid("2D0B9F5E-8C41-4B7B-A3F6-71C5E2D94A18"))
                 {
@@ -41,6 +42,10 @@ namespace VinculosMetrado
                 AcCore.SystemVariableChanged += (s, e) => { if (string.Equals(e.Name, "COLORTHEME", StringComparison.OrdinalIgnoreCase)) panel.Tema(); };
             }
             ps.Visible = true;
+            // AutoCAD puede abrirla más chica que MinimumSize: con menos alto casi no se ve la lista
+            if (nueva)
+                try { var t = ps.Size; if (t.Width < 340 || t.Height < 560) ps.Size = new System.Drawing.Size(Math.Max(t.Width, 340), Math.Max(t.Height, 640)); }
+                catch (Exception ex) { Plugin.Log("tamaño de la paleta: " + ex.Message); }
             Refrescar();
         }
 
@@ -103,8 +108,62 @@ namespace VinculosMetrado
         List<SeccionLeida> todas = new List<SeccionLeida>();
         bool cargando, comentarioEditado;
 
+        // las plantillas de Windows ponen fondo celeste al botón pulsado y blanco a la lista desplegable, sin respetar el tema
+        const string Estilos = @"
+<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Style TargetType='Button'>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='Button'>
+        <Border x:Name='b' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' CornerRadius='3' Padding='{TemplateBinding Padding}'>
+          <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='{DynamicResource Texto}'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.7'/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
+  <Style TargetType='ComboBoxItem'>
+    <Setter Property='Foreground' Value='{DynamicResource Texto}'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='ComboBoxItem'>
+        <Border x:Name='b' Background='Transparent' Padding='6,3'><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Boton}'/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
+  <Style TargetType='ComboBox'>
+    <Setter Property='Foreground' Value='{DynamicResource Texto}'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='ComboBox'>
+        <Grid>
+          <ToggleButton Focusable='False' ClickMode='Press' IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}'>
+            <ToggleButton.Template>
+              <ControlTemplate TargetType='ToggleButton'>
+                <Border Background='{DynamicResource Panel}' BorderBrush='{DynamicResource Borde}' BorderThickness='1' CornerRadius='3'>
+                  <Path HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,7,0' Data='M0,0 L4,4 8,0' Stroke='{DynamicResource Texto}'/>
+                </Border>
+              </ControlTemplate>
+            </ToggleButton.Template>
+          </ToggleButton>
+          <ContentPresenter IsHitTestVisible='False' Content='{TemplateBinding SelectionBoxItem}' Margin='6,3,20,3' VerticalAlignment='Center'/>
+          <Popup x:Name='PART_Popup' IsOpen='{TemplateBinding IsDropDownOpen}' Placement='Bottom' AllowsTransparency='True' Focusable='False'>
+            <Border Background='{DynamicResource Panel}' BorderBrush='{DynamicResource Borde}' BorderThickness='1' MinWidth='{TemplateBinding ActualWidth}' MaxHeight='{TemplateBinding MaxDropDownHeight}'>
+              <ScrollViewer VerticalScrollBarVisibility='Auto'><ItemsPresenter/></ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
+</ResourceDictionary>";
+
         PaletaSecciones()
         {
+            Resources.MergedDictionaries.Add((ResourceDictionary)System.Windows.Markup.XamlReader.Parse(Estilos));
             Tema();
             var g = new Grid { Margin = new Thickness(6) };
             g.SetResourceReference(BackgroundProperty, "Fondo");
@@ -149,6 +208,7 @@ namespace VinculosMetrado
             var est = Botones(("Conforme", () => Marcar("Conforme"), "Marca las secciones elegidas como CONFORME"), ("Revisar", () => Marcar("Revisar"), "Marca las secciones elegidas como REVISAR"),
                               ("Error", () => Marcar("Error"), "Marca las secciones elegidas como ERROR"),
                               ("No aplica", () => Marcar("Noaplica"), "Marca las secciones elegidas como NO APLICA: no suman ni entran en el promedio"));
+            est.Rows = 2; est.Columns = 2;   // caben también con la paleta angosta
             var colores = new[] { "#2E8B57", "#C9741A", "#C0392B", "#6B7280" };
             for (int i = 0; i < colores.Length; i++)
             {

@@ -52,6 +52,7 @@ static class Program
         Ok(!m.Pendiente && m.Atendida > m.Fecha, "marca atendida");
         m.Marcar("Revisar", null, "CONFORME", t0.AddHours(2));
         Ok(m.Pendiente && m.Estado == "REVISAR" && m.Calculado == "ERROR" && m.Comentario == "ok visto" && m.Respuesta == "", "segunda marca conserva el estado calculado");
+        Ok(SeccionLeida.Fecha(t0.ToOADate()) != SeccionLeida.Fecha(t0.AddMilliseconds(40).ToOADate()) && SeccionLeida.Fecha(t0.ToOADate()) == "2026-12-24 09:00:00.000", "dos marcas en el mismo minuto se distinguen");
         m.Marcar(null, "", "REVISAR", t0);
         Ok(m.Estado == "REVISAR" && m.Comentario == "", "solo comentario no cambia el estado");
 
