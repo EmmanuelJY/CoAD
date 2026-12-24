@@ -81,6 +81,7 @@ La continuidad es lo que la distingue de una terraza o una banqueta suelta. Se r
 | Otra franja plana de 3.00 m o más, a menos de 1.50 m de desnivel | Se descuenta solo la que sigue el corredor | `REVISAR` |
 | Franja de menos de 3.50 m | No se descuenta | `REVISAR` |
 | No se distingue en una o dos secciones, y en las vecinas sí | No se descuenta | `REVISAR` |
+| Salta de posición o de altura respecto a la sección anterior | Se descuenta la franja encontrada | `REVISAR` |
 | La vía pasa fuera de los límites, o no hay | No se descuenta nada | No cambia, con nota |
 
 - Si todo el ancho es vía existente, la longitud es 0.00 y **sí entra** en el promedio.
@@ -163,7 +164,7 @@ Se aplica la sección 3.6 de las directivas generales. Cada sección informa su 
 6. Todas las secciones tienen marco y estado.
 7. Dibujar esta partida no cambia las longitudes de las otras.
 8. En cada sección, trazo + vía descontada = longitud entre límites.
-9. La vía existente dibujada a lo largo del corredor es continua: un salto brusco de posición se revisa.
+9. La vía existente dibujada a lo largo del corredor es continua: cada salto queda en `REVISAR`.
 10. Las longitudes más grandes se miran una por una: deben ser cortes altos reales.
 
 ## 9. Pendiente de definir
