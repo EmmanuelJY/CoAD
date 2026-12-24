@@ -84,7 +84,7 @@ Si el marco no existe o cambió de posición (0.002 m), la sección se omite y s
 
 AutoCAD 2027 (2026-12-23): lectura, dibujo sobre copias, guardado, reemplazo de secciones y nueva medición. Los comandos interactivos (`MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`, `MPFBORRA`) no se han probado en pantalla.
 
-Versión 1.2 (2026-12-24, AutoCAD 2027 por consola, dibujos de prueba, vía de `MPFLOTE`): marca pendiente y atendida, `ATENDER`, recuadro cambiado a mano, `NO APLICA`, secciones por título y AUDIT sin errores. Sin probar: el campo 10 vacío y los dos decimales del rótulo, corregidos después.
+Versión 1.2 (2026-12-24, AutoCAD 2027 por consola, dibujos de prueba, vía de `MPFLOTE`): marca pendiente y atendida, `ATENDER`, recuadro cambiado a mano, `NO APLICA`, secciones por título y AUDIT sin errores. También el campo 10 vacío y los dos decimales del rótulo.
 
 ## Historial
 
