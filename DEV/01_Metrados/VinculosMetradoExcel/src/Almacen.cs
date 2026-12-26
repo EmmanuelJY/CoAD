@@ -45,6 +45,8 @@ namespace VinculosMetradoExcel
         public Dictionary<string, NotaVmt> Notas { get; set; } = new Dictionary<string, NotaVmt>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Clave: nombre oculto del libro ("_VMT_xxxxxxxx").</summary>
         public Dictionary<string, AnclaVmt> Anclas { get; set; } = new Dictionary<string, AnclaVmt>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Grupos de revisión celda por celda (p. ej. "504.A - Subestructura"), independientes de AutoCAD.</summary>
+        public List<GrupoRevision> GruposRevision { get; set; } = new List<GrupoRevision>();
         /// <summary>Hora en que se guardaron estos datos (para elegir entre el libro y el espejo).</summary>
         public DateTime Guardado { get; set; }
     }
@@ -121,6 +123,9 @@ namespace VinculosMetradoExcel
                 if (d.Notas[k] == null) d.Notas.Remove(k); else d.Notas[k].Asegurar();
             }
             d.Anclas = new Dictionary<string, AnclaVmt>(d.Anclas ?? new Dictionary<string, AnclaVmt>(), StringComparer.OrdinalIgnoreCase);
+            d.GruposRevision = d.GruposRevision ?? new List<GrupoRevision>();
+            foreach (var g in d.GruposRevision)
+                if (g.Items == null) g.Items = new List<ItemRevision>();
         }
 
         /// <summary>Reemplaza la parte XML de VMT en el libro (el libro queda con cambios sin guardar, como cualquier edición).

@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using VinculosMetrado;
@@ -64,7 +65,7 @@ namespace VinculosMetradoExcel
         readonly TextBlock tComposer = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
         readonly TextBox edNTitulo = new TextBox { ToolTip = "Título corto (opcional: si lo dejas vacío se usa la primera línea)" };
         readonly ComboBox cbNTipo = new ComboBox { Width = 130, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
-        readonly TextBox edNTexto = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 4, 0, 0) };
+        readonly EditorMarkdown edNMarkdown = new EditorMarkdown { MinAlto = 100, MaxAlto = 240 };
         readonly ListBox lista = new ListBox { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 0) };
         readonly TextBlock vacio = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 14, 6, 0) };
 
@@ -97,27 +98,24 @@ namespace VinculosMetradoExcel
             gb.Margin = new Thickness(0, 6, 0, 0);
             cab.Children.Add(gb);
 
-            // redactor de la nota nueva
+            // redactor de la nota nueva (con barra de formato Markdown, plantillas y vista previa en vivo)
             var sc = new StackPanel();
             sc.Children.Add(tComposer);
             sc.Children.Add(ConHint(edNTitulo, "Título (opcional)"));
             foreach (var s in TiposNota.Todos) cbNTipo.Items.Add(s);
             cbNTipo.SelectedItem = TiposNota.Revision;
             sc.Children.Add(cbNTipo);
-            sc.Children.Add(edNTexto);
-            sc.Children.Add(Ayuda());
+            edNMarkdown.Margin = new Thickness(0, 4, 0, 0);
+            edNMarkdown.AlGuardar = GuardarNueva;
+            edNMarkdown.AlCancelar = () => { composer.Visibility = Visibility.Collapsed; };
+            sc.Children.Add(edNMarkdown);
             var bc = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             bc.Children.Add(Btn("Guardar", "Ctrl+Enter", GuardarNueva, true));
-            bc.Children.Add(Btn("Cancelar", null, () => { composer.Visibility = Visibility.Collapsed; }));
+            bc.Children.Add(Btn("Cancelar", "Esc", () => { composer.Visibility = Visibility.Collapsed; }));
             sc.Children.Add(bc);
             composer.Child = sc;
             composer.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
             composer.SetResourceReference(Border.BorderBrushProperty, "Borde");
-            edNTexto.PreviewKeyDown += (a, b) =>
-            {
-                if (b.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { b.Handled = true; GuardarNueva(); }
-                else if (b.Key == Key.Escape) { b.Handled = true; composer.Visibility = Visibility.Collapsed; }
-            };
             cab.Children.Add(composer);
             DockPanel.SetDock(cab, Dock.Top);
             raiz.Children.Add(cab);
@@ -247,21 +245,78 @@ namespace VinculosMetradoExcel
         {
             composer.Visibility = Visibility.Visible;
             tComposer.Text = "Nueva nota en " + etiqueta;
-            edNTexto.Focus();
+            edNMarkdown.Enfocar();
         }
 
         void GuardarNueva()
         {
             if (lv == null || string.IsNullOrEmpty(clave)) return;
-            var texto = edNTexto.Text;
+            var texto = edNMarkdown.Texto;
             if (string.IsNullOrWhiteSpace(texto)) { Estado("Escribe el texto de la nota."); return; }
             var titulo = edNTitulo.Text; var tipo = cbNTipo.SelectedItem as string; var k = clave; var v = valor; var libro = lv;
             EntradaNota nueva = null;
             Ejecutar(() => nueva = libro.AgregarNota(k, titulo, tipo, texto, null, v), "Nota agregada en " + etiqueta + ".", () =>
             {
                 if (nueva != null) Abiertas.Add(k + "|" + nueva.Id);
-                edNTitulo.Text = ""; edNTexto.Text = ""; composer.Visibility = Visibility.Collapsed;
+                edNTitulo.Text = ""; edNMarkdown.Texto = ""; composer.Visibility = Visibility.Collapsed;
             });
+        }
+
+        public void AlternarCasilla(FilaNota f, int indiceCasilla, bool marcada)
+        {
+            if (lv == null || f?.E == null) return;
+            var nuevoTexto = Markdown.AlternarCasilla(f.E.Texto, indiceCasilla, marcada);
+            if (nuevoTexto == f.E.Texto) return;
+            var libro = lv; var k = f.Clave; var e = f.E;
+            Ejecutar(() => libro.CambiarEntrada(k, e.Id, e.Titulo, e.Tipo, nuevoTexto, e.Resuelta),
+                     marcada ? "Casilla marcada y guardada." : "Casilla desmarcada y guardada.");
+        }
+
+        public void Ampliar(FilaNota f)
+        {
+            if (f?.E == null) return;
+            var dlg = new Window
+            {
+                Title = "Nota · " + f.Etiqueta + " — " + f.E.Titulo,
+                Width = 640, Height = 540, MinWidth = 420, MinHeight = 360,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            };
+            dlg.Resources.MergedDictionaries.Add(Vmx.Recursos);
+            dlg.SetResourceReference(Window.BackgroundProperty, "Fondo");
+            dlg.SetResourceReference(Window.ForegroundProperty, "Texto");
+            var dp = new DockPanel { Margin = new Thickness(12) };
+            var ed = new EditorMarkdown { Texto = f.E.Texto, MinAlto = 260, MaxAlto = 1000 };
+            var edT = new TextBox { Text = f.E.Titulo, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+            var cbT = new ComboBox { Width = 140, Margin = new Thickness(0, 0, 8, 6) };
+            foreach (var s in TiposNota.Todos) cbT.Items.Add(s);
+            cbT.SelectedItem = f.E.Tipo;
+            var top = new StackPanel();
+            top.Children.Add(edT);
+            var ft = new StackPanel { Orientation = Orientation.Horizontal };
+            ft.Children.Add(cbT);
+            var ckR = new CheckBox { Content = "Resuelta", IsChecked = f.E.Resuelta, VerticalAlignment = VerticalAlignment.Center, Visibility = f.E.Tipo == TiposNota.Pendiente ? Visibility.Visible : Visibility.Collapsed };
+            cbT.SelectionChanged += (s, ev) => ckR.Visibility = (cbT.SelectedItem as string) == TiposNota.Pendiente ? Visibility.Visible : Visibility.Collapsed;
+            ft.Children.Add(ckR);
+            top.Children.Add(ft);
+            DockPanel.SetDock(top, Dock.Top);
+            dp.Children.Add(top);
+
+            var pie = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+            Action guardar = () =>
+            {
+                var bor = new BorradorNota { Titulo = edT.Text, Tipo = cbT.SelectedItem as string ?? f.E.Tipo, Texto = ed.Texto, Resuelta = ckR.IsChecked == true };
+                GuardarEdicion(f, bor);
+                dlg.Close();
+            };
+            ed.AlGuardar = guardar;
+            ed.AlCancelar = () => dlg.Close();
+            pie.Children.Add(Btn("Guardar (Ctrl+Enter)", "Ctrl+Enter", guardar, true));
+            pie.Children.Add(Btn("Cerrar", "Esc", () => dlg.Close()));
+            DockPanel.SetDock(pie, Dock.Bottom);
+            dp.Children.Add(pie);
+            dp.Children.Add(ed);
+            dlg.Content = dp;
+            dlg.Show();
         }
 
         public void Editar(FilaNota f)
@@ -384,9 +439,26 @@ namespace VinculosMetradoExcel
                 if (f.Editando) Editor(cuerpo);
                 else
                 {
-                    cuerpo.Children.Add(Markdown.Render(e.Texto));
+                    var visorWrap = new Border
+                    {
+                        Background = Brushes.Transparent, Padding = new Thickness(2, 2, 2, 2),
+                        ToolTip = "Doble clic para editar rápido · Clic en las casillas para marcar/desmarcar",
+                        Child = Markdown.Render(e.Texto, 12.5, (idx, on) => f.Dueno.AlternarCasilla(f, idx, on)),
+                    };
+                    visorWrap.MouseLeftButtonDown += (s, ev) =>
+                    {
+                        if (ev.ClickCount == 2 && !(ev.OriginalSource is CheckBox))
+                        {
+                            ev.Handled = true;
+                            f.Dueno.Editar(f);
+                            Construir();
+                        }
+                    };
+                    cuerpo.Children.Add(visorWrap);
                     var acc = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-                    acc.Children.Add(VistaNotas.Btn("✎ Editar", null, () => { f.Dueno.Editar(f); Construir(); }));
+                    acc.Children.Add(VistaNotas.Btn("✎ Editar", "Edita la nota (también doble clic sobre el texto)", () => { f.Dueno.Editar(f); Construir(); }));
+                    acc.Children.Add(VistaNotas.Btn("⤢ Ampliar", "Abre editor amplio con vista previa dividida", () => f.Dueno.Ampliar(f)));
+                    acc.Children.Add(VistaNotas.Btn("Copiar", "Copia el texto Markdown al portapapeles", () => { try { Clipboard.SetText(e.Texto ?? ""); f.Dueno.Estado("Nota copiada al portapapeles."); } catch { } }));
                     if (e.Tipo == TiposNota.Pendiente) acc.Children.Add(VistaNotas.Btn(e.Resuelta ? "↺ Reabrir" : "✓ Resuelta", "Marca el pendiente como resuelto", () => f.Dueno.Resolver(f)));
                     if (f.Dueno.VariasCeldas) acc.Children.Add(VistaNotas.Btn("Ir a la celda", "Selecciona la celda de esta nota en la hoja", () => f.Dueno.IrALaCelda(f)));
                     acc.Children.Add(VistaNotas.Btn("Borrar", null, () => f.Dueno.Borrar(f)));
@@ -405,27 +477,491 @@ namespace VinculosMetradoExcel
             foreach (var s in TiposNota.Todos) cbT.Items.Add(s);
             cbT.SelectedItem = b.Tipo;
             var ck = new CheckBox { Content = "Resuelta", IsChecked = b.Resuelta, Margin = new Thickness(0, 4, 0, 0), Visibility = b.Tipo == TiposNota.Pendiente ? Visibility.Visible : Visibility.Collapsed };
-            var edX = new TextBox { Text = b.Texto, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 100, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 4, 0, 0) };
+            Action guardar = () => f.Dueno.GuardarEdicion(f, b);
+            Action cancelar = () => { f.Dueno.Borradores.Remove(f.Llave); Construir(); };
+            var edMd = new EditorMarkdown { Texto = b.Texto, MinAlto = 105, MaxAlto = 280, Margin = new Thickness(0, 4, 0, 0), AlGuardar = guardar, AlCancelar = cancelar };
             edT.TextChanged += (x, y) => b.Titulo = edT.Text;
             cbT.SelectionChanged += (x, y) => { b.Tipo = cbT.SelectedItem as string ?? b.Tipo; ck.Visibility = b.Tipo == TiposNota.Pendiente ? Visibility.Visible : Visibility.Collapsed; };
             ck.Click += (x, y) => b.Resuelta = ck.IsChecked == true;
-            edX.TextChanged += (x, y) => b.Texto = edX.Text;
-            Action guardar = () => f.Dueno.GuardarEdicion(f, b);
-            Action cancelar = () => { f.Dueno.Borradores.Remove(f.Llave); Construir(); };
-            edX.PreviewKeyDown += (x, y) =>
-            {
-                if (y.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { y.Handled = true; guardar(); }
-                else if (y.Key == Key.Escape) { y.Handled = true; cancelar(); }
-            };
+            edMd.AlCambiar = txt => b.Texto = txt;
             cuerpo.Children.Add(edT);
             cuerpo.Children.Add(cbT);
             cuerpo.Children.Add(ck);
-            cuerpo.Children.Add(edX);
-            cuerpo.Children.Add(VistaNotas.Ayuda());
+            cuerpo.Children.Add(edMd);
             var bt = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             bt.Children.Add(VistaNotas.Btn("Guardar", "Ctrl+Enter", guardar, true));
             bt.Children.Add(VistaNotas.Btn("Cancelar", "Esc", cancelar));
             cuerpo.Children.Add(bt);
+        }
+    }
+
+    /// <summary>Editor visual directo de Markdown básico (RichTextBox ⇄ Markdown): ves el estilo (títulos, negrita,
+    /// cursiva, tachado, código, listas, casillas clicables y citas) en el mismo cuadro mientras escribes, con atajos
+    /// instantáneos (# , - , 1. , - [ ] , > , **texto**, *texto*, `código`) y botón discreto MD para texto crudo.</summary>
+    sealed class EditorMarkdown : UserControl
+    {
+        public Action AlGuardar = () => { };
+        public Action AlCancelar = () => { };
+        public Action<string> AlCambiar = s => { };
+        public double MinAlto { get => rtb.MinHeight; set { rtb.MinHeight = value; tbRaw.MinHeight = value; } }
+        public double MaxAlto { get => rtb.MaxHeight; set { rtb.MaxHeight = value; tbRaw.MaxHeight = value; } }
+
+        readonly RichTextBox rtb = new RichTextBox
+        {
+            AcceptsReturn = true, AcceptsTab = true,
+            MinHeight = 110, MaxHeight = 280,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(2),
+            BorderThickness = new Thickness(1),
+        };
+        readonly TextBox tbRaw = new TextBox
+        {
+            AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.Wrap,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12,
+            MinHeight = 110, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(6), Visibility = Visibility.Collapsed,
+        };
+        readonly Button bRaw;
+        bool cargando, modoRaw;
+        string ultimoMd = "";
+
+        public string Texto
+        {
+            get => modoRaw ? tbRaw.Text : Markdown.DesdeFlujo(rtb.Document);
+            set
+            {
+                ultimoMd = value ?? "";
+                cargando = true;
+                try
+                {
+                    if (modoRaw) tbRaw.Text = ultimoMd;
+                    else rtb.Document = Markdown.AFlujo(ultimoMd, 12.5, NotificarCambio);
+                }
+                finally { cargando = false; }
+            }
+        }
+
+        public void Enfocar()
+        {
+            if (modoRaw) { tbRaw.Focus(); tbRaw.CaretIndex = tbRaw.Text.Length; }
+            else { rtb.Focus(); rtb.CaretPosition = rtb.Document.ContentEnd; }
+        }
+
+        public EditorMarkdown()
+        {
+            rtb.SetResourceReference(BackgroundProperty, "Superficie");
+            rtb.SetResourceReference(ForegroundProperty, "Texto");
+            rtb.SetResourceReference(BorderBrushProperty, "Borde");
+            rtb.SetResourceReference(RichTextBox.CaretBrushProperty, "Texto");
+            rtb.Document = Markdown.AFlujo("", 12.5, NotificarCambio);
+
+            var raiz = new StackPanel();
+            var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 3) };
+            Button F(string txt, string tip, Action acc, bool negrita = false)
+            {
+                var b = new Button { Content = txt, ToolTip = tip, Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(0, 0, 3, 2), FontSize = 11.5, Focusable = false };
+                if (negrita) b.FontWeight = FontWeights.Bold;
+                b.Click += (s, e) => { acc(); if (!modoRaw) rtb.Focus(); else tbRaw.Focus(); };
+                return b;
+            }
+
+            bar.Children.Add(F("B", "Negrita (Ctrl+B o **texto**)", ToggleBold, true));
+            bar.Children.Add(F("I", "Cursiva (Ctrl+I o *texto*)", ToggleItalic));
+            bar.Children.Add(F("S", "Tachado (~~texto~~)", ToggleStrike));
+            bar.Children.Add(F("`<>`", "Código / handle (Ctrl+` o `texto`)", ToggleCode));
+            bar.Children.Add(F("H", "Título (# / ## / ### / Normal)", CiclarTitulo));
+            bar.Children.Add(F("•", "Lista con viñetas (- + Espacio)", () => { if (!modoRaw) EditingCommands.ToggleBullets.Execute(null, rtb); else PrefijoRaw("- "); }));
+            bar.Children.Add(F("1.", "Lista numerada (1. + Espacio)", () => { if (!modoRaw) EditingCommands.ToggleNumbering.Execute(null, rtb); else PrefijoRaw("1. "); }));
+            bar.Children.Add(F("☑", "Casilla clicable (- [ ] + Espacio)", ToggleCasilla));
+            bar.Children.Add(F(">", "Cita (> + Espacio)", ToggleCita));
+
+            bar.Children.Add(new TextBlock { Text = " ", VerticalAlignment = VerticalAlignment.Center });
+            bRaw = F("MD", "Alternar entre edición visual directa y texto Markdown crudo", AlternarRaw);
+            bar.Children.Add(bRaw);
+
+            raiz.Children.Add(bar);
+            raiz.Children.Add(rtb);
+            raiz.Children.Add(tbRaw);
+            Content = raiz;
+
+            rtb.TextChanged += (s, e) => NotificarCambio();
+            rtb.PreviewKeyDown += AlTeclaVisual;
+            rtb.PreviewTextInput += AlEscribirVisual;
+
+            tbRaw.TextChanged += (s, e) => { if (!cargando) { ultimoMd = tbRaw.Text; AlCambiar(ultimoMd); } };
+            tbRaw.PreviewKeyDown += (s, e) =>
+            {
+                var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+                if (ctrl && e.Key == Key.Enter) { e.Handled = true; AlGuardar(); }
+                else if (e.Key == Key.Escape) { e.Handled = true; AlCancelar(); }
+            };
+        }
+
+        void NotificarCambio()
+        {
+            if (cargando) return;
+            ultimoMd = modoRaw ? tbRaw.Text : Markdown.DesdeFlujo(rtb.Document);
+            AlCambiar(ultimoMd);
+        }
+
+        void AlternarRaw()
+        {
+            var actual = Texto;
+            modoRaw = !modoRaw;
+            cargando = true;
+            try
+            {
+                if (modoRaw)
+                {
+                    tbRaw.Text = actual;
+                    rtb.Visibility = Visibility.Collapsed;
+                    tbRaw.Visibility = Visibility.Visible;
+                    bRaw.FontWeight = FontWeights.Bold;
+                }
+                else
+                {
+                    rtb.Document = Markdown.AFlujo(actual, 12.5, NotificarCambio);
+                    tbRaw.Visibility = Visibility.Collapsed;
+                    rtb.Visibility = Visibility.Visible;
+                    bRaw.FontWeight = FontWeights.Normal;
+                }
+            }
+            finally { cargando = false; }
+        }
+
+        // ---- acciones de formato sobre selección o párrafo actual
+
+        void ToggleBold()
+        {
+            if (modoRaw) { EnvolverRaw("**", "**", "texto"); return; }
+            EditingCommands.ToggleBold.Execute(null, rtb);
+        }
+
+        void ToggleItalic()
+        {
+            if (modoRaw) { EnvolverRaw("*", "*", "texto"); return; }
+            EditingCommands.ToggleItalic.Execute(null, rtb);
+        }
+
+        void ToggleStrike()
+        {
+            if (modoRaw) { EnvolverRaw("~~", "~~", "texto"); return; }
+            var sel = rtb.Selection;
+            var cur = sel.GetPropertyValue(Inline.TextDecorationsProperty) as TextDecorationCollection;
+            bool tiene = cur != null && cur.Any(t => t.Location == TextDecorationLocation.Strikethrough);
+            sel.ApplyPropertyValue(Inline.TextDecorationsProperty, tiene ? null : TextDecorations.Strikethrough);
+        }
+
+        void ToggleCode()
+        {
+            if (modoRaw) { EnvolverRaw("`", "`", "código"); return; }
+            var sel = rtb.Selection;
+            var ff = sel.GetPropertyValue(TextElement.FontFamilyProperty) as FontFamily;
+            bool esMono = ff != null && (ff.Source.IndexOf("Consolas", StringComparison.OrdinalIgnoreCase) >= 0 || ff.Source.IndexOf("Mono", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (esMono)
+            {
+                sel.ApplyPropertyValue(TextElement.FontFamilyProperty, new FontFamily("Segoe UI Variable Text, Segoe UI"));
+                sel.ApplyPropertyValue(TextElement.BackgroundProperty, DependencyProperty.UnsetValue);
+            }
+            else
+            {
+                sel.ApplyPropertyValue(TextElement.FontFamilyProperty, new FontFamily("Cascadia Mono, Consolas"));
+                sel.ApplyPropertyValue(TextElement.BackgroundProperty, Tema.B("AcentoSuave"));
+            }
+        }
+
+        Paragraph ParrafoActual() => rtb.CaretPosition?.Paragraph;
+
+        void CiclarTitulo()
+        {
+            if (modoRaw) { PrefijoRaw("## "); return; }
+            var p = ParrafoActual();
+            if (p == null) return;
+            var tag = p.Tag as string ?? "";
+            string sig = tag == "" ? "h2" : tag == "h2" ? "h1" : tag == "h1" ? "h3" : "";
+            QuitarCasillaSiTiene(p);
+            Markdown.AplicarEstiloParrafo(p, sig);
+            NotificarCambio();
+        }
+
+        void ToggleCita()
+        {
+            if (modoRaw) { PrefijoRaw("> "); return; }
+            var p = ParrafoActual();
+            if (p == null) return;
+            var tag = p.Tag as string ?? "";
+            QuitarCasillaSiTiene(p);
+            Markdown.AplicarEstiloParrafo(p, tag == "quote" ? "" : "quote");
+            NotificarCambio();
+        }
+
+        void ToggleCasilla()
+        {
+            if (modoRaw) { PrefijoRaw("- [ ] "); return; }
+            var p = ParrafoActual();
+            if (p == null) return;
+            if (QuitarCasillaSiTiene(p))
+            {
+                Markdown.AplicarEstiloParrafo(p, "");
+            }
+            else
+            {
+                Markdown.AplicarEstiloParrafo(p, "todo");
+                var chk = Markdown.CrearCasilla(false, NotificarCambio);
+                if (p.Inlines.FirstInline != null) p.Inlines.InsertBefore(p.Inlines.FirstInline, chk);
+                else p.Inlines.Add(chk);
+                rtb.CaretPosition = p.ContentEnd;
+            }
+            NotificarCambio();
+        }
+
+        static bool QuitarCasillaSiTiene(Paragraph p)
+        {
+            var uic = p.Inlines.OfType<InlineUIContainer>().FirstOrDefault(x => x.Child is CheckBox);
+            if (uic == null) return false;
+            p.Inlines.Remove(uic);
+            return true;
+        }
+
+        // ---- atajos al escribir en el editor visual directo (estilo Notion / Obsidian)
+
+        void AlTeclaVisual(object s, KeyEventArgs e)
+        {
+            var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+            if (ctrl && e.Key == Key.Enter) { e.Handled = true; AlGuardar(); return; }
+            if (e.Key == Key.Escape) { e.Handled = true; AlCancelar(); return; }
+            if (ctrl && e.Key == Key.Oem3) { e.Handled = true; ToggleCode(); return; }
+
+            if (e.Key == Key.Space && !ctrl)
+            {
+                if (IntentarAtajoBloque()) { e.Handled = true; return; }
+            }
+            else if (e.Key == Key.Enter && !ctrl)
+            {
+                var p = ParrafoActual();
+                if (p != null)
+                {
+                    var tag = p.Tag as string ?? "";
+                    if (tag == "h1" || tag == "h2" || tag == "h3" || tag == "quote")
+                    {
+                        // Al pulsar Enter al final de un título o cita, el siguiente párrafo vuelve a Normal
+                        if (rtb.CaretPosition.GetOffsetToPosition(p.ContentEnd) <= 1)
+                        {
+                            e.Handled = true;
+                            var nuevo = new Paragraph();
+                            Markdown.AplicarEstiloParrafo(nuevo, "");
+                            rtb.Document.Blocks.InsertAfter(p, nuevo);
+                            rtb.CaretPosition = nuevo.ContentStart;
+                            NotificarCambio();
+                            return;
+                        }
+                    }
+                    else if (tag == "todo")
+                    {
+                        var textoLinea = new TextRange(p.ContentStart, p.ContentEnd).Text.Trim();
+                        e.Handled = true;
+                        if (textoLinea.Length == 0)
+                        {
+                            // Enter en casilla vacía -> salir de lista de casillas
+                            QuitarCasillaSiTiene(p);
+                            Markdown.AplicarEstiloParrafo(p, "");
+                            rtb.CaretPosition = p.ContentStart;
+                        }
+                        else
+                        {
+                            var nuevo = new Paragraph();
+                            Markdown.AplicarEstiloParrafo(nuevo, "todo");
+                            nuevo.Inlines.Add(Markdown.CrearCasilla(false, NotificarCambio));
+                            rtb.Document.Blocks.InsertAfter(p, nuevo);
+                            rtb.CaretPosition = nuevo.ContentEnd;
+                        }
+                        NotificarCambio();
+                        return;
+                    }
+                }
+            }
+            else if (e.Key == Key.Back && !ctrl && rtb.Selection.IsEmpty)
+            {
+                var p = ParrafoActual();
+                if (p != null)
+                {
+                    var tag = p.Tag as string ?? "";
+                    var antes = new TextRange(p.ContentStart, rtb.CaretPosition).Text;
+                    if (antes.Length == 0 && (tag == "h1" || tag == "h2" || tag == "h3" || tag == "quote" || tag == "todo"))
+                    {
+                        e.Handled = true;
+                        QuitarCasillaSiTiene(p);
+                        Markdown.AplicarEstiloParrafo(p, "");
+                        NotificarCambio();
+                    }
+                }
+            }
+        }
+
+        /// <summary>Convierte prefijos Markdown (# , ## , ### , - , * , 1. , - [ ] , [] , > ) al pulsar Espacio.</summary>
+        bool IntentarAtajoBloque()
+        {
+            var p = ParrafoActual();
+            if (p == null || !rtb.Selection.IsEmpty) return false;
+            if ((p.Tag as string ?? "").Length > 0) return false;
+            var rangoAntes = new TextRange(p.ContentStart, rtb.CaretPosition);
+            var pref = rangoAntes.Text;
+            if (pref == "#" || pref == "##" || pref == "###")
+            {
+                rangoAntes.Text = "";
+                Markdown.AplicarEstiloParrafo(p, "h" + pref.Length);
+                NotificarCambio();
+                return true;
+            }
+            if (pref == ">")
+            {
+                rangoAntes.Text = "";
+                Markdown.AplicarEstiloParrafo(p, "quote");
+                NotificarCambio();
+                return true;
+            }
+            if (pref == "- [ ]" || pref == "[]" || pref == "[ ]")
+            {
+                rangoAntes.Text = "";
+                Markdown.AplicarEstiloParrafo(p, "todo");
+                var chk = Markdown.CrearCasilla(false, NotificarCambio);
+                if (p.Inlines.FirstInline != null) p.Inlines.InsertBefore(p.Inlines.FirstInline, chk);
+                else p.Inlines.Add(chk);
+                rtb.CaretPosition = p.ContentEnd;
+                NotificarCambio();
+                return true;
+            }
+            if (pref == "-" || pref == "*")
+            {
+                rangoAntes.Text = "";
+                EditingCommands.ToggleBullets.Execute(null, rtb);
+                NotificarCambio();
+                return true;
+            }
+            if (pref == "1.")
+            {
+                rangoAntes.Text = "";
+                EditingCommands.ToggleNumbering.Execute(null, rtb);
+                NotificarCambio();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Al cerrar **texto**, *texto* o `código`, aplica el estilo visual al vuelo.</summary>
+        void AlEscribirVisual(object s, TextCompositionEventArgs e)
+        {
+            if (e.Text != "*" && e.Text != "`") return;
+            var p = ParrafoActual();
+            if (p == null || !rtb.Selection.IsEmpty) return;
+            var caret = rtb.CaretPosition;
+            var txtAntes = new TextRange(p.ContentStart, caret).Text + e.Text;
+
+            System.Text.RegularExpressions.Match m;
+            if (e.Text == "`")
+            {
+                m = System.Text.RegularExpressions.Regex.Match(txtAntes, @"`([^`\r\n]+)`$");
+                if (m.Success)
+                {
+                    e.Handled = true;
+                    ReemplazarInlineVisual(caret, m.Value.Length - 1, m.Groups[1].Value, "code");
+                }
+            }
+            else if (e.Text == "*")
+            {
+                m = System.Text.RegularExpressions.Regex.Match(txtAntes, @"\*\*([^*\r\n]+)\*\*$");
+                if (m.Success)
+                {
+                    e.Handled = true;
+                    ReemplazarInlineVisual(caret, m.Value.Length - 1, m.Groups[1].Value, "bold");
+                    return;
+                }
+                m = System.Text.RegularExpressions.Regex.Match(txtAntes, @"(?<!\*)\*([^*\s\r\n][^*\r\n]*)\*$");
+                if (m.Success)
+                {
+                    e.Handled = true;
+                    ReemplazarInlineVisual(caret, m.Value.Length - 1, m.Groups[1].Value, "italic");
+                }
+            }
+        }
+
+        void ReemplazarInlineVisual(TextPointer caret, int charsAntes, string contenido, string estilo)
+        {
+            var ini = RetrocederChars(caret, charsAntes);
+            if (ini == null) return;
+            var rng = new TextRange(ini, caret) { Text = "" };
+            var run = new Run(contenido);
+            if (estilo == "bold") run.FontWeight = FontWeights.Bold;
+            else if (estilo == "italic") run.FontStyle = FontStyles.Italic;
+            else if (estilo == "code") Markdown.AplicarEstiloCodigo(run);
+            var fin = InsertarRunYRestaurar(rng.Start, run);
+            if (fin != null) rtb.CaretPosition = fin;
+            NotificarCambio();
+        }
+
+        static TextPointer RetrocederChars(TextPointer desde, int n)
+        {
+            var p = desde;
+            int restantes = n;
+            while (p != null && restantes > 0)
+            {
+                if (p.GetPointerContext(LogicalDirection.Backward) == TextPointerContext.Text)
+                {
+                    var runTxt = p.GetTextInRun(LogicalDirection.Backward);
+                    int paso = Math.Min(restantes, runTxt.Length);
+                    p = p.GetPositionAtOffset(-paso);
+                    restantes -= paso;
+                }
+                else p = p.GetNextContextPosition(LogicalDirection.Backward);
+            }
+            return restantes == 0 ? p : null;
+        }
+
+        static TextPointer InsertarRunYRestaurar(TextPointer donde, Run run)
+        {
+            var p = donde.Paragraph;
+            if (p == null) return null;
+            // Insertar run formateado seguido de un espacio normal para que lo siguiente no herede el estilo
+            var rNorm = new Run(" ");
+            rNorm.FontWeight = FontWeights.Normal;
+            rNorm.FontStyle = FontStyles.Normal;
+            rNorm.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            rNorm.ClearValue(TextElement.BackgroundProperty);
+            var cur = donde.Parent as Run;
+            if (cur != null)
+            {
+                // Dividir el Run actual si es necesario
+                var izq = new TextRange(cur.ContentStart, donde).Text;
+                var der = new TextRange(donde, cur.ContentEnd).Text;
+                cur.Text = izq;
+                p.Inlines.InsertAfter(cur, run);
+                p.Inlines.InsertAfter(run, rNorm);
+                if (der.Length > 0) p.Inlines.InsertAfter(rNorm, new Run(der));
+            }
+            else
+            {
+                p.Inlines.Add(run);
+                p.Inlines.Add(rNorm);
+            }
+            return rNorm.ContentEnd;
+        }
+
+        void EnvolverRaw(string izq, string der, string porDef)
+        {
+            int ini = tbRaw.SelectionStart, len = tbRaw.SelectionLength;
+            string sel = len > 0 ? tbRaw.SelectedText : porDef;
+            tbRaw.Text = tbRaw.Text.Remove(ini, len).Insert(ini, izq + sel + der);
+            tbRaw.SelectionStart = ini + izq.Length;
+            tbRaw.SelectionLength = sel.Length;
+        }
+
+        void PrefijoRaw(string pref)
+        {
+            int pos = tbRaw.SelectionStart;
+            int ini = pos > 0 ? tbRaw.Text.LastIndexOf('\n', pos - 1) + 1 : 0;
+            tbRaw.Text = tbRaw.Text.Insert(ini, pref);
+            tbRaw.CaretIndex = pos + pref.Length;
         }
     }
 

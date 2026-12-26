@@ -1,4 +1,4 @@
-﻿// VinculosMetrado.Conector · @version 0.4.2 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTAYUDA · @datos-dwg diccionario VMT_REVISION
+﻿// VinculosMetrado.Conector · @version 0.5.0 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.4.2";
+        public const string Version = "0.5.0";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion
@@ -46,16 +46,34 @@ namespace VinculosMetrado
             // Si AutoCAD ya cargó otra versión de alguna, se usa la que hay; si no, la de esta carpeta.
             AppDomain.CurrentDomain.AssemblyResolve += ResolverDependencia;
 #endif
+            bool headless = EsConsola();
             try
             {
                 AcadThread.Init();
-                Bloqueo.Recordar(Acciones.Ventana());
-                Iniciar();
+                if (!headless)
+                {
+                    Bloqueo.Recordar(Acciones.Ventana());
+                    Iniciar();
+                }
             }
             catch (System.Exception ex) { Log("inicio: " + ex); }
-            // la cinta no existe en accoreconsole: se carga aparte para que su ausencia no impida el resto
-            try { IniciarCinta(); } catch (System.Exception ex) { Log("cinta: " + ex.Message); }
-            try { Vigilante.Iniciar(); } catch (System.Exception ex) { Log("vigilante: " + ex.Message); }
+            if (!headless)
+            {
+                // la cinta no existe en accoreconsole: se carga aparte para que su ausencia no impida el resto
+                try { IniciarCinta(); } catch (System.Exception ex) { Log("cinta: " + ex.Message); }
+                try { Vigilante.Iniciar(); } catch (System.Exception ex) { Log("vigilante: " + ex.Message); }
+            }
+        }
+
+        static bool EsConsola()
+        {
+            try
+            {
+                if (string.Equals(Environment.GetEnvironmentVariable("VMT_HEADLESS"), "1", StringComparison.Ordinal)) return true;
+                var proc = Process.GetCurrentProcess().ProcessName ?? "";
+                return proc.IndexOf("accoreconsole", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            catch { return false; }
         }
 
 #if NETFRAMEWORK
@@ -378,7 +396,7 @@ namespace VinculosMetrado
             else Plugin.Iniciar();
         }
 
-        /// <summary>Vuelca a un JSON en %TEMP% los objetos tal como los lee el conector (para revisar medidas, capas y espacios).</summary>
+        /// <summary>Vuelca a un JSON (ruta en VMT_VOLCAR_SALIDA o %TEMP%\VinculosMetrado_objetos.json) los objetos tal como los lee el conector.</summary>
         [CommandMethod("VMTVOLCAR", CommandFlags.Modal)]
         public void Volcar()
         {
@@ -386,8 +404,11 @@ namespace VinculosMetrado
             {
                 var db = AcCore.DocumentManager.MdiActiveDocument.Database;
                 var l = Lector.Candidatos(db);
-                var ruta = Path.Combine(Path.GetTempPath(), "VinculosMetrado_objetos.json");
-                File.WriteAllText(ruta, JsonSerializer.Serialize(l, ApiServidor.Json));
+                var envRuta = Environment.GetEnvironmentVariable("VMT_VOLCAR_SALIDA");
+                var ruta = !string.IsNullOrWhiteSpace(envRuta) ? envRuta.Trim() : Path.Combine(Path.GetTempPath(), "VinculosMetrado_objetos.json");
+                var dir = Path.GetDirectoryName(ruta);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(ruta, JsonSerializer.Serialize(l, ApiServidor.Json), new System.Text.UTF8Encoding(false));
                 // regla de prueba opcional en %TEMP%\VinculosMetrado_regla.json → resultado en VinculosMetrado_resultado.json
                 var rr = Path.Combine(Path.GetTempPath(), "VinculosMetrado_regla.json");
                 if (File.Exists(rr))
@@ -476,6 +497,9 @@ namespace VinculosMetrado
             "\nVMTSECIR     Encuadra una sección por su nombre" +
             "\nVMTSECEXCEL  Va a la fila de la sección en el reporte abierto en Excel" +
             "\nVMTSECEXPORTAR  Guarda las marcas en <dibujo>_REVISION.csv" +
+            "\nVMTREV       Paleta de revisión por grupos de elementos de metrado (coloreado visual no destructivo)" +
+            "\nVMTREVAGREGAR   Agrega los objetos designados al grupo de revisión activo" +
+            "\nVMTREVEXPORTAR  Exporta el grupo de revisión activo a CSV" +
             "\nVMTAYUDA     Esta lista\n");
     }
 }

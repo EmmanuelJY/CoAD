@@ -44,9 +44,11 @@ namespace VinculosMetrado
         public double RadioTexto { get; set; }             // 0 = el de la configuración
         public bool SoloVisibles { get; set; } = true;     // capa encendida y no inutilizada
         public List<string> Handles { get; set; } = new List<string>();  // objetos elegidos a mano
+        public List<string> HandlesRestar { get; set; }                  // handles cuyo valor se resta (p. ej. traslapes o huecos)
         public Medida Medida { get; set; } = Medida.Auto;
         public Agregacion Agregacion { get; set; } = Agregacion.Suma;
         public string Propiedad { get; set; } = "";        // atributo de bloque o propiedad (Medida.Propiedad)
+        public double Offset { get; set; }                 // ajuste lineal constante en m sumado antes de Factor (p. ej. -0.80 traslape o -0.10 recubrimiento)
         public double Factor { get; set; } = 1.0;          // multiplicador final (por ejemplo, N° de veces)
         public int Decimales { get; set; } = -1;           // -1 = sin redondeo
         public int Sub { get; set; }                       // 0 = toda la celda; n = n-ésimo número de la fórmula
@@ -76,7 +78,9 @@ namespace VinculosMetrado
                 if (TextoCerca.Length > 0) p.Add("cerca de \"" + TextoCerca + "\"");
             }
             if (Handles.Count > 0) p.Add(Handles.Count + " a mano");
+            if (HandlesRestar != null && HandlesRestar.Count > 0) p.Add("-" + HandlesRestar.Count + " rest.");
             p.Add(Nombres.De(Medida) + (Agregacion != Agregacion.Suma && Medida != Medida.Conteo ? " (" + Nombres.De(Agregacion) + ")" : ""));
+            if (Math.Abs(Offset) > 1e-12) p.Add((Offset > 0 ? "+ " : "- ") + Math.Abs(Offset).ToString("0.###", CultureInfo.CurrentCulture));
             if (Math.Abs(Factor - 1) > 1e-12) p.Add("× " + Factor.ToString("0.###", CultureInfo.CurrentCulture));
             return string.Join(" · ", p);
         }
@@ -224,6 +228,7 @@ namespace VinculosMetrado
             cfg = cfg ?? new Config();
             var res = new ResultadoRegla { Medida = r.Medida == Medida.Auto ? porDefecto : r.Medida };
             var manuales = new HashSet<string>(r.Handles ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            var restados = new HashSet<string>(r.HandlesRestar ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             var capas = Patron.Compilar(r.Capas);
             var bloques = Patron.Compilar(r.Bloques);
             var espacio = Patron.Compilar(r.Espacio);
@@ -237,7 +242,7 @@ namespace VinculosMetrado
 
             foreach (var c in todos)
             {
-                bool ok = manuales.Contains(c.Handle);
+                bool ok = manuales.Contains(c.Handle) || restados.Contains(c.Handle);
                 if (!ok && hayCriterio)
                 {
                     ok = (capas == null || capas(c.Capa))
@@ -256,13 +261,14 @@ namespace VinculosMetrado
                 }
                 if (ok) res.Objetos.Add(c);
             }
-            if (!hayCriterio && manuales.Count == 0) res.Avisos.Add("La regla no tiene criterio ni objetos elegidos.");
+            if (!hayCriterio && manuales.Count == 0 && restados.Count == 0) res.Avisos.Add("La regla no tiene criterio ni objetos elegidos.");
 
             var valores = new List<double>();
             foreach (var c in res.Objetos)
             {
                 var v = c.Medir(res.Medida, r.Propiedad, cfg.Factor);
-                if (v == null) res.SinMedida++; else valores.Add(v.Value);
+                if (v == null) res.SinMedida++;
+                else valores.Add(restados.Contains(c.Handle) && !manuales.Contains(c.Handle) ? -v.Value : v.Value);
             }
             res.Posiciones = Posiciones(res.Objetos, cfg.TolPosicion);
             var ag = res.Medida == Medida.Conteo ? Agregacion.Conteo : r.Agregacion;
@@ -270,6 +276,7 @@ namespace VinculosMetrado
             else res.Valor = Comparar.Agregar(valores, ag, res.Posiciones);
             if (res.Valor != null)
             {
+                if (Math.Abs(r.Offset) > 1e-12) res.Valor += r.Offset;
                 res.Valor *= r.Factor;
                 if (r.Decimales >= 0) res.Valor = Math.Round(res.Valor.Value, r.Decimales, MidpointRounding.AwayFromZero);
             }
@@ -421,6 +428,32 @@ namespace VinculosMetrado
             if (!m.Success) return null;
             return double.TryParse(m.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : (double?)null;
         }
+
+        static readonly Regex ReVarRango = new Regex(
+            @"(?:VAR(?:IABLE)?\.?\s*[:=]?\s*)?(\d+(?:[.,]\d+)?|<>)\s*(?:-|–|—|\ba\b)\s*(\d+(?:[.,]\d+)?|<>)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        /// <summary>
+        /// Extrae mínimo, máximo y promedio de una cota o texto con rango variable:
+        /// "VAR 0.65-0.80" → (0.65, 0.80, 0.725); "VAR 4.55-&lt;&gt;" con medición 4.75 → (4.55, 4.75, 4.65); "Variable 1,3-5" → (1.3, 5.0, 3.15).
+        /// </summary>
+        public static (double min, double max, double promedio)? RangoVariable(string texto, double? medicionCota = null)
+        {
+            if (string.IsNullOrWhiteSpace(texto)) return null;
+            var limpio = Regex.Replace(texto, @"\\[A-Za-z][^;\\{}]*;|\\P|[{}]", " ");
+            var m = ReVarRango.Match(limpio);
+            if (!m.Success) return null;
+            double? ParseExtremo(string g)
+            {
+                if (g == "<>") return medicionCota;
+                return double.TryParse(g.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
+            }
+            var a = ParseExtremo(m.Groups[1].Value);
+            var b = ParseExtremo(m.Groups[2].Value);
+            if (a == null || b == null) return null;
+            double min = Math.Min(a.Value, b.Value), max = Math.Max(a.Value, b.Value);
+            return (min, max, (min + max) / 2.0);
+        }
     }
 
     /// <summary>
@@ -452,6 +485,19 @@ namespace VinculosMetrado
                 case "area": return c.Area?.ToString(CultureInfo.InvariantCulture);
                 case "volumen": return c.Volumen?.ToString(CultureInfo.InvariantCulture);
                 case "valor": return c.Valor?.ToString(CultureInfo.InvariantCulture);
+                case "promediovariable":
+                case "minvariable":
+                case "maxvariable":
+                    {
+                        double? med = null;
+                        if (c.Propiedades != null && c.Propiedades.TryGetValue("Medicion", out var ms)) med = Motor.NumeroEnTexto(ms);
+                        var txt = !string.IsNullOrEmpty(c.Texto) ? c.Texto : (c.Propiedades != null && c.Propiedades.TryGetValue("TextoCota", out var tc) ? tc : "");
+                        var rv = Motor.RangoVariable(txt, med ?? c.Valor);
+                        if (rv == null) return null;
+                        var n2 = Analizador.Normal(nombre);
+                        double val = n2 == "minvariable" ? rv.Value.min : n2 == "maxvariable" ? rv.Value.max : rv.Value.promedio;
+                        return val.ToString(CultureInfo.InvariantCulture);
+                    }
             }
             return null;
         }

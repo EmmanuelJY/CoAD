@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.5.2",
+      "version": "0.6.1",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
@@ -113,12 +113,13 @@
         "VMX.ANALIZAR",
         "VMX.IR",
         "VMX.PROCESAR",
+        "VMX.REVISION",
         "VMT.MEDIDO()",
         "VMT.ESTADO()",
         "VMT.NOTA()",
         "VMT.AVANCE()"
       ],
-      "proposito": "Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (doble clic los selecciona en AutoCAD), la regla por criterio, la formula con asistencia, historial de notas por celda con markdown (una entrada por revision) e indice de partidas con avance, diferencias y notas (doble clic para ir); guarda reglas, avance y notas dentro del libro. Ventana Procesar objetos: unidad comun, concatenar con + u otro signo, formato e insertar en la formula. Anclas (nombres ocultos) para que reglas, notas y avance sigan a su celda; analisis automatico; espejo .vmx.json; servidor MCP en :7791 para que Claude proponga vinculos sin escribir celdas. Reporte por secciones: une cada fila (corredor + progresiva) con su recuadro de estado en AutoCAD, salta en los dos sentidos y pasa al Excel las marcas de revision con respaldo.",
+      "proposito": "Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (valor recortado + texto completo en comentario para objetos textuales/compuestos, doble clic los selecciona en AutoCAD), regla por criterio, formula con asistencia, historial de notas con editor/visor Markdown mejorado (barra de formato, vista previa en vivo y casillas clicables) e indice de partidas; guarda reglas, avance, notas y Grupos de Revision dentro del libro. Ventana Revision celdas: seguimiento celda por celda por grupos con la paleta oficial de 6 colores e independiente de AutoCAD. Ventana Procesar objetos, Reporte por secciones, servidor MCP en :7791 y utilidad CLI VmxLote para inyectar y validar por lotes sin abrir Excel.",
       "archivos": [
         "src/Complemento.cs",
         "src/Cinta.cs",
@@ -132,24 +133,26 @@
         "src/Anclas.cs",
         "src/HerramientasVmx.cs",
         "src/VentanaProcesar.cs",
+        "src/VentanaRevision.cs",
         "src/Funciones.cs",
         "src/Escucha.cs",
         "src/HojaSecciones.cs",
         "src/AccionesSecciones.cs",
         "src/VentanaSecciones.cs",
-        "src/Vmx.cs"
+        "src/Vmx.cs",
+        "tools/VmxLote/Program.cs"
       ],
       "requiere": [
         "VinculosMetrado (nucleo compartido y conector de AutoCAD / Civil 3D)",
         "Excel de escritorio de 64 bits version 16 (365, 2016-2024) y runtime de escritorio .NET 8"
       ],
-      "datos_dwg": "ninguno (reglas, avance y notas van en una parte XML del libro, urn:coad:vinculosmetrado:1)",
+      "datos_dwg": "ninguno (reglas, avance, notas y grupos de revision van en una parte XML del libro, urn:coad:vinculosmetrado:1)",
       "acad": [
         "2025",
         "2026",
         "2027"
       ],
-      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados. 2026-12-18: ventana Procesar objetos con 10 objetos (tipos, cm, SUMA, Espacio/Alt+flecha/Enter con teclado); falta probar clics del panel con el usuario y la escritura. 2026-12-19 (0.4.0): pestanas Notas e Indice dibujadas en tema claro y oscuro con un arnes de prueba (sin Excel): 10 000 notas se guardan en 39 ms y se leen en 60 ms, indice de 600 partidas y 18 000 datos en 0,1 s, orden y filtro; falta probar con Excel abierto el guardado de notas y el doble clic del indice. 2026-12-19 (0.4.1): ventana Procesar con un AutoCAD simulado: se abre en 0,3 s aunque AutoCAD tarde, un segundo clic no abre otra, AutoCAD ocupado da aviso a los 2 s, AutoCAD cerrado suelta la conexion y se reconecta solo; falta probarlo con Excel abierto. 2026-12-19 (0.4.2): 95 pruebas del nucleo (literales con referencias, reemplazo por posicion, huellas repetidas, solo referencia); la vista Toda la celda del panel compila pero falta probarla con Excel abierto. 2026-12-19 (0.4.3): 102 pruebas del nucleo (fichas por objeto: alta, conservar valor y comentario, quitar las que ya no son de la celda, JSON, texto de MText y de cota); panel con columnas Valor y Comentario y aviso de dibujo distinto compilan, falta probarlos con Excel y AutoCAD abiertos. 2026-12-19 (0.4.4 / conector 0.2.3): 111 pruebas del nucleo (estado de revision: aprobar guarda la medida anterior, se conserva al remedir y en el JSON, actualizado, quitar marca); columna unica Valor, indice de vinculos, aviso Aprobar/Pendiente/Omitir en AutoCAD e inspector en la cinta compilan para 2024-2027, falta probarlos con Excel y AutoCAD abiertos 2026-12-24 (0.5.0): logica del reporte por secciones probada (23 comprobaciones); 0.5.1 con Excel y AutoCAD 2027 sobre copias; faltan los botones de la cinta.",
+      "probado": "Excel 365 64 bits con una copia de un metrado y AutoCAD 2027 abierto (solo lectura), 2026-12-16: cinta, panel claro y nocturno, analisis, funciones VMT.*, datos en el libro al guardar, pedidos VMTAGREGAR / VMTCELDAS simulados. 2026-12-18: ventana Procesar objetos con 10 objetos (tipos, cm, SUMA, Espacio/Alt+flecha/Enter con teclado); falta probar clics del panel con el usuario y la escritura. 2026-12-19 (0.4.0): pestanas Notas e Indice dibujadas en tema claro y oscuro con un arnes de prueba (sin Excel): 10 000 notas se guardan en 39 ms y se leen en 60 ms, indice de 600 partidas y 18 000 datos en 0,1 s, orden y filtro; falta probar con Excel abierto el guardado de notas y el doble clic del indice. 2026-12-19 (0.4.1): ventana Procesar con un AutoCAD simulado: se abre en 0,3 s aunque AutoCAD tarde, un segundo clic no abre otra, AutoCAD ocupado da aviso a los 2 s, AutoCAD cerrado suelta la conexion y se reconecta solo; falta probarlo con Excel abierto. 2026-12-19 (0.4.2): 95 pruebas del nucleo (literales con referencias, reemplazo por posicion, huellas repetidas, solo referencia); la vista Toda la celda del panel compila pero falta probarla con Excel abierto. 2026-12-19 (0.4.3): 102 pruebas del nucleo (fichas por objeto: alta, conservar valor y comentario, quitar las que ya no son de la celda, JSON, texto de MText y de cota); panel con columnas Valor y Comentario y aviso de dibujo distinto compilan, falta probarlos con Excel y AutoCAD abiertos. 2026-12-19 (0.4.4 / conector 0.2.3): 111 pruebas del nucleo (estado de revision: aprobar guarda la medida anterior, se conserva al remedir y en el JSON, actualizado, quitar marca); columna unica Valor, indice de vinculos, aviso Aprobar/Pendiente/Omitir en AutoCAD e inspector en la cinta compilan para 2024-2027, falta probarlos con Excel y AutoCAD abiertos 2026-12-24 (0.5.0): logica del reporte por secciones probada (23 comprobaciones); 0.5.1 con Excel y AutoCAD 2027 sobre copias; faltan los botones de la cinta. 2026-12-26 (0.6.0): 174 pruebas del nucleo (valor recortado + comentario completo, GruposRevision y paleta BGR/ACI, Offset/HandlesRestar/RangoVariable); XLL y CLI VmxLote compilados sin errores.",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md"
       ],
@@ -206,7 +209,7 @@
       "id": "VinculosMetrado",
       "tipo": "plugin-net",
       "ruta": "DEV/01_Metrados/VinculosMetrado",
-      "version": "0.4.2",
+      "version": "0.5.0",
       "estado": "beta",
       "prefijo": "VMT",
       "comandos": [
@@ -221,14 +224,19 @@
         "VMTSECIR",
         "VMTSECEXCEL",
         "VMTSECEXPORTAR",
+        "VMTREV",
+        "VMTREVAGREGAR",
+        "VMTREVMARCAR",
+        "VMTREVEXPORTAR",
         "VMTAYUDA"
       ],
-      "proposito": "Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para Claude) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio, mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para marcar secciones y cambiar su recuadro de estado.",
+      "proposito": "Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para IA) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio (incluye HandlesRestar, Offset y rangos VAR a-b), mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para secciones y paleta VMTREV para grupos de revision de elementos de metrado con coloreado visual no destructivo (overrule). Soporte headless en accoreconsole para VMTVOLCAR.",
       "archivos": [
         "src/Nucleo/Excel.cs",
         "src/Nucleo/Metrado.cs",
         "src/Nucleo/Reglas.cs",
         "src/Nucleo/Proyecto.cs",
+        "src/Nucleo/GruposRevision.cs",
         "src/Conector/Plugin.cs",
         "src/Conector/Lector.cs",
         "src/Conector/Acciones.cs",
@@ -237,6 +245,8 @@
         "src/Nucleo/ReporteSecciones.cs",
         "src/Conector/Secciones.cs",
         "src/Conector/PaletaSecciones.cs",
+        "src/Conector/RevisionElementos.cs",
+        "src/Conector/PaletaRevision.cs",
         "src/App/Ventana.cs",
         "src/App/VistaPartida.cs",
         "src/App/Tema.cs",
@@ -247,14 +257,14 @@
       "requiere": [
         "NomCapas (catalogo de capas, opcional)"
       ],
-      "datos_dwg": "Diccionario VMT_REVISION (marcas de revision por seccion); las reglas van en <excel>.vmt.json junto al Excel",
+      "datos_dwg": "Diccionarios VMT_REVISION (marcas por seccion) y VMT_REVISION_GRUPOS (grupos de revision de elementos); las reglas van en <excel>.vmt.json junto al Excel",
       "acad": [
         "2024",
         "2025",
         "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027; comandos, paleta y rutas probados en AutoCAD 2027 (2026-12-24, 0.3.2) 0.4.1 (vinculo con el reporte por secciones y 201.B): AutoCAD 2027 con copias de dibujos reales, 2026-12-24; 0.4.2 compilado.",
+      "probado": "AutoCAD 2027 accoreconsole (objetos, cotas, directrices, reglas) y conexion con AutoCAD 2027 abierto (clases), 2026-12-16; falta probar la cinta con interfaz. Conector 2024 (net48) compilado y con JSON probado en .NET Framework 4.8, sin probar dentro de AutoCAD 2024. VMTCELDAS / VMTAGREGAR van primero al complemento de Excel (VinculosMetradoExcel) y si no responde a la aplicacion; 0.2.1 pasa la ventana activa entre AutoCAD y Excel con el cursor al centro. 0.3.0 (marcas por seccion) compilado para 2024 a 2027; comandos, paleta y rutas probados en AutoCAD 2027 (2026-12-24, 0.3.2) 0.4.1 (vinculo con el reporte por secciones y 201.B): AutoCAD 2027 con copias de dibujos reales, 2026-12-24; 0.4.2 compilado. 0.5.0 (2026-12-26): compilado 2024-2027 + App sin errores, 174/174 pruebas unitarias (GruposRevision, valor recortado/comentario completo, Offset/HandlesRestar/RangoVariable), paleta VMTREV y modo headless VMTVOLCAR.",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md",
         "Documentation/normas/NomenclaturaCapas/NORMA_NOMENCLATURA_CAPAS.md"

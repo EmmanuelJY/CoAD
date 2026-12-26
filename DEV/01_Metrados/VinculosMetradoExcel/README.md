@@ -1,4 +1,4 @@
-# VinculosMetradoExcel v0.5.2: el metrado vinculado con AutoCAD desde el propio Excel
+# VinculosMetradoExcel v0.6.1: el metrado vinculado con AutoCAD desde el propio Excel
 
 ## Qué hace
 
@@ -158,6 +158,7 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 | Ir a objetos | Selecciona en AutoCAD los objetos de la celda activa. |
 | Celdas de la selección | Toma lo seleccionado en AutoCAD y salta a la celda que lo usa. |
 | Procesar objetos | Ventana para llevar las medidas a una unidad común, concatenarlas y pasarlas a la fórmula. |
+| Revisión celdas | Ventana independiente de seguimiento celda por celda por **Grupos de Revisión** (ej. `504.A - Subestructura`), con la paleta oficial de 6 estados + `Quitar marca`, cambio automático de color en Excel, filtros, búsqueda, comentarios y exportación CSV. |
 | Ver sección, Siguiente por revisar, Cambios y avance | Ver [Reporte por secciones](#reporte-por-secciones). |
 | Configuración | Ventana con todas las opciones: tema; al ir a los objetos, si AutoCAD **pasa a ser la ventana activa** y si **el puntero va a su centro**, y si quedan seleccionados; al elegir una celda, resaltar, encuadrar y medir; con pedidos desde AutoCAD, si Excel pasa al frente y si el puntero va a su centro; analizar al abrir, escribir en azul, copia `.vmx.json` y puerto. **Restablecer** vuelve a los valores por defecto y **Abrir excel.json** abre el archivo. |
 | Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir, Analizar al abrir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
@@ -169,7 +170,7 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 | `VMTCELDAS` | AutoCAD (cinta CoAD) | Envía lo seleccionado. Excel salta a la celda que lo usa. |
 | `VMTSECEXCEL` | AutoCAD (paleta `VMTSEC`) | Va a la fila de la sección en el reporte por secciones. |
 | `VMTAGREGAR` | AutoCAD (cinta CoAD) | Agrega lo seleccionado a la celda activa de Excel como objetos elegidos a mano. |
-| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
+| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.REVISION`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
 | `VMX.CAPTURA` | Excel (Alt+F8) | Guarda una imagen del panel completo en `%TEMP%\VMX_panel.png`, para soporte. |
 | `=VMT.MEDIDO(celda)` | Hoja | Valor medido en el dibujo. Da `#N/D` si la celda no se midió. |
 | `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Propuesta, Sin objetos o Sin regla. |
@@ -314,6 +315,8 @@ No probado todavía:
 | `src/HojaSecciones.cs` | Reporte por secciones: lectura de la hoja, dibujo de cada corredor, comparación y escritura con respaldo. |
 | `src/AccionesSecciones.cs` | Ver sección, siguiente por revisar, encuadrar al elegir y pedidos de la paleta `VMTSEC`. |
 | `src/VentanaSecciones.cs` | Ventana Cambios y avance. |
+| `src/VentanaRevision.cs` | Ventana independiente de seguimiento de revisión celda por celda por Grupos de Revisión, con paleta oficial de 6 estados y cambio de color en Excel. |
+| `tools/VmxLote/Program.cs` | Utilidad CLI (`VmxLote`) para validar, extraer e inyectar por lotes `urn:coad:vinculosmetrado:1` y `.vmx.json` en archivos `.xlsx` sin abrir Excel COM. |
 | `tests/Probar-Secciones.ps1` | Prueba del reporte por secciones en un Excel aparte, con AutoCAD simulado. |
 | `Compilar.ps1`, `Instalar.bat`, `Desinstalar.bat` | Compilación e instalación por usuario. |
 
@@ -323,6 +326,8 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.6.1 | 2026-12-26 | **Editor visual directo de Markdown básico (`RichTextBox` ⇄ Markdown):** las notas se editan viendo directamente el estilo (títulos `H1–H3`, negrita, cursiva, tachado, código, listas `•`/`1.`, casillas clicables `☐`/`☑` y citas) en un solo cuadro con atajos al escribir (`# `, `- `, `1. `, `- [ ] `, `> `, `**...**`, `*...*`, `` `...` ``) y botón discreto `MD` para texto crudo; al guardar serializa a Markdown estándar 100 % compatible. |
+| 0.6.0 | 2026-12-26 | **Seguimiento de revisión celda por celda por Grupos (`VentanaRevision`, botón `Revisión celdas`, macro `VMX.REVISION`, MCP `vmt_revision_grupos` / `vmt_revision_marcar`):** independiente de AutoCAD, agrupa celdas por partida (p. ej. `504.A`), marca estados con la paleta oficial de 6 colores (`Aprobada`, `Directo`, `Supuesto`, `Revisar`, `Alerta`, `No aplica` y `Quitar marca` restaurando el color previo), filtra, busca, comenta y exporta CSV; guardado en `DatosInternos.GruposRevision`. **Objetos textuales/compuestos (`MULTILEADER`, `MTEXT`, cotas sobreescritas):** la columna `Valor` admite el valor recortado (numérico o texto, p. ej. `0.15` o `1/2"`) y rellena automáticamente `Comentario` con el texto completo original (`"Acero Z1: 1/2\" @ 0.15"`). **Notas Markdown mejoradas (`Markdown.cs` + `EditorMarkdown`):** barra de formato (`B`, `I`, código, listas, casillas, tabla, plantillas de metrado), atajos `Ctrl+B/I/\` `, auto-continuación de listas, vista previa en vivo (`Escribir` / `Previa` / `Dividida`), casillas `- [ ]` clicables sin abrir editor, doble clic para editar, copiar y editor ampliado. **Utilidad CLI `VmxLote`:** valida, extrae e inyecta `urn:coad:vinculosmetrado:1` + `.vmx.json` por lotes sin abrir Excel COM. |
 | 0.5.2 | 2026-12-24 | Si el dibujo no registra una sección como atendida, la hoja queda en **Por atender** en lugar de **Sí**. |
 | 0.5.1 | 2026-12-24 | Reportes de varias partidas (210.A y 201.B) sobre los mismos dibujos: cada uno toma solo las marcas de la suya. Necesita el conector 0.4.1 para la 201.B. |
 | 0.5.0 | 2026-12-24 | **Reporte por secciones** vinculado a los recuadros de estado de AutoCAD: ir de la fila al dibujo y del dibujo a la fila, con varios DWG por reporte; pasar estados y comentarios al Excel con respaldo; avance por corredor; y tres herramientas MCP `vmt_secciones_…`. Necesita el conector 0.4.0. |

@@ -1,4 +1,4 @@
-# VinculosMetrado 0.4.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# VinculosMetrado 0.5.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 
@@ -137,6 +137,7 @@ El panel **Vínculos de metrado** está en la pestaña **CoAD**, la misma que us
 | Cambios (lista) | `VMTCAMBIOS` | **Con confirmación** o **Desactivado**: qué pasa al editar un objeto vinculado (se recuerda entre sesiones). |
 | (dos líneas de texto) | | Celda del Excel del objeto seleccionado (`M. PTE 05!J368.1`, `2 celdas: J368.1, F368` o `Sin vínculo`) y su estado de revisión. El tooltip da partida, elemento y valor guardado. |
 | Secciones | `VMTSEC` | Paleta de recuadros de estado por sección: recorrer, comentar y cambiar el estado. |
+| Revisión elementos | `VMTREV` | Paleta de grupos de revisión para elementos de metrado (puentes, detalles, cotas): marca estado con la paleta oficial y colorea visualmente por *overrule* sin alterar capas del DWG. |
 | Estado del objeto | `VMTESTADO` | Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca. |
 
 Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero al Excel con el complemento VinculosMetradoExcel y, si no está abierto, a la aplicación (nunca a los dos). Responde enseguida y hace el trabajo después, así AutoCAD no se queda esperando.
@@ -186,6 +187,22 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 **0.4.0:** agrega **Ver en Excel**, las rutas de arriba y una corrección: tras un `U`, la paleta elige la sección que quedó a la vista. Probado en AutoCAD 2027 con copias de dibujos reales (0.4.0 y 0.4.1): los totales por estado y las longitudes de 210.A y 201.B coinciden con sus reportes, marcar una partida no toca la otra, y leer un dibujo tarda menos de 0,6 s.
 
 **0.4.2:** marcar como atendidas ya no se detiene con AutoCAD en segundo plano, ir a una sección funciona con el dibujo en una lámina, y un pedido que vence sin empezar no se ejecuta más tarde. Falta repetir la prueba con estas correcciones.
+
+### Revisión por grupos de elementos (`VMTREV`, 0.5.0)
+
+Generaliza la paleta `VMTSEC` para revisar cualquier elemento de metrado (puentes, detalles de acero, cotas, directrices, recuadros `_SUSTENTOS`), de forma **independiente de Excel** (funciona con Excel cerrado y también puede importar el índice de vínculos si está abierto):
+
+- **Grupos de revisión:** guarda uno o varios grupos por partida o frente (p. ej. `504.A - Subestructura`, `504.A - Losa y Vigas`) en el diccionario `VMT_REVISION_GRUPOS` del DWG (un solo `U` deshace cualquier cambio; 100 % compatible con `AUDIT`).
+- **Paleta oficial de 6 estados:** `Aprobada` (verde), `Directo` (azul), `Supuesto` (naranja), `Revisar` (amarillo), `Alerta` (rojo), `No aplica` (gris) y `Quitar marca`.
+- **Coloreado visual no destructivo:** refleja el estado de cada elemento sobre el dibujo usando `DrawableOverrule` (`Colorear en dibujo`, activable/desactivable), sin modificar capas ni colores reales del DWG.
+- **Comandos:** `VMTREV` (paleta), `VMTREVAGREGAR` (agrega selección al grupo activo), `VMTREVMARCAR`, `VMTREVEXPORTAR` (`<dibujo>_REV_<grupo>.csv`).
+
+### Mejoras del núcleo y soporte *headless* (`accoreconsole`, 0.5.0)
+
+- **Modo consola (`accoreconsole` / `VMT_HEADLESS=1`):** el conector omite automáticamente el servidor HTTP, la cinta y el vigilante en consola; `VMTVOLCAR` admite ruta de salida por variable de entorno `VMT_VOLCAR_SALIDA` para extracciones por lotes sin UI.
+- **Reglas avanzadas (`Reglas.cs`):** nuevos campos opcionales `HandlesRestar` (handles con signo negativo para traslapes/huecos) y `Offset` (ajuste lineal constante en m), más parser nativo `Motor.RangoVariable` y propiedades virtuales `PromedioVariable` / `MinVariable` / `MaxVariable` para cotas con rango variable (`VAR 0.65-0.80`, `VAR 4.55-<>`).
+- **Fichas de objetos textuales/compuestos (`Proyecto.cs`):** `ObjetoVinculado` incorpora `ValorTexto`, `EsTextualOCompuesto()` y `AplicarValorRecortado(...)` para almacenar el valor recortado (ej. `0.15` o `1/2"`) y preservar la versión completa del texto original en `Comentario` (`"Acero Z1: 1/2\" @ 0.15"`).
+- **174/174 pruebas unitarias** pasan (`Compilar.ps1`, 2024–2027).
 
 ### Fichas de objetos (0.2.2)
 

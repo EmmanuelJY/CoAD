@@ -34,6 +34,7 @@ namespace VinculosMetradoExcel
           <button id='ir' label='Ir a objetos' size='large' getImage='Imagen' onAction='Accion' supertip='Selecciona y encuadra en AutoCAD los objetos fuente de la celda activa.'/>
           <button id='celdasCad' label='Celdas de la selección' size='large' getImage='Imagen' onAction='Accion' supertip='Toma lo seleccionado en AutoCAD y salta a la celda que lo usa.'/>
           <button id='procesar' label='Procesar objetos' size='large' getImage='Imagen' onAction='Accion' screentip='Procesar objetos vinculados' supertip='Ventana aparte con los objetos de la celda: los lleva a una unidad común, los concatena con + u otro signo, ajusta el formato y los inserta en el editor de fórmula. Espacio activa o desactiva, Enter inserta.'/>
+          <button id='revision' label='Revisión celdas' size='large' getImage='Imagen' onAction='Accion' screentip='Seguimiento de revisión por grupos' supertip='Ventana independiente para revisar celda por celda agrupadas por partida (p. ej. 504.A), marcar estados con la paleta de colores de Excel y dejar comentarios sin necesitar AutoCAD.'/>
         </group>
         <group id='vmxSecciones' label='Secciones'>
           <button id='secVer' label='Ver sección' size='large' getImage='Imagen' onAction='Accion' screentip='Ver sección en AutoCAD' supertip='Encuadra en su dibujo la sección de la fila activa. Si el DWG del corredor no está abierto, ofrece abrirlo.'/>
@@ -106,6 +107,7 @@ namespace VinculosMetradoExcel
                 case "ir": return Icono("◎", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "celdasCad": return Icono("↩", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "procesar": return Icono("∑+", Color.FromArgb(0x6B, 0x4F, 0xBB));
+                case "revision": return Icono("☑", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "secVer": return Icono("▣", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "secSiguiente": return Icono("▼", Color.FromArgb(0xC2, 0x7C, 0x0E));
                 case "secCambios": return Icono("⇅", Color.FromArgb(0x1F, 0x8A, 0x4C));

@@ -59,6 +59,27 @@ namespace VinculosMetrado
         /// <summary>Los eventos del dibujo están enganchados: sin ellos no se usa la caché de objetos.</summary>
         public static bool Activo;
 
+        /// <summary>Copia instantánea del índice en memoria (handle → celdas vinculadas) para importar en VMTREV sin bloquear Excel.</summary>
+        public static Dictionary<string, List<(string Clave, string Partida, string Elemento)>> TodoElIndice()
+        {
+            var src = indice;
+            var res = new Dictionary<string, List<(string, string, string)>>(StringComparer.OrdinalIgnoreCase);
+            if (src == null) return res;
+            foreach (var kv in src)
+            {
+                var lista = new List<(string, string, string)>();
+                foreach (var v in kv.Value)
+                {
+                    var partes = (v.p ?? "").Split(new[] { " · " }, StringSplitOptions.None);
+                    string part = partes.Length > 0 ? partes[0].Trim() : "";
+                    string elem = partes.Length > 1 ? string.Join(" · ", partes.Skip(1)).Trim() : v.p ?? "";
+                    lista.Add((v.c ?? "", part, elem));
+                }
+                if (lista.Count > 0) res[kv.Key] = lista;
+            }
+            return res;
+        }
+
         // el índice se reemplaza entero (nunca se modifica en sitio): los eventos lo leen sin cerrojos
         static volatile Dictionary<string, List<Vinculo>> indice = new Dictionary<string, List<Vinculo>>(StringComparer.OrdinalIgnoreCase);
         static volatile string dwgLibro = "", libro = "", firma = "";

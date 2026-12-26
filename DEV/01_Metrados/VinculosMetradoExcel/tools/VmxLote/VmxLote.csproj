@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>VmxLote</AssemblyName>
+    <RootNamespace>VinculosMetradoExcel.Lote</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.6.0</Version>
+    <OutputPath>..\..\build\bin\lote\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\VinculosMetrado\src\Nucleo\Excel.cs" Link="Nucleo\Excel.cs" />
+    <Compile Include="..\..\..\VinculosMetrado\src\Nucleo\Metrado.cs" Link="Nucleo\Metrado.cs" />
+    <Compile Include="..\..\..\VinculosMetrado\src\Nucleo\Reglas.cs" Link="Nucleo\Reglas.cs" />
+    <Compile Include="..\..\..\VinculosMetrado\src\Nucleo\Proyecto.cs" Link="Nucleo\Proyecto.cs" />
+    <Compile Include="..\..\..\VinculosMetrado\src\Nucleo\GruposRevision.cs" Link="Nucleo\GruposRevision.cs" />
+    <Compile Include="..\..\src\Notas.cs" Link="Compartido\Notas.cs" />
+  </ItemGroup>
+</Project>

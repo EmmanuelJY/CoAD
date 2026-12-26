@@ -212,18 +212,25 @@ namespace VinculosMetrado
         }
     }
 
-    /// <summary>Resaltar sin modificar: un DrawableOverrule cambia el color con que se dibujan los objetos indicados.</summary>
+    /// <summary>Resaltar sin modificar: un DrawableOverrule cambia el color con que se dibujan los objetos indicados.
+    /// Soporta dos capas independientes: selección temporal (Poner) y colores de revisión por estado (PonerRevision).</summary>
     public sealed class Resaltado : DrawableOverrule
     {
         static Resaltado inst;
-        static volatile Dictionary<ObjectId, short> mapa = new Dictionary<ObjectId, short>();
+        static volatile Dictionary<ObjectId, short> mapaSel = new Dictionary<ObjectId, short>();
+        static volatile Dictionary<ObjectId, short> mapaRev = new Dictionary<ObjectId, short>();
 
-        public static void Poner(Database db, Dictionary<string, short> porHandle)
+        static Dictionary<ObjectId, short> Convertir(Database db, Dictionary<string, short> porHandle)
         {
             var m = new Dictionary<ObjectId, short>();
-            if (porHandle != null) foreach (var kv in porHandle) { var id = Acciones.Id(db, kv.Key); if (!id.IsNull) m[id] = kv.Value; }
-            mapa = m;
-            bool on = m.Count > 0;
+            if (db != null && porHandle != null)
+                foreach (var kv in porHandle) { var id = Acciones.Id(db, kv.Key); if (!id.IsNull) m[id] = kv.Value; }
+            return m;
+        }
+
+        static void Sincronizar()
+        {
+            bool on = mapaSel.Count > 0 || mapaRev.Count > 0;
             if (on && inst == null)
             {
                 inst = new Resaltado(); inst.SetCustomFilter();
@@ -237,12 +244,36 @@ namespace VinculosMetrado
             }
         }
 
-        public override bool IsApplicable(RXObject o) { try { return o is Entity e && mapa.ContainsKey(e.ObjectId); } catch { return false; } }
+        public static void Poner(Database db, Dictionary<string, short> porHandle)
+        {
+            mapaSel = Convertir(db, porHandle);
+            Sincronizar();
+        }
+
+        public static void PonerRevision(Database db, Dictionary<string, short> porHandle)
+        {
+            mapaRev = Convertir(db, porHandle);
+            Sincronizar();
+        }
+
+        public override bool IsApplicable(RXObject o)
+        {
+            try { return o is Entity e && (mapaSel.ContainsKey(e.ObjectId) || mapaRev.ContainsKey(e.ObjectId)); }
+            catch { return false; }
+        }
 
         public override int SetAttributes(Drawable d, DrawableTraits t)
         {
             int r = base.SetAttributes(d, t);
-            try { if (d is Entity e && mapa.TryGetValue(e.ObjectId, out var c)) t.Color = c; } catch { }
+            try
+            {
+                if (d is Entity e)
+                {
+                    if (mapaSel.TryGetValue(e.ObjectId, out var cs)) t.Color = cs;
+                    else if (mapaRev.TryGetValue(e.ObjectId, out var cr)) t.Color = cr;
+                }
+            }
+            catch { }
             return r;
         }
     }

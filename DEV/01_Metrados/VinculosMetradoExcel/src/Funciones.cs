@@ -76,6 +76,9 @@ namespace VinculosMetradoExcel
         [ExcelCommand(Name = "VMX.PROCESAR", Description = "Ventana para procesar los objetos vinculados de la celda activa")]
         public static void Procesar() => Complemento.Accion("procesar");
 
+        [ExcelCommand(Name = "VMX.REVISION", Description = "Ventana de seguimiento de revisión celda por celda por grupos")]
+        public static void Revision() => Complemento.Accion("revision");
+
         [ExcelCommand(Name = "VMX.MEDIR")]
         public static void Medir() => Complemento.Accion("medir");
 

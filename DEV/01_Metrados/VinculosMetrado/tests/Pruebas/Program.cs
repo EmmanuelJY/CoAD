@@ -469,6 +469,49 @@ static class Program
 
         var csv = Informe.Csv(datos.Select(x => new FilaInforme { Dato = x, Estado = EstadoDato.SinRegla }), "libro.xlsx", "plano.dwg");
         Ok(csv.Split('\n').Length >= datos.Count + 2 && csv.Contains("Valor Excel"), "informe CSV");
+
+        // 0.5.0 / 0.6.0: Valor recortado + Comentario completo en objetos textuales/compuestos
+        var fMl = new ObjetoVinculado { Handle = "ML1", Clase = "MULTILEADER", Texto = "Acero Z1: 1/2\" @ 0.15" };
+        Ok(fMl.EsTextualOCompuesto(), "MULTILEADER es textual/compuesto");
+        fMl.AplicarValorRecortado(0.15, null);
+        Ok(Cerca(fMl.ValorExtraido.Value, 0.15) && fMl.Comentario == "Acero Z1: 1/2\" @ 0.15", "valor recortado llena Comentario con texto original completo");
+        var fMlDiam = new ObjetoVinculado { Handle = "ML2", Clase = "MULTILEADER", Texto = "Acero Z1: 1/2\" @ 0.15" };
+        fMlDiam.AplicarValorRecortado(null, "1/2\"");
+        Ok(fMlDiam.ValorTexto == "1/2\"" && fMlDiam.Comentario == "Acero Z1: 1/2\" @ 0.15", "valor textual recortado llena Comentario completo");
+        var fCotaSimple = new ObjetoVinculado { Handle = "D1", Clase = "DIMENSION", Texto = "14.80", Medida = 14.80 };
+        Ok(!fCotaSimple.EsTextualOCompuesto(), "cota numérica simple no es textual/compuesto");
+
+        // 0.5.0: Regla Offset, HandlesRestar y rangos variables (VAR a-b / VAR a-<>)
+        var candsVar = new List<Candidato>
+        {
+            new Candidato { Handle = "H1", Tipo = Tipos_.Cota, Clase = "DIMENSION", Valor = 8.90 },
+            new Candidato { Handle = "H2", Tipo = Tipos_.Cota, Clase = "DIMENSION", Valor = 6.79 },
+            new Candidato { Handle = "HT", Tipo = Tipos_.Cota, Clase = "DIMENSION", Valor = 0.80 },
+            new Candidato { Handle = "HV1", Tipo = Tipos_.Cota, Clase = "DIMENSION", Valor = 0.80, Texto = "VAR 0.65-0.80", Propiedades = new Dictionary<string, string> { ["Medicion"] = "0.80" } },
+            new Candidato { Handle = "HV2", Tipo = Tipos_.Cota, Clase = "DIMENSION", Valor = 4.75, Texto = "VAR 4.55-<>", Propiedades = new Dictionary<string, string> { ["Medicion"] = "4.75" } },
+        };
+        var rResta = new Regla { PorCriterio = false, Handles = new List<string> { "H1", "H2" }, HandlesRestar = new List<string> { "HT" }, Offset = 0.20, Medida = Medida.Valor };
+        Ok(Cerca(Motor.Evaluar(rResta, candsVar, new Config()).Valor.Value, 15.09), "HandlesRestar + Offset en Regla");
+        var rv1 = Motor.RangoVariable("VAR 0.65-0.80");
+        var rv2 = Motor.RangoVariable("VAR 4.55-<>", 4.75);
+        var rv3 = Motor.RangoVariable("Variable 1,3-5");
+        Ok(rv1 != null && Cerca(rv1.Value.promedio, 0.725) && rv2 != null && Cerca(rv2.Value.promedio, 4.65) && rv3 != null && Cerca(rv3.Value.promedio, 3.15), "RangoVariable (VAR a-b, VAR a-<>, Variable a,b-c)");
+        var rVarProp = new Regla { PorCriterio = false, Handles = new List<string> { "HV2" }, Medida = Medida.Propiedad, Propiedad = "PromedioVariable" };
+        Ok(Cerca(Motor.Evaluar(rVarProp, candsVar, new Config()).Valor.Value, 4.65), "Propiedad virtual PromedioVariable");
+
+        // 0.5.0 / 0.6.0: GruposRevision y paleta oficial de 6 estados
+        foreach (var est in EstadoRevisionMetrado.Todos)
+            Ok(EstadoRevisionMetrado.DesdeBgrExcel(EstadoRevisionMetrado.BgrExcel(est)) == est && EstadoRevisionMetrado.AciCad(est) > 0, "estado paleta ida y vuelta: " + est);
+        Ok(EstadoRevisionMetrado.Normalizar("Verde") == EstadoRevisionMetrado.Aprobada && EstadoRevisionMetrado.Normalizar("rojo") == EstadoRevisionMetrado.Alerta && EstadoRevisionMetrado.Normalizar("Quitar") == "", "normalización de estados de metrado");
+        var grp = new GrupoRevision { Nombre = "504.A - Losa y Vigas", Partida = "504.A" };
+        grp.Items.Add(new ItemRevision { Id = "M. PTE 05!F755", Etiqueta = "F755", Elemento = "L4 Superior", Estado = EstadoRevisionMetrado.Supuesto });
+        grp.Items.Add(new ItemRevision { Id = "M. PTE 05!F756", Etiqueta = "F756", Elemento = "L5 Inferior", Estado = EstadoRevisionMetrado.Aprobada });
+        grp.Items.Add(new ItemRevision { Id = "M. PTE 05!L760", Etiqueta = "L760", Elemento = "V1", Estado = "" });
+        var resGrp = MotorRevision.Resumir(grp);
+        Ok(resGrp.Total == 3 && resGrp.Aprobadas == 1 && resGrp.Supuesto == 1 && resGrp.SinMarca == 1 && resGrp.PorRevisar == 2, "resumen de GrupoRevision");
+        Ok(MotorRevision.Filtrar(grp.Items, "Por revisar", "").Count == 2 && MotorRevision.Filtrar(grp.Items, "Todas", "L4").Count == 1, "filtros de MotorRevision");
+        var csvRev = MotorRevision.ExportarCsv(grp, "libro.xlsx");
+        Ok(csvRev.Contains("504.A - Losa y Vigas") && csvRev.Contains("F755") && csvRev.Contains("Supuesto"), "exportación CSV de GrupoRevision");
     }
     // ---------------------------------------------------------------- volcado de un libro real
 

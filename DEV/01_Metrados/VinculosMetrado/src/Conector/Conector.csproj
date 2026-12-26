@@ -13,7 +13,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version>0.4.2</Version>
+    <Version>0.5.0</Version>
     <Product>VinculosMetrado</Product>
     <NoWarn>$(NoWarn);CA1416;NU1701</NoWarn>
   </PropertyGroup>
@@ -51,6 +51,7 @@
     <Compile Include="..\Nucleo\Reglas.cs" Link="Nucleo\Reglas.cs" />
     <Compile Include="..\Nucleo\Proyecto.cs" Link="Nucleo\Proyecto.cs" />
     <Compile Include="..\Nucleo\Revisiones.cs" Link="Nucleo\Revisiones.cs" />
+    <Compile Include="..\Nucleo\GruposRevision.cs" Link="Nucleo\GruposRevision.cs" />
     <Compile Include="..\Nucleo\Foco.cs" Link="Nucleo\Foco.cs" />
   </ItemGroup>
   <ItemGroup>

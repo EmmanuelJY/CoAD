@@ -102,20 +102,46 @@ namespace VinculosMetradoExcel
                 celda = d.Etiqueta, clave = d.Clave, partida = d.Partida?.Codigo, grupo = d.Grupo, elemento = d.Elemento, columna = d.Encabezado, unidad = d.Unidad,
                 excel = d.Valor, formula = d.Formula, medido = r?.Valor, objetos = r?.Objetos, estado = est.Length > 2 ? est.Substring(2) : est,
                 regla = c?.Regla.Resumen(), estadoRegla = c?.Regla.Estado.ToString(), autor = c?.Regla.Autor, nota = lv.Nota(d.Clave)?.Texto, notasEnHistorial = lv.Nota(d.Clave)?.Entradas.Count ?? 0,
-                fichas = c?.Objetos == null || c.Objetos.Count == 0 ? null : c.Objetos.Select(o => new { handle = o.Handle, objeto = o.Clase, capa = o.Capa, medida = o.Medida, texto = o.Texto, valor = o.ValorExtraido, comentario = o.Comentario, estadoRevision = Revision.Normalizar(o.EstadoRevision), valorAnterior = o.ValorAnterior, fechaRevision = o.FechaRevision }).ToList(),
+                fichas = c?.Objetos == null || c.Objetos.Count == 0 ? null : c.Objetos.Select(o => new { handle = o.Handle, objeto = o.Clase, capa = o.Capa, medida = o.Medida, texto = o.Texto, valor = o.ValorExtraido, valorTexto = o.ValorTexto, comentario = o.Comentario, estadoRevision = Revision.Normalizar(o.EstadoRevision), valorAnterior = o.ValorAnterior, fechaRevision = o.FechaRevision }).ToList(),
             };
         }
 
-        /// <summary>Pone valor extraído y comentario en la ficha de un objeto (solo los campos presentes en j).</summary>
+        /// <summary>Pone valor extraído (numérico o texto recortado) y comentario en la ficha de un objeto (solo los campos presentes en j).
+        /// En objetos textuales/compuestos (MULTILEADER, MTEXT, TEXT, cotas sobreescritas) acepta valor recortado y, si no se pasa comentario,
+        /// guarda la versión completa del texto en Comentario.</summary>
         static void PonerFicha(CeldaProyecto c, string handle, JsonElement j)
         {
             var f = c.Ficha(handle, true);
-            if (j.TryGetProperty("valor", out var jv) && jv.ValueKind != JsonValueKind.Null && f.Medida != null)
-                throw new InvalidOperationException("El objeto " + handle + " tiene medida (" + f.Medida.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + ") tomada de su propiedad: su valor no se escribe a mano. Para usar otra propiedad cambia Medida/Propiedad de la regla con vmt_regla_poner.");
+            bool tieneTexto = f.EsTextualOCompuesto();
+            if (j.TryGetProperty("valor", out var jv) && jv.ValueKind != JsonValueKind.Null && f.Medida != null && !tieneTexto)
+                throw new InvalidOperationException("El objeto " + handle + " tiene medida geométrica directa (" + f.Medida.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "): su valor no se escribe a mano. En objetos textuales o cotas con texto sobreescrito sí se acepta el valor recortado.");
+            double? vNum = f.ValorExtraido;
+            string vTxt = f.ValorTexto;
+            bool cambioVal = false;
             if (j.TryGetProperty("valor", out jv))
-                f.ValorExtraido = jv.ValueKind == JsonValueKind.Number ? jv.GetDouble()
-                    : jv.ValueKind == JsonValueKind.String && double.TryParse(jv.GetString().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
-            if (j.TryGetProperty("comentario", out var jc)) f.Comentario = jc.ValueKind == JsonValueKind.String ? jc.GetString().Trim() : "";
+            {
+                cambioVal = true;
+                if (jv.ValueKind == JsonValueKind.Null) { vNum = null; vTxt = null; }
+                else if (jv.ValueKind == JsonValueKind.Number) { vNum = jv.GetDouble(); vTxt = null; }
+                else if (jv.ValueKind == JsonValueKind.String)
+                {
+                    var s = jv.GetString().Trim();
+                    if (s.Length == 0) { vNum = null; vTxt = null; }
+                    else if (double.TryParse(s.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x)) { vNum = x; vTxt = null; }
+                    else { vNum = null; vTxt = s; }
+                }
+            }
+            if (j.TryGetProperty("valorTexto", out var jvt))
+            {
+                cambioVal = true;
+                vTxt = jvt.ValueKind == JsonValueKind.String ? jvt.GetString().Trim() : null;
+                if (string.IsNullOrEmpty(vTxt)) vTxt = null;
+            }
+            string comOpc = null;
+            bool tieneCom = j.TryGetProperty("comentario", out var jc);
+            if (tieneCom) comOpc = jc.ValueKind == JsonValueKind.String ? jc.GetString().Trim() : "";
+            if (cambioVal) f.AplicarValorRecortado(vNum, vTxt, tieneCom ? comOpc : null);
+            else if (tieneCom) f.Comentario = comOpc;
             if (j.TryGetProperty("estadoRevision", out var je)) f.Marcar(je.ValueKind == JsonValueKind.String ? je.GetString() : null, "ia:" + Cliente.Nombre, false);
         }
 
@@ -335,7 +361,7 @@ namespace VinculosMetradoExcel
                     lv.Guardar();
                     Refrescar();
                     var f = c.Ficha(h);
-                    return new { celda = d.Etiqueta, handle = h, valor = f.ValorExtraido, comentario = f.Comentario, estadoRevision = Revision.Normalizar(f.EstadoRevision), agregado = !deLaCelda };
+                    return new { celda = d.Etiqueta, handle = h, valor = f.ValorExtraido, valorTexto = f.ValorTexto, comentario = f.Comentario, estadoRevision = Revision.Normalizar(f.EstadoRevision), agregado = !deLaCelda };
                 },
             },
             new HerramientaVmx
@@ -461,6 +487,82 @@ namespace VinculosMetradoExcel
                     if (hs.Count == 0) return k != null ? "Celda seleccionada." : "Sin celda ni objetos.";
                     await LibroConCad();
                     return await LibroVmt.Cad.Ir(hs, false);
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_revision_grupos", Titulo = "Grupos de revisión de celdas", SoloLectura = true,
+                Descripcion = "Lista los grupos de revisión celda por celda guardados en el libro (resumen por estado y sus ítems opcionalmente).",
+                Esquema = Obj(("grupo", "string", "Nombre o id de un grupo concreto (opcional)"), ("conItems", "boolean", "Incluir todos los ítems del grupo")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro(); await Task.CompletedTask;
+                    var filtro = S(a, "grupo");
+                    bool conItems = B(a, "conItems");
+                    var gs = lv.Internos.GruposRevision.Where(g => string.IsNullOrEmpty(filtro)
+                        || string.Equals(g.Id, filtro, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(g.Nombre, filtro, StringComparison.OrdinalIgnoreCase)).ToList();
+                    return gs.Select(g =>
+                    {
+                        var r = MotorRevision.Resumir(g);
+                        return new
+                        {
+                            id = g.Id, nombre = g.Nombre, partida = g.Partida, hoja = g.Hoja, actualizado = g.Actualizado,
+                            resumen = new { r.Total, r.PorRevisar, r.Aprobadas, r.Directo, r.Supuesto, r.Revisar, r.Alerta, r.NoAplica, r.SinMarca },
+                            items = conItems ? g.Items : null,
+                        };
+                    }).ToList();
+                },
+            },
+            new HerramientaVmx
+            {
+                Nombre = "vmt_revision_marcar", Titulo = "Marcar estado en grupo de revisión",
+                Descripcion = "Marca el estado (Aprobada, Directo, Supuesto, Revisar, Alerta, No aplica o vacío para quitar marca) y comentario de una o varias celdas en un Grupo de Revisión del libro, y opcionalmente pinta las celdas en Excel.",
+                Esquema = ObjReq(new[] { "grupo", "celdas" }, ("grupo", "string", "Nombre o id del grupo de revisión"), ("celdas", "string[]", "Celdas: F755 o Hoja!F755"),
+                                 ("estado", "string", "Aprobada | Directo | Supuesto | Revisar | Alerta | No aplica | vacío para quitar marca"),
+                                 ("comentario", "string", "Comentario opcional"), ("pintar", "boolean", "Cambiar color de celda en Excel (por defecto true)")),
+                Ejecutar = async a =>
+                {
+                    var lv = Libro();
+                    var nom = S(a, "grupo");
+                    var g = lv.Internos.GruposRevision.FirstOrDefault(x => string.Equals(x.Id, nom, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Nombre, nom, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new ArgumentException("No existe el grupo de revisión: " + nom);
+                    var est = S(a, "estado");
+                    var com = S(a, "comentario");
+                    bool pintar = S(a, "pintar") != "false";
+                    int n = 0;
+                    await Vmx.EnMacro(() =>
+                    {
+                        foreach (var k0 in L(a, "celdas"))
+                        {
+                            var k = k0.Contains("!") ? k0 : lv.Hoja + "!" + k0;
+                            var it = g.Item(k);
+                            if (it == null)
+                            {
+                                var et = k.Substring(k.LastIndexOf('!') + 1);
+                                it = new ItemRevision { Id = k, Etiqueta = et, Partida = g.Partida };
+                                g.Items.Add(it);
+                            }
+                            if (pintar && LibroVmt.ParteDeClave(it.Id, out var hoja, out int fi, out int co))
+                            {
+                                try
+                                {
+                                    var rng = (Excel.Range)((Excel.Worksheet)lv.Wb.Worksheets[hoja]).Cells[fi, co];
+                                    if (it.ColorPrevioExcel == null) it.ColorPrevioExcel = Convert.ToInt32(rng.Interior.Pattern) == -4142 ? -1 : Convert.ToInt32(rng.Interior.Color);
+                                    int bgr = EstadoRevisionMetrado.BgrExcel(est);
+                                    if (bgr < 0) rng.Interior.Pattern = -4142; else rng.Interior.Color = bgr;
+                                }
+                                catch { }
+                            }
+                            if (string.IsNullOrWhiteSpace(est)) it.QuitarMarca();
+                            else it.Marcar(est, com, Cliente.Nombre, DateTime.Now, true);
+                            n++;
+                        }
+                        g.Actualizado = DateTime.Now;
+                        lv.Guardar();
+                    });
+                    VentanaRevision.RefrescarSiAbierta();
+                    return n + " celda(s) actualizadas en el grupo «" + g.Nombre + "».";
                 },
             },
         };

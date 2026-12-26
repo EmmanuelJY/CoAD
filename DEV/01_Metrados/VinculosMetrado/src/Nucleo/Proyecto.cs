@@ -50,6 +50,9 @@ namespace VinculosMetrado
                 {
                     f.Clase = l.Clase ?? ""; f.Capa = l.Capa ?? ""; f.Medida = l.Medida; f.Texto = l.Texto ?? ""; f.Dwg = dwg ?? "";
                     f.Leido = DateTime.Now;
+                    // Si hay valor recortado en un objeto textual/compuesto y aún no hay comentario, conservar la versión completa del texto
+                    if ((f.ValorExtraido != null || !string.IsNullOrWhiteSpace(f.ValorTexto)) && string.IsNullOrWhiteSpace(f.Comentario) && !string.IsNullOrWhiteSpace(f.Texto) && f.EsTextualOCompuesto())
+                        f.Comentario = f.Texto.Trim();
                     cambio = true;
                 }
             }
@@ -70,8 +73,9 @@ namespace VinculosMetrado
         public string Capa { get; set; } = "";
         public double? Medida { get; set; }            // medida leída con la regla de la celda
         public string Texto { get; set; } = "";        // texto visible (cota reemplazada, MText…), corto
-        public double? ValorExtraido { get; set; }     // valor que el usuario o Claude sacó del objeto (p. ej. de "VAR 4.55-<>")
-        public string Comentario { get; set; } = "";   // nota breve que distingue el objeto en el listado
+        public double? ValorExtraido { get; set; }     // valor numérico recortado que va a la celda (p. ej. 0.15 de "Acero Z1: 1/2\" @ 0.15" o 3.15 de "VAR 1.3-5")
+        public string ValorTexto { get; set; }         // valor textual recortado si la celda no es numérica (p. ej. "1/2\"" de "Acero Z1: 1/2\" @ 0.15")
+        public string Comentario { get; set; } = "";   // versión completa del texto original si se recortó, o nota breve que distingue el objeto
         public string Dwg { get; set; } = "";          // dibujo del que se leyó
         public DateTime? Leido { get; set; }
         // revisión (VMX-08): cambio hecho en el dibujo y aprobado (o dejado pendiente) por el usuario
@@ -81,6 +85,37 @@ namespace VinculosMetrado
         public string OrigenRevision { get; set; }     // cad · excel · ia
 
         public static bool Igual(double? a, double? b) => a == null ? b == null : b != null && Math.Abs(a.Value - b.Value) < 1e-9;
+
+        /// <summary>True si el texto es solo un número simple (p. ej. "14.80" o "4,55 m").</summary>
+        public static bool EsNumeroPuro(string t)
+        {
+            if (string.IsNullOrWhiteSpace(t)) return false;
+            var s = t.Trim();
+            if (s.EndsWith("m", StringComparison.OrdinalIgnoreCase)) s = s.Substring(0, s.Length - 1).Trim();
+            return double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+        }
+
+        /// <summary>True si es un objeto textual/directriz/bloque o una cota con texto compuesto o sobreescrito (donde se recorta un valor y el comentario guarda el texto completo).</summary>
+        public bool EsTextualOCompuesto()
+        {
+            var cl = (Clase ?? "").Trim().ToUpperInvariant();
+            if (cl.Contains("LEADER") || cl.Contains("DIRECTRIZ") || cl.Contains("TEXT") || cl == "ATTDEF" || cl == "INSERT" || cl == "BLOQUE")
+                return true;
+            return !string.IsNullOrWhiteSpace(Texto) && !EsNumeroPuro(Texto);
+        }
+
+        /// <summary>
+        /// Asigna el valor recortado que va a la celda y, si se recortó de un texto completo y no se indicó otro comentario,
+        /// guarda la versión completa del texto original en Comentario (p. ej. Valor=0.15, Comentario="Acero Z1: 1/2\" @ 0.15").
+        /// </summary>
+        public void AplicarValorRecortado(double? valorNum, string valorTxt, string comentarioOpcional = null)
+        {
+            ValorExtraido = valorNum;
+            ValorTexto = string.IsNullOrWhiteSpace(valorTxt) ? null : valorTxt.Trim();
+            if (comentarioOpcional != null) Comentario = comentarioOpcional.Trim();
+            else if ((ValorExtraido != null || !string.IsNullOrWhiteSpace(ValorTexto)) && string.IsNullOrWhiteSpace(Comentario) && !string.IsNullOrWhiteSpace(Texto) && !EsNumeroPuro(Texto))
+                Comentario = Texto.Trim();
+        }
 
         /// <summary>Marca el estado de revisión. Con guardarAnterior, la medida actual pasa a ser el valor anterior (antes de remedir).</summary>
         public void Marcar(string estado, string origen, bool guardarAnterior)

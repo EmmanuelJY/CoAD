@@ -172,7 +172,7 @@ namespace VinculosMetradoExcel
         }
 
         static bool TieneDatos(LibroVmt lv) =>
-            lv != null && (lv.Origen != null || lv.Proyecto.Celdas.Count > 0 || lv.Internos.Notas.Count > 0 || lv.Internos.Avance.Count > 0);
+            lv != null && (lv.Origen != null || lv.Proyecto.Celdas.Count > 0 || lv.Internos.Notas.Count > 0 || lv.Internos.Avance.Count > 0 || lv.Internos.GruposRevision.Count > 0);
 
         /// <summary>Antes de guardar: anclas al día y datos escritos en el libro, para que lo guardado coincida con las celdas.</summary>
         static void AntesDeGuardar(Excel.Workbook wb)
@@ -232,6 +232,7 @@ namespace VinculosMetradoExcel
                         break;
                     case "celdasCad": await CeldasDeSeleccionCad(); break;
                     case "procesar": await AbrirProcesar(); break;
+                    case "revision": VentanaRevision.Abrir(); break;
                     case "secVer": await AccionesSecciones.Ver(Estado); break;
                     case "secSiguiente": await AccionesSecciones.Siguiente(Estado); break;
                     case "secCambios": VentanaSecciones.Abrir(); break;
