@@ -7,7 +7,7 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. El corte y el relleno del mismo
 ## 1. Regla general
 
 - El área se mide en la **misma sección longitudinal** del corte y relleno, por separado en la entrada y en la salida.
-- **Volumen = área de la sección × ancho total + sardineles × longitud desarrollada.**
+- **Volumen = área de la sección × ancho total + sardineles × longitud del sardinel.**
 - El área es la losa completa con su uña y sus gradas. Se cierra en la cara del alero, de la caja receptora o del muro.
 - El ancho es el de la piedra, con los sardineles incluidos. **No lleva sobreancho de excavación.**
 - No se cuenta solo la uña: en un emboquillado recto es cerca de la séptima parte del área.
@@ -34,7 +34,11 @@ Medidas en los sólidos de la planta. Si el plano tipo cambia, se vuelven a medi
 | Canal de caja receptora | Fondo de 0.90 m, uña de 0.09 m² y dos paredes de 0.45 m² en total |
 | Poza | Losa de 3.60 m de ancho y dos paredes de 0.20 m |
 
-**Longitud desarrollada = (área − uña − gradas) / espesor.** Sigue la losa por las gradas, así que es mayor que la longitud horizontal. No hace falta acotarla.
+**Longitud del sardinel = longitud del trazo superior del emboquillado.** Se dibuja en cada extremo una polilínea abierta sobre la cara de arriba de la losa, desde la estructura hasta el borde final, y se mide con sus gradas e inclinaciones. Va en la capa `00-EMBO-SARD`, con su longitud escrita bajo el rótulo del área.
+
+- En el canal de caja es la longitud de sus paredes. En la poza se dibuja sobre la losa escalonada, pero sus paredes se miden con el área 16.
+- Para el total de sardineles lineales, cada emboquillado lleva dos.
+- No calcular la longitud como (área − uña − gradas) / espesor: falla cuando la uña es menor o una grada no tiene la altura usual.
 
 ## 3. Ancho total
 
@@ -81,7 +85,7 @@ En MC, **si la salida termina en un muro y no tiene aleros, el ancho se mide en 
 | Control | Acción |
 |---|---|
 | Vértices de la sección: 6 = recto, 13 o 14 = una grada, 20 = dos gradas | Otro número: revisar el dibujo antes de calcular |
-| Longitud desarrollada | Lo común es 3.00 m en recto, 3.20 m con una grada y 3.63 m con dos |
+| Longitud del trazo | Lo común es 3.00 m en recto, 3.21 m con una grada y 3.62 m con dos |
 | Fórmula contra el sólido 3D de la planta | Diferencia menor de 0.5 % en recto y gradas |
 | Número de gradas distinto en planta y sección | Manda la sección y se anota |
 | Emboquillado que no está en la planta | Ancho del tipo y se anota |

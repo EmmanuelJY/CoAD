@@ -1,4 +1,4 @@
-# PrepMetradoAlc v2.2: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v2.3: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
@@ -42,6 +42,7 @@ Crea las capas de las 12 áreas de la directiva [501.E y 502.A](../../../Documen
 | `00-BINF`, `00-BSUP`, `00-MTR` | Fondo, techo y guías de corte. Con las áreas ya dibujadas, el fondo y el techo sobran: se superponen a sus bordes |
 | `05-MCA-EXC-06_EMB_SAL`, `05-MCA-RELL-12_EMB_SAL`, `00-CORTE-06_EMB_SAL_MURO` | Poza y emboquillado de salida que van en muros |
 | `00-EMBO-14_EMB_ENT`, `00-EMBO-15_EMB_SAL` | Hatch del emboquillado de piedra |
+| `00-EMBO-SARD` | Trazo superior de cada emboquillado (sardineles) y su longitud. Se dibuja con filas `P` y `E`, etiqueta `MET-SAR14` o `MET-SAR15` |
 | `05-MCA-EMBO-15_EMB_SAL`, `05-MCA-EMBO-16_PARED` y su hatch `00-EMBO-…_MURO` | Emboquillado escalonado de poza y sus paredes, en muros |
 | `00-RELLENO` | Límite superior del relleno en aleros y cajas |
 | `90-LONG` | Cota alineada con la longitud de la alcantarilla |
@@ -110,6 +111,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-23, v2.0: en el dibujo de 328 secciones, cambio de 159 objetos por 1100 en 5 s. Las 3019 áreas coinciden con los datos, las 328 cotas con la longitud calculada (0.005 m) y no se omitió ninguna sección. En un dibujo vacío: la sección editada a mano se omite y un solo `U` deja todo como estaba.
 - 2026-12-24, v2.1, AutoCAD 2027 por consola con una alcantarilla de ejemplo, sin filas `H` ni `D`: marca pendiente, fila `R`, marca atendida y recuadro cambiado a mano, con AUDIT sin errores.
 - 2026-12-28, v2.2, Civil 3D 2026: en el dibujo de 328 secciones, cambio de 1742 objetos por 4083 y 10 capas del emboquillado nuevas, sin secciones omitidas. Las 3690 áreas coinciden con sus rótulos.
+- 2026-12-28, v2.3, Civil 3D 2026: en el dibujo de 328 secciones, 655 trazos con su longitud, sin secciones omitidas ni diferencias de área.
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACAMBIA`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
@@ -121,6 +123,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 2.3 (2026-12-28): capa `00-EMBO-SARD` para el trazo de los sardineles.
 - 2.2 (2026-12-28): áreas 14 a 16 del emboquillado de piedra (613.B), con sus capas y el estado `MTR-3-EMBOQUILLADO`.
 - 2.1 (2026-12-24): `PMACAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano.
 - 2.0 (2026-12-23): comando `PMACAMBIA`, cota de longitud (fila `D`, capa `90-LONG`) y códigos de entrada y salida (capa `90-ELEM`). El relleno bajo la base pasa a A10 y se quitan las capas de la zona 13.

@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     2.2 2026-12-28
+;;; @version     2.3 2026-12-28
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -37,7 +37,7 @@
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "2.2")
+(setq *PMA:VERSION* "2.3")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -93,6 +93,7 @@
     ("00-RELLENO-12_EMB_SAL_MURO" 132 "Continuous" -3 "Sombreado de relleno: emboquillado de salida que va en muros")
     ("05-MCA-EXC-06_EMB_SAL" 220 "Continuous" -3 "Muro: emboquillado de salida, corte")
     ("05-MCA-RELL-12_EMB_SAL" 52 "Continuous" -3 "Muro: emboquillado de salida, relleno")
+    ("00-EMBO-SARD" 5 "Continuous" 50 "Sardineles: trazo superior del emboquillado y su longitud")
     ("00-EMBO-14_EMB_ENT" 140 "Continuous" -3 "Sombreado: emboquillado de piedra de entrada")
     ("00-EMBO-15_EMB_SAL" 140 "Continuous" -3 "Sombreado: emboquillado de piedra de salida")
     ("00-EMBO-15_EMB_SAL_MURO" 160 "Continuous" -3 "Sombreado: emboquillado escalonado de poza, va en muros")

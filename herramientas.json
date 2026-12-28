@@ -513,7 +513,7 @@
       "tipo": "lisp",
       "area": "04_Obras_de_arte",
       "ruta": "DEV/04_Obras_de_arte/PrepMetradoAlc",
-      "version": "2.2",
+      "version": "2.3",
       "estado": "beta",
       "prefijo": "PMA",
       "comandos": [
