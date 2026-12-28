@@ -226,6 +226,7 @@ Cada extremo lleva el código del elemento que tiene dibujado:
 - Si en un extremo hay dos elementos, van los dos códigos unidos con `+`: `MCA+PD`, `AI+MSR`.
 - En la hoja de cálculo van en cuatro columnas: `Entrada` y `Salida` solo con los elementos propios de la alcantarilla (AR, AI, CR, CI, CT), y `MURO ENTRADA` y `MURO SALIDA` con el muro (MCA, CU, MSR). La poza va con su muro: `MCA+PD`. Si el cuerpo termina directo en el muro, la columna propia lleva `NP`. Sin muro, su columna queda vacía. En el dibujo el rótulo sigue con los códigos unidos.
 - Entrada y salida salen del sentido del agua, no del lado del dibujo.
+- La columna `SENTIDO` dice hacia dónde desciende la alcantarilla en la sección: `I-D` de izquierda a derecha, `D-I` de derecha a izquierda. Sale de la pendiente de la línea de fondo y se comprueba con el lado de los rótulos Ce y Cs. Si no coinciden, se revisa la sección.
 - También se buscan muros dibujados sueltos, fuera de su bloque: no aparecen al leer solo los bloques.
 - Un elemento que no está en la tabla recibe un código nuevo y un modelo en la lámina de inventario.
 
@@ -320,7 +321,7 @@ La lámina de inventario muestra un modelo de cada elemento de entrada y salida,
 
 ## Historial
 
-- 2026-12-28: los muros de entrada y salida van en columnas propias, aparte de los elementos de la alcantarilla. Por indicación del usuario.
+- 2026-12-28: los muros de entrada y salida van en columnas propias, aparte de los elementos de la alcantarilla. Se agrega el sentido del descenso. Por indicación del usuario.
 - 2026-12-28: en marcos con salida en un muro, el ancho del emboquillado se toma de la planta y no del tipo. Vale también para el encauzamiento contiguo.
 - 2026-12-23: antes de marcar una línea faltante se busca en otras capas (sección 8). El usuario encontró así la losa inferior de una sección marcada con error.
 - 2026-12-23: la falta del número de muro también se puede posponer (sección 8), por indicación del usuario.
