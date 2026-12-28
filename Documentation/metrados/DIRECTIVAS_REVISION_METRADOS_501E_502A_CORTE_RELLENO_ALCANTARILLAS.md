@@ -322,7 +322,7 @@ La lámina de inventario muestra un modelo de cada elemento de entrada y salida,
 
 ## Historial
 
-- 2026-12-28: el ancho de excavación es el mismo para corte y relleno. Por indicación del usuario.
+- 2026-12-28: el ancho de excavación es el mismo para corte y relleno, y en aleros y cajas se descuenta la estructura con su interior. Confirmado por el usuario.
 - 2026-12-28: los muros de entrada y salida van en columnas propias, aparte de los elementos de la alcantarilla. Se agrega el sentido del descenso. Por indicación del usuario.
 - 2026-12-28: en marcos con salida en un muro, el ancho del emboquillado se toma de la planta y no del tipo. Vale también para el encauzamiento contiguo.
 - 2026-12-23: antes de marcar una línea faltante se busca en otras capas (sección 8). El usuario encontró así la losa inferior de una sección marcada con error.
