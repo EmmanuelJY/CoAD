@@ -109,12 +109,13 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-23, v1.9: 957 hatch de relleno nuevos en el dibujo de 328 secciones. Los 3041 hatch tienen la misma área que sus polilíneas. Los tres estados de capas se probaron con las capas nuevas.
 - 2026-12-23, v2.0: en el dibujo de 328 secciones, cambio de 159 objetos por 1100 en 5 s. Las 3019 áreas coinciden con los datos, las 328 cotas con la longitud calculada (0.005 m) y no se omitió ninguna sección. En un dibujo vacío: la sección editada a mano se omite y un solo `U` deja todo como estaba.
 - 2026-12-24, v2.1, AutoCAD 2027 por consola con una alcantarilla de ejemplo, sin filas `H` ni `D`: marca pendiente, fila `R`, marca atendida y recuadro cambiado a mano, con AUDIT sin errores.
-- 2026-12-28, v2.2: capas nuevas y archivo de datos revisados fuera de AutoCAD. Falta la prueba en el dibujo.
+- 2026-12-28, v2.2, Civil 3D 2026: en el dibujo de 328 secciones, cambio de 1742 objetos por 4083 y 10 capas del emboquillado nuevas, sin secciones omitidas. Las 3690 áreas coinciden con sus rótulos.
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACAMBIA`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
 
 - Los estados de capas que ya existían no incluyen las capas nuevas de esta versión: vuelva a guardarlos.
+- Al crear un estado de capas, `PMACAPAS` deja encendidas las capas de la rutina, aunque antes estuvieran apagadas.
 - La rutina no genera el archivo de datos: hay que calcularlo fuera de AutoCAD.
 - Usa los nombres de capa y bloque definidos en `CONFIGURACION`.
 
