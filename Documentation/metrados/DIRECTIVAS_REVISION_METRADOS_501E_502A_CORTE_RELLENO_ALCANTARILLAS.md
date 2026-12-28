@@ -151,6 +151,7 @@ La **pared del lado de la vía** separa el relleno del alero o de la caja del re
 | Emboquillado MC | Ancho del emboquillado indicado en el plano. En salidas que terminan en un muro, sin aleros, el medido en la planta: es menor que el de su tipo |
 | Encauzamiento | Ancho del emboquillado contiguo, sin sobreancho en TMC |
 
+- **Corte y relleno usan el mismo ancho de excavación** en cada zona: b08 = b02, b09 = b03, b10 = b04, b11 = b05 y b12 = b06. Al relleno se le descuenta después lo que ocupa la estructura (sección 5).
 - Estos sobreanchos son en transversal: **0.45 m por lado** en centro, cajas y aleros. El de 0.50 m de las guías (sección 3) es solo a lo largo del eje; no se usa en el ancho.
 - Los tres anchos del alero inclinado son el arranque (en el cabezal), el máximo y la punta.
 - Si la planta trae las estructuras como sólidos 3D, los anchos se miden en ellos y no se toman de otro proyecto. Se arma una tabla por tipo y se anota la alcantarilla que sale de ella.
@@ -321,6 +322,7 @@ La lámina de inventario muestra un modelo de cada elemento de entrada y salida,
 
 ## Historial
 
+- 2026-12-28: el ancho de excavación es el mismo para corte y relleno. Por indicación del usuario.
 - 2026-12-28: los muros de entrada y salida van en columnas propias, aparte de los elementos de la alcantarilla. Se agrega el sentido del descenso. Por indicación del usuario.
 - 2026-12-28: en marcos con salida en un muro, el ancho del emboquillado se toma de la planta y no del tipo. Vale también para el encauzamiento contiguo.
 - 2026-12-23: antes de marcar una línea faltante se busca en otras capas (sección 8). El usuario encontró así la losa inferior de una sección marcada con error.
