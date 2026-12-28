@@ -2,7 +2,7 @@
 ;;; PrepMetradoAlc.lsp  -  Comando: PMA  (otros: PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta PrepMetradoAlc
-;;; @version     2.1 2026-12-24
+;;; @version     2.2 2026-12-28
 ;;; @prefijo     PMA
 ;;; @comandos    PMA, PMACAPAS, PMADIBUJA, PMAMETRADO, PMACAMBIA, PMACONTROL, PMABORRAMET, PMABORRA, PMAINFO, PMAAYUDA
 ;;; @requiere    (nada)
@@ -10,7 +10,8 @@
 ;;; @probado     Civil 3D 2026 (2026-12-23), funciones y un solo U; comandos interactivos sin probar
 ;;; ---------------------------------------------------------------------
 ;;; Prepara un DWG de secciones de alcantarillas para metrar corte y
-;;; relleno: crea las capas de las 12 areas (TMC y MC) segun la norma de
+;;; relleno: crea las capas de las 12 areas de tierras y las 2 de emboquillado
+;;; de piedra, 613.B (TMC y MC) segun la norma de
 ;;; capas, el estilo de texto, el bloque de rotulo y los estados de capas,
 ;;; y dibuja desde un archivo de datos el fondo y el techo de excavacion,
 ;;; los limites de zona y las observaciones de cada seccion.
@@ -36,7 +37,7 @@
 ;;; Uso: APPLOAD -> PrepMetradoAlc.lsp -> PMA
 ;;; =====================================================================
 (vl-load-com)
-(setq *PMA:VERSION* "2.1")
+(setq *PMA:VERSION* "2.2")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *PMA:TOL-AREA* 0.02)              ; diferencia admitida entre area y rotulo (m2)
 (setq *PMA:TOL* 0.002)                 ; tolerancia al comparar la seccion (m)
@@ -54,14 +55,16 @@
   '(("01_ENC_ENT" "ENC" 150) ("02_EMB_ENT" "EXC" 30) ("03_ALE_ENT" "EXC" 32)
     ("04_CENTRO" "EXC" 30) ("05_ALE_SAL" "EXC" 32) ("06_EMB_SAL" "EXC" 30)
     ("07_ENC_SAL" "ENC" 150) ("08_EMB_ENT" "RELL" 52) ("09_ALE_ENT" "RELL" 54)
-    ("10_CENTRO" "RELL" 52) ("11_ALE_SAL" "RELL" 54) ("12_EMB_SAL" "RELL" 52)))
+    ("10_CENTRO" "RELL" 52) ("11_ALE_SAL" "RELL" 54) ("12_EMB_SAL" "RELL" 52)
+    ("14_EMB_ENT" "EMBO" 140) ("15_EMB_SAL" "EMBO" 140)))   ; 13 no se usa: fue el relleno bajo la base
 (setq *PMA:DESC*
   '(("01_ENC_ENT" . "Encauzamiento de entrada") ("02_EMB_ENT" . "Emboquillado de entrada, corte")
     ("03_ALE_ENT" . "Alero o caja de entrada, corte") ("04_CENTRO" . "Centro, corte")
     ("05_ALE_SAL" . "Alero de salida, corte") ("06_EMB_SAL" . "Emboquillado de salida, corte")
     ("07_ENC_SAL" . "Encauzamiento de salida") ("08_EMB_ENT" . "Emboquillado de entrada, relleno")
     ("09_ALE_ENT" . "Alero o caja de entrada, relleno") ("10_CENTRO" . "Centro, relleno")
-    ("11_ALE_SAL" . "Alero de salida, relleno") ("12_EMB_SAL" . "Emboquillado de salida, relleno")))
+    ("11_ALE_SAL" . "Alero de salida, relleno") ("12_EMB_SAL" . "Emboquillado de salida, relleno")
+    ("14_EMB_ENT" . "Emboquillado de piedra de entrada") ("15_EMB_SAL" . "Emboquillado de piedra de salida")))
 ;;; capas de apoyo: nombre, color, tipo de linea, grosor, descripcion
 (setq *PMA:APOYO*
   '(("00-BSUP" 4 "Continuous" 18 "Techo del corte: menor entre terreno y subrasante")
@@ -90,6 +93,12 @@
     ("00-RELLENO-12_EMB_SAL_MURO" 132 "Continuous" -3 "Sombreado de relleno: emboquillado de salida que va en muros")
     ("05-MCA-EXC-06_EMB_SAL" 220 "Continuous" -3 "Muro: emboquillado de salida, corte")
     ("05-MCA-RELL-12_EMB_SAL" 52 "Continuous" -3 "Muro: emboquillado de salida, relleno")
+    ("00-EMBO-14_EMB_ENT" 140 "Continuous" -3 "Sombreado: emboquillado de piedra de entrada")
+    ("00-EMBO-15_EMB_SAL" 140 "Continuous" -3 "Sombreado: emboquillado de piedra de salida")
+    ("00-EMBO-15_EMB_SAL_MURO" 160 "Continuous" -3 "Sombreado: emboquillado escalonado de poza, va en muros")
+    ("00-EMBO-16_PARED_MURO" 180 "Continuous" -3 "Sombreado: paredes del emboquillado de poza, va en muros")
+    ("05-MCA-EMBO-15_EMB_SAL" 160 "Continuous" -3 "Muro: emboquillado escalonado de poza")
+    ("05-MCA-EMBO-16_PARED" 180 "Continuous" -3 "Muro: paredes del emboquillado de poza")
     ("95-EMET-CONF" 3 "Continuous" 18 "Estado del metrado: conforme")
     ("95-EMET-REV" 30 "Continuous" 18 "Estado del metrado: revisar")
     ("95-EMET-ERR" 1 "Continuous" 18 "Estado del metrado: error")
@@ -153,10 +162,12 @@
       (entmake '((0 . "ENDBLK") (100 . "AcDbEntity") (8 . "0") (100 . "AcDbBlockEnd")))))
   (setq lst (mapcar 'car (PMA:capas-area)))
   (setq lst (append lst '("05-MCA-EXC-06_EMB_SAL" "05-MCA-RELL-12_EMB_SAL")))
-  (PMA:estado "MTR-1-CORTE" (append (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*")) lst)
-                                    (vl-remove-if-not '(lambda (x) (wcmatch x (strcat *PMA:CAPA-REL* "*"))) (mapcar 'car *PMA:APOYO*))))
+  (PMA:estado "MTR-1-CORTE" (append (vl-remove-if-not '(lambda (x) (wcmatch x "*-RELL-*,*-EMBO-*")) lst)
+                                    (vl-remove-if-not '(lambda (x) (wcmatch x (strcat *PMA:CAPA-REL* "*,00-EMBO-*,05-MCA-EMBO-*"))) (mapcar 'car *PMA:APOYO*))))
   (PMA:estado "MTR-2-RELLENO" (append (vl-remove-if '(lambda (x) (wcmatch x "*-RELL-*")) lst)
-                                      (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*,00-MTR")) (mapcar 'car *PMA:APOYO*))))
+                                      (vl-remove-if-not '(lambda (x) (wcmatch x "00-CORTE-*,00-MTR,00-EMBO-*,05-MCA-EMBO-*")) (mapcar 'car *PMA:APOYO*))))
+  (PMA:estado "MTR-3-EMBOQUILLADO" (append (vl-remove-if '(lambda (x) (wcmatch x "*-EMBO-*")) lst)
+                                           (vl-remove-if-not '(lambda (x) (wcmatch x (strcat *PMA:CAPA-REL* "*,00-CORTE-*,00-MTR"))) (mapcar 'car *PMA:APOYO*))))
   n)
 ;;; ---------------- COMPROBAR SECCIONES ----------------
 (defun PMA:actual (/ ss i d r)

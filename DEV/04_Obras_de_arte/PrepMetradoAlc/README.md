@@ -1,8 +1,8 @@
-# PrepMetradoAlc v2.1: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
+# PrepMetradoAlc v2.2: prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas
 
 ## Qué hace
 
-Crea las capas de las 12 áreas de la directiva [501.E y 502.A](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md), con el estilo de texto, el bloque de rótulo y los estados de capas. Luego dibuja en cada sección las guías de corte (y, si el archivo las trae, líneas de fondo y techo u observaciones), a partir de un archivo de datos. Con un segundo archivo dibuja las áreas cerradas de las 12 zonas, sus rótulos, un hatch en cada área, un recuadro de estado por sección (`CONFORME`, `REVISAR`, `ERROR`), la cota de longitud de la alcantarilla y los códigos de los elementos de entrada y salida. En aleros y cajas dibuja el límite superior del relleno con un bloque dinámico que se ajusta a la sección y se explota. No cambia lo que ya existe.
+Crea las capas de las 12 áreas de la directiva [501.E y 502.A](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md) y las del emboquillado de piedra ([613.B](../../../Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_613B_EMBOQUILLADO_ALCANTARILLAS.md)), con el estilo de texto, el bloque de rótulo y los estados de capas. Luego dibuja en cada sección las guías de corte (y, si el archivo las trae, líneas de fondo y techo u observaciones), a partir de un archivo de datos. Con un segundo archivo dibuja las áreas cerradas de las 12 zonas, sus rótulos, un hatch en cada área, un recuadro de estado por sección (`CONFORME`, `REVISAR`, `ERROR`), la cota de longitud de la alcantarilla y los códigos de los elementos de entrada y salida. En aleros y cajas dibuja el límite superior del relleno con un bloque dinámico que se ajusta a la sección y se explota. No cambia lo que ya existe.
 
 ## Uso
 
@@ -36,10 +36,13 @@ Crea las capas de las 12 áreas de la directiva [501.E y 502.A](../../../Documen
 | `…-ENC-01_ENC_ENT`, `…-ENC-07_ENC_SAL` | Encauzamientos (208.C) |
 | `…-EXC-02_EMB_ENT` a `…-EXC-06_EMB_SAL` | Corte (501.E) |
 | `…-RELL-08_EMB_ENT` a `…-RELL-12_EMB_SAL` | Relleno (502.A) |
+| `…-EMBO-14_EMB_ENT`, `…-EMBO-15_EMB_SAL` | Emboquillado de piedra (613.B) |
 | `00-CORTE-01_ENC_ENT` a `00-CORTE-07_ENC_SAL` | Hatch de las 7 áreas de corte |
 | `00-RELLENO-08_EMB_ENT` a `00-RELLENO-12_EMB_SAL`, `00-RELLENO-12_EMB_SAL_MURO` | Hatch de las áreas de relleno |
 | `00-BINF`, `00-BSUP`, `00-MTR` | Fondo, techo y guías de corte. Con las áreas ya dibujadas, el fondo y el techo sobran: se superponen a sus bordes |
 | `05-MCA-EXC-06_EMB_SAL`, `05-MCA-RELL-12_EMB_SAL`, `00-CORTE-06_EMB_SAL_MURO` | Poza y emboquillado de salida que van en muros |
+| `00-EMBO-14_EMB_ENT`, `00-EMBO-15_EMB_SAL` | Hatch del emboquillado de piedra |
+| `05-MCA-EMBO-15_EMB_SAL`, `05-MCA-EMBO-16_PARED` y su hatch `00-EMBO-…_MURO` | Emboquillado escalonado de poza y sus paredes, en muros |
 | `00-RELLENO` | Límite superior del relleno en aleros y cajas |
 | `90-LONG` | Cota alineada con la longitud de la alcantarilla |
 | `90-ELEM` | Códigos del elemento de entrada y de salida |
@@ -85,7 +88,7 @@ En el archivo del metrado las etiquetas empiezan con `MET-` (`MET-A04`, `MET-EST
 | Marca de revisión (paleta `VMTSEC` de VinculosMetrado) | Pendiente: `PMACAMBIA` omite la sección, salvo con una fila `R`. Atendida: el recuadro y el rótulo principal se dibujan con el estado del usuario y el calculado se anota en la marca. Los estados por partida no cambian |
 | Tamaño del rótulo | `*PMA:ESC-ROTULO*` en `CONFIGURACION`: 0.5 da texto de 0.125 m |
 | Hatch de corte y de relleno | Va en capas `00-CORTE-…` y `00-RELLENO-…`, separadas de las `05-…`: así una suma de áreas por capa no cuenta dos veces. Es asociativo: si se edita la polilínea, el hatch la sigue |
-| Corte y relleno en la misma zona | Las áreas se superponen. El hatch de relleno se gira respecto al de corte. `MTR-1-CORTE` y `MTR-2-RELLENO` muestran uno solo |
+| Corte y relleno en la misma zona | Las áreas se superponen. El hatch de relleno se gira respecto al de corte. `MTR-1-CORTE`, `MTR-2-RELLENO` y `MTR-3-EMBOQUILLADO` muestran uno solo |
 | Fondo del centro | La línea de la cama en TMC y la base del cuerpo en marcos; en muros en voladizo se corta en su excavación y en suelo reforzado se omite el tramo |
 
 ## Datos en el DWG
@@ -106,6 +109,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 - 2026-12-23, v1.9: 957 hatch de relleno nuevos en el dibujo de 328 secciones. Los 3041 hatch tienen la misma área que sus polilíneas. Los tres estados de capas se probaron con las capas nuevas.
 - 2026-12-23, v2.0: en el dibujo de 328 secciones, cambio de 159 objetos por 1100 en 5 s. Las 3019 áreas coinciden con los datos, las 328 cotas con la longitud calculada (0.005 m) y no se omitió ninguna sección. En un dibujo vacío: la sección editada a mano se omite y un solo `U` deja todo como estaba.
 - 2026-12-24, v2.1, AutoCAD 2027 por consola con una alcantarilla de ejemplo, sin filas `H` ni `D`: marca pendiente, fila `R`, marca atendida y recuadro cambiado a mano, con AUDIT sin errores.
+- 2026-12-28, v2.2: capas nuevas y archivo de datos revisados fuera de AutoCAD. Falta la prueba en el dibujo.
 - **Sin probar:** los comandos interactivos (`PMA`, `PMAMETRADO`, `PMACAMBIA`, `PMACONTROL`) y los que borran.
 
 ## Limitaciones
@@ -116,6 +120,7 @@ XDATA `PMA` en cada objeto: número de alcantarilla y etiqueta (`FONDO`, `TECHO`
 
 ## Historial
 
+- 2.2 (2026-12-28): áreas 14 a 16 del emboquillado de piedra (613.B), con sus capas y el estado `MTR-3-EMBOQUILLADO`.
 - 2.1 (2026-12-24): `PMACAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano.
 - 2.0 (2026-12-23): comando `PMACAMBIA`, cota de longitud (fila `D`, capa `90-LONG`) y códigos de entrada y salida (capa `90-ELEM`). El relleno bajo la base pasa a A10 y se quitan las capas de la zona 13.
 - 1.9 (2026-12-23): capas `00-RELLENO-…` para el hatch de relleno y `95-OBS-POSPUESTA` para observaciones que no cuentan en el estado.
