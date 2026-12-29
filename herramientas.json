@@ -543,7 +543,7 @@
       "tipo": "lisp",
       "area": "04_Obras_de_arte",
       "ruta": "DEV/04_Obras_de_arte/PrepMetradoAlc",
-      "version": "2.1",
+      "version": "2.3",
       "estado": "beta",
       "prefijo": "PMA",
       "comandos": [
@@ -558,7 +558,7 @@
         "PMAINFO",
         "PMAAYUDA"
       ],
-      "proposito": "Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas, lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas.",
+      "proposito": "Prepara y dibuja el metrado de corte y relleno en secciones de alcantarillas: capas de las 12 areas de tierras y las de emboquillado de piedra (613.B), lineas base, recintos con rotulo y hatch, cota de longitud, codigos de entrada y salida, limite superior del relleno con bloque dinamico, recuadro de estado por seccion y control de areas.",
       "archivos": [
         "PrepMetradoAlc.lsp",
         "plantilla_datos.txt",
@@ -572,7 +572,8 @@
       ],
       "probado": "Civil 3D 2026 (2026-12-23), funciones y un solo U; lectura de marcas (2.1) por consola en AutoCAD 2027 (2026-12-24); comandos interactivos sin probar",
       "docs": [
-        "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md"
+        "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md",
+        "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_613B_EMBOQUILLADO_ALCANTARILLAS.md"
       ]
     },
     {
