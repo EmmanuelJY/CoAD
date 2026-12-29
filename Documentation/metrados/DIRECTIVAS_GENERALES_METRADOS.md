@@ -13,6 +13,8 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`
 - `DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`
 
+El orden de carpetas, las versiones y el registro de cambios están en `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`, que también vale para cualquier partida.
+
 Aquí van las reglas que valen para cualquier partida y la lista de parámetros que hay que tener definidos antes de procesar. Documento vivo. Historial al final.
 
 ## 1. Tipo de proceso (parámetro obligatorio)
@@ -122,7 +124,7 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 | DWG fuente | Plano de cada puente (el `_MTR`) | Ninguno |
 | Tipo de proceso | Revisión o actualización (sección 1) | Se pregunta |
 | Modalidad de metrado | Tradicional o Complementos VM (sección 1.3) | Se pregunta |
-| Carpeta de respaldos | Carpeta con prefijo "_" dentro de la de los Excel | `_RESPALDO_antes_<proceso>_<fecha>` |
+| Carpeta de respaldos | Dónde queda la versión anterior (ver `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`) | `90_ARCHIVE\YYYY-MM-DD_reason\` |
 | Fuente de verdad | Qué manda cuando el Excel y el plano difieren | El plano |
 | Regla de visibilidad | Qué cuenta del plano | Si existe en `_SUSTENTOS`, manda el recuadro (sección 1.4); si no, solo lo visible en un layout |
 
@@ -153,14 +155,14 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 - Manda siempre la acotación sobre el dibujo.
 - Un MULTILEADER con flecha puede señalar un elemento; uno con varias líneas de guía señala todo lo que toque.
 - Láminas 04 = estribo izquierdo y 06 = derecho.
-- Respaldos: `<carpeta_proyecto>\_RESPALDO_antes_...`.
+- Respaldos: `<carpeta de trabajo>\90_ARCHIVE\YYYY-MM-DD_reason\`.
 - Resultados de los sumideros: base de seguimiento externa (p. ej. Notion).
 
 ## 3. Reglas comunes
 
 ### 3.1 Forma de trabajo
 
-- Se trabaja sobre el mismo Excel del puente. Antes de editarlo se crea un respaldo idéntico `_RESPALDO_NN`, verificado por hash. Nunca se sobrescribe un respaldo.
+- Se trabaja sobre el mismo Excel del puente. Antes de editarlo se copia, con su mismo nombre, a `90_ARCHIVE\YYYY-MM-DD_reason\` y se verifica por hash (`DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`, sección 3). Nunca se sobrescribe un respaldo.
 - El Excel se edita con Excel (COM), no con openpyxl. Los scripts de PowerShell se guardan en UTF-8 con BOM.
 - Los DWG no se abren ni se modifican. En modalidad **Tradicional** (o en lote sin sesión abierta) se trabaja sobre copias con AutoCAD Core Console (`accoreconsole`), sin automatizar AutoCAD por COM. En modalidad **Complementos VM** en vivo se consulta el dibujo abierto en solo lectura a través del conector de `VinculosMetrado` (`:7794`–`:7797`) y los servidores MCP (`:7791` Excel / `:7790` app VMT), sin modificar el DWG original.
 - Se comprueba que el respaldo no quede duplicado: si es idéntico al archivo actual, se borra.
@@ -202,7 +204,7 @@ Qué hay que definir para procesar un metrado. Si se pide procesar, siempre hace
 
 1. El Excel con los cambios, las marcas y los comentarios.
 2. Un resumen con cambios, celdas marcadas y motivo.
-3. Actualización de `CONTROL_METRADOS.xlsx` (hojas `AVANCE` y `LOG`, dentro de la carpeta del proyecto).
+3. Actualización de `CHANGELOG.xlsx` (hojas `CHANGES`, `FILES` y `PENDING`) y, si el proyecto lo usa, de la hoja `AVANCE` de `CONTROL_METRADOS.xlsx`. En una carpeta que aún no adoptó la estructura, el historial sigue en la hoja `LOG`.
 4. En modalidad **Complementos VM**: vínculos guardados en el libro (`urn:coad:vinculosmetrado:1` + espejo `<libro>.vmx.json`) y/o `<excel>.vmt.json`, e informe CSV por celda (`vmt_informe` / **Informe CSV**).
 5. Opcional: la página de resultados en Notion.
 
@@ -269,6 +271,7 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 
 ## Historial
 
+- 2026-12-29: los respaldos y el registro de cambios pasan a `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md` (secciones 2.1, 2.4, 3.1 y 3.5).
 - 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
 
 - 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).
