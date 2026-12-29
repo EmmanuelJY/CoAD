@@ -1,12 +1,12 @@
 ;;; =====================================================================
-;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA)
+;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFMEJ, MPFMEJBORRA, MPFAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta MetradoPerfilado
-;;; @version     1.3 2026-12-28
+;;; @version     1.4 2026-12-29
 ;;; @prefijo     MPF
-;;; @comandos    MPF, MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA
+;;; @comandos    MPF, MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFMEJ, MPFMEJBORRA, MPFAYUDA
 ;;; @requiere    (nada)
-;;; @datos-dwg   XDATA "MPF" en los objetos creados; lee las marcas del diccionario VMT_REVISION
+;;; @datos-dwg   XDATA "MPF" y "MCM" en los objetos creados; lee las marcas del diccionario VMT_REVISION
 ;;; @probado     ver README.md
 ;;; ---------------------------------------------------------------------
 ;;; Dibuja el metrado de la partida 210.A (perfilado y compactado en zona
@@ -14,6 +14,8 @@
 ;;;   - los trazos de subrasante en corte, en la capa 02-PERF
 ;;;   - un recuadro por seccion con su estado: CONFORME, REVISAR, ERROR o NO APLICA
 ;;;   - la longitud, el motivo y las notas debajo del recuadro
+;;;   - con MPFMEJ, el corte entre la subrasante y el fondo del mejoramiento,
+;;;     sombreado y con su area
 ;;; No modifica ni borra objetos que no haya creado la rutina.
 ;;; Si el usuario marco una seccion (paleta VMTSEC), se dibuja con su estado.
 ;;;
@@ -21,7 +23,7 @@
 ;;;      o MPFLOTE (carpeta completa, sobre copias *_MTR.dwg)
 ;;; =====================================================================
 (vl-load-com)
-(setq *MPF:VERSION* "1.3 2026-12-28")
+(setq *MPF:VERSION* "1.4 2026-12-29")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *MPF:CAPA* "02-PERF")            ; trazos de la partida 210.A
 (setq *MPF:CAPA-MARCO* "LOTE_MARCOS")  ; marcos de seccion del dibujo
@@ -36,6 +38,18 @@
   '(("02-PERF" 6 40) ("95-EMET-CONF" 3 50) ("95-EMET-REV" 30 50)
     ("95-EMET-ERR" 1 50) ("95-EMET-NA" 8 50) ("95-OBS-ABIERTA" 1 18) ("90-ETQ" 7 13)))
 (setq *MPF:ESTADOS* '(("CONFORME" . "95-EMET-CONF") ("REVISAR" . "95-EMET-REV") ("ERROR" . "95-EMET-ERR") ("NO APLICA" . "95-EMET-NA")))
+;;; Corte por mejoramiento bajo la subrasante (MPFMEJ)
+(setq *MPF:MEJ-APP* "MCM")             ; XDATA propia: MPFCAMBIA y MPFBORRA no tocan estos objetos
+(setq *MPF:MEJ-CAPA* "02-EXC-MEJ")     ; sombreado que se mide
+(setq *MPF:MEJ-CAPA-TXT* "90-ETQ-EXC-MEJ") ; flecha y texto
+(setq *MPF:MEJ-COLOR* 30)              ; color de la capa del sombreado
+(setq *MPF:MEJ-PATRON* "ANSI31")       ; patron del sombreado
+(setq *MPF:MEJ-ESCALA* 0.08)           ; escala del patron
+(setq *MPF:MEJ-ALTO* 0.40)             ; altura del texto
+(setq *MPF:MEJ-ANCHO* 8.0)             ; ancho del texto
+(setq *MPF:MEJ-FLECHA* 0.30)           ; largo de la punta de la flecha
+(setq *MPF:MEJ-TEXTO* "Corte por mejoramiento")
+(setq *MPF:MEJ-TOL-A* 0.02)            ; tolerancia de area al volver a medir (m2)
 ;;; ---------------- UTILIDADES ----------------
 (defun MPF:partir (s d / p r)
   (while (setq p (vl-string-search d s))
@@ -247,6 +261,60 @@
         ((not (vl-file-rename tmp dwg)) (strcat "no se pudo renombrar " tmp))
         (T (strcat (itoa (length dat)) " secciones, " (itoa (car r)) " objetos, " (itoa (length (cadr r))) " sin marco, "
                    (itoa (length (caddr r))) " editadas a mano sin tocar, " (itoa (length (cadddr r))) " con marca pendiente sin tocar, " (itoa med) " longitudes distintas"))))))
+;;; ---------------- CORTE POR MEJORAMIENTO: sombreado, flecha y texto con el area ----------------
+(defun MPF:mej-leer (f / h l r c)
+  (if (setq h (open f "r"))
+    (progn
+      (while (setq l (read-line h))
+        (setq c (MPF:partir l ";"))
+        (if (and (= (car c) "M") (>= (length c) 9))
+          (setq r (cons (list (nth 1 c) (nth 2 c) (nth 2 c) (MPF:nums (nth 3 c)) (atof (nth 4 c))
+                              (mapcar '(lambda (p) (apply 'append (mapcar 'MPF:nums (MPF:partir p " ")))) (MPF:partir (nth 5 c) "|"))
+                              (MPF:nums (nth 6 c)) (MPF:nums (nth 7 c)) (nth 8 c)) r))))
+      (close h)))
+  (reverse r))
+(defun MPF:mej-capas (doc / ls o)
+  (setq ls (vla-get-Layers doc))
+  (foreach c (list (list *MPF:MEJ-CAPA* *MPF:MEJ-COLOR* 18) (list *MPF:MEJ-CAPA-TXT* 7 13))
+    (if (vl-catch-all-error-p (vl-catch-all-apply 'vla-Item (list ls (car c))))
+      (progn (setq o (vla-Add ls (car c))) (vla-put-Color o (cadr c)) (vla-put-LineWeight o (caddr c)) (vla-put-Plottable o :vlax-false))))
+  (vl-catch-all-apply 'vla-Add (list (vla-get-RegisteredApplications doc) *MPF:MEJ-APP*)))
+(defun MPF:mej-marca (o prog tag / ty va)
+  (setq ty (vlax-make-safearray vlax-vbInteger '(0 . 2)) va (vlax-make-safearray vlax-vbVariant '(0 . 2)))
+  (vlax-safearray-fill ty '(1001 1000 1000)) (vlax-safearray-fill va (list *MPF:MEJ-APP* prog tag))
+  (vla-SetXData o ty va) o)
+(defun MPF:mej-xd (o / ty va)
+  (vla-GetXData o *MPF:MEJ-APP* 'ty 'va)
+  (if va (mapcar 'vlax-variant-value (vlax-safearray->list va))))
+(defun MPF:mej-mios (doc / r)
+  (vlax-for o (vla-get-ModelSpace doc)
+    (if (and (member (vla-get-Layer o) (list *MPF:MEJ-CAPA* *MPF:MEJ-CAPA-TXT*)) (MPF:mej-xd o)) (setq r (cons o r))))
+  r)
+(defun MPF:mej-seccion (ms s / h p q o c d a l u)
+  (setq h (vla-AddHatch ms acHatchPatternTypePreDefined *MPF:MEJ-PATRON* :vlax-false))
+  (foreach q (nth 5 s)
+    (setq p (vla-AddLightWeightPolyline ms (MPF:arr q))) (vla-put-Closed p :vlax-true)
+    (vla-AppendOuterLoop h (vlax-make-variant (vlax-safearray-fill (vlax-make-safearray vlax-vbObject '(0 . 0)) (list p))))
+    (vla-Delete p))
+  (vla-put-PatternScale h *MPF:MEJ-ESCALA*) (vla-Evaluate h)
+  (vla-put-Layer h *MPF:MEJ-CAPA*) (MPF:mej-marca h (car s) "AREA")
+  (setq p (nth 6 s) c (nth 7 s) d (= (nth 8 s) "D") a (list (+ (car c) (if d -0.10 0.10)) (- (cadr c) (/ *MPF:MEJ-ALTO* 2.0)))
+        l (distance p a) u (list (+ (car p) (* (/ *MPF:MEJ-FLECHA* l) (- (car a) (car p)))) (+ (cadr p) (* (/ *MPF:MEJ-FLECHA* l) (- (cadr a) (cadr p))))))
+  (setq o (vla-AddLightWeightPolyline ms (MPF:arr (append p u a))))
+  (vla-SetWidth o 0 0.0 (* 0.4 *MPF:MEJ-FLECHA*)) (vla-put-Layer o *MPF:MEJ-CAPA-TXT*) (MPF:mej-marca o (car s) "FLECHA")
+  (setq o (vla-AddMText ms (vlax-3d-point (list (car c) (cadr c) 0.0)) *MPF:MEJ-ANCHO* (strcat *MPF:MEJ-TEXTO* "\\PA=" (MPF:2dec (nth 4 s)) " m\\U+00B2")))
+  (vla-put-Height o *MPF:MEJ-ALTO*) (vla-put-Layer o *MPF:MEJ-CAPA-TXT*)
+  (if (not d) (progn (vla-put-AttachmentPoint o 3) (vla-put-InsertionPoint o (vlax-3d-point (list (car c) (cadr c) 0.0)))))
+  (MPF:mej-marca o (car s) "TEXTO")
+  3)
+(defun MPF:mej-dibujar (doc dat / ms n mal)
+  (setq ms (vla-get-ModelSpace doc) n 0) (MPF:mej-capas doc)
+  (foreach s dat (if (MPF:marco-igual doc s) (setq n (+ n (MPF:mej-seccion ms s))) (setq mal (cons (car s) mal))))
+  (list n (reverse mal)))
+(defun MPF:mej-medir (doc / r x)
+  (foreach o (MPF:mej-mios doc) (if (= (caddr (setq x (MPF:mej-xd o))) "AREA") (setq r (cons (cons (cadr x) (vla-get-Area o)) r)))) r)
+(defun MPF:mej-difieren (dat med / a r)
+  (foreach s dat (setq a (assoc (car s) med)) (if (or (null a) (> (abs (- (cdr a) (nth 4 s))) *MPF:MEJ-TOL-A*)) (setq r (cons (list (car s) (nth 4 s) (cdr a)) r)))) (reverse r))
 ;;; ---------------- COMANDOS ----------------
 (defun c:MPF (/ f dat r)
   (if (and (setq f (getfiled "Datos de perfilado" "" "txt" 0)) (setq dat (MPF:leer f)))
@@ -292,6 +360,23 @@
       (progn (MPF:con-undo '(foreach o l (vla-Delete o))) (princ "\nBorrados.")))
     (princ "\nNo hay objetos MPF."))
   (princ))
+(defun c:MPFMEJ (/ f dat r)
+  (if (and (setq f (getfiled "Datos del corte por mejoramiento" "" "txt" 0)) (setq dat (MPF:mej-leer f)))
+    (if (MPF:mej-mios (MPF:doc)) (princ "\nYa hay cortes por mejoramiento. Use MPFMEJBORRA antes de volver a dibujar.")
+      (if (MPF:confirmar (strcat "\nDibujar el corte por mejoramiento de " (itoa (length dat)) " secciones?"))
+        (progn
+          (setq r (MPF:con-undo '(MPF:mej-dibujar (MPF:doc) dat)))
+          (princ (strcat "\n" (itoa (car r)) " objetos creados. Secciones omitidas porque el marco cambio: " (itoa (length (cadr r))) "."))
+          (setq r (MPF:mej-difieren dat (MPF:mej-medir (MPF:doc))))
+          (princ (strcat "\nAreas distintas a los datos: " (itoa (length r)) "."))
+          (foreach x r (princ (strcat " " (car x))))))))
+  (princ))
+(defun c:MPFMEJBORRA (/ l)
+  (if (setq l (MPF:mej-mios (MPF:doc)))
+    (if (MPF:confirmar (strcat "\nBorrar " (itoa (length l)) " objetos del corte por mejoramiento?"))
+      (progn (MPF:con-undo '(foreach o l (vla-Delete o))) (princ "\nBorrados.")))
+    (princ "\nNo hay cortes por mejoramiento de esta rutina."))
+  (princ))
 (defun c:MPFAYUDA ()
   (princ (strcat "\n--- MetradoPerfilado " *MPF:VERSION* " ---"
     "\nMPF         Dibuja trazos y recuadros de estado en el dibujo activo"
@@ -299,6 +384,8 @@
     "\nMPFCAMBIA   Reemplaza solo las secciones de un archivo de cambios"
     "\nMPFCONTROL  Vuelve a medir y compara con los datos"
     "\nMPFBORRA    Borra solo lo creado por la rutina"
+    "\nMPFMEJ      Sombrea el corte por mejoramiento bajo la subrasante y anota su area"
+    "\nMPFMEJBORRA Borra solo ese sombreado, sus flechas y sus textos"
     "\nMPFAYUDA    Esta lista"))
   (princ))
 (princ (strcat "\nMetradoPerfilado " *MPF:VERSION* " cargado. MPF dibuja - MPFAYUDA lista los comandos."))

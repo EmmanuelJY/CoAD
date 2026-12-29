@@ -230,6 +230,8 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 7. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
 6. Los elementos que recortan una medida (muros, alcantarillas) se buscan en todas las capas del dibujo, no solo en las previstas.
 7. Una instrucción que el usuario deja en una sección se busca en todas las demás antes de aplicarla. Se informa cuántas cambian y cuánto cambia la cantidad.
+8. Las áreas rotuladas junto a cada sección se contrastan con el dibujo antes de exportarlas. Un rótulo puede estar en 0.00, repetir el de otra partida o sumar dos capas en todo un corredor. La hoja guarda el rótulo tal como está, el valor usado y el motivo cuando no coinciden.
+9. Antes de sumar un área nueva se comprueba qué incluye ya el rótulo vecino, para no contarla dos veces.
 
 **Controles mínimos por sección**
 
@@ -271,6 +273,7 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 
 ## Historial
 
+- 2026-12-29: contraste de las áreas rotuladas con el dibujo (sección 3.6).
 - 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
 
 - 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).

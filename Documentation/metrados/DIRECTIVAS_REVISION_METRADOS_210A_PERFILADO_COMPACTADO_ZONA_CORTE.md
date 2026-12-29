@@ -8,7 +8,8 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas del p
 
 - Se mide **la superficie de la subrasante que queda debajo del paquete de pavimento**: el plano que recibe la base o la subbase, sobre el que después va el pavimento asfáltico o rígido.
 - En cada sección se mide la **longitud del trazo** (m) sobre la línea de subrasante, con su inclinación. No se usa la proyección horizontal.
-- Solo cuenta la parte **en corte**: donde el terreno natural está más alto que la subrasante.
+- **Donde hay mejoramiento bajo la subrasante, se mide en su fondo**: el perfilado va en el nivel más bajo de la excavación (sección 2). Lo que sigue sobre la subrasante vale también para ese fondo.
+- Solo cuenta la parte **en corte**: donde el terreno natural está más alto que la línea que se mide.
 - **Área = longitud media de dos secciones seguidas × distancia entre ellas.**
 - **Solo cuentan las secciones con carpeta asfáltica**: las que tienen, como mínimo, subrasante y rasante como polilíneas. Las demás no suman (secciones 4 y 6).
 - No es el contorno completo de la explanación. Taludes, cunetas, banquetas y relleno quedan fuera.
@@ -67,6 +68,14 @@ La subrasante es el tramo casi horizontal de la **línea inferior** del corredor
 - **No cuentan:** cunetas y su fondo plano, veredas, banquetas de talud, separador central y fondo de excavación de muros o alcantarillas.
 - Si el dibujo tiene un contorno de explanación de otro nivel, se usa el del proyecto (`O-SECC-OBJ-PROY`). El de metrado (`00-MTR-PERF`) se usa solo si falta el del proyecto.
 
+### Mejoramiento bajo la subrasante
+
+- El trazo baja al fondo del mejoramiento en el ancho que este ocupa. En el resto del ancho sigue en la subrasante. Los lados verticales no se miden.
+- El fondo se recorta con el terreno y con los muros igual que la subrasante. Una sección con la subrasante en relleno puede tener el fondo del mejoramiento en corte.
+- El recinto se reconoce por las líneas del corredor: su techo es el fondo del pavimento o la subrasante, y su área debe dar la rotulada como mejoramiento. Diferencia aceptada: 0.06 m² o 2 % (valor propuesto).
+- **Corte por mejoramiento:** el área entre la subrasante y ese fondo, por debajo del terreno y fuera de la excavación de muros. El rótulo de corte de la sección suele llegar solo a la subrasante y no la incluye: se comprueba antes de sumarla. Se sombrea y se anota en el dibujo (sección 5). Se suma al corte de explanaciones, no a 210.A.
+- Si la polilínea de subrasante pasa por debajo del fondo de la subbase, solo se cuenta lo que queda debajo de la polilínea, para no repetir corte.
+
 ## 3. Recortes
 
 Se aplican en este orden:
@@ -109,11 +118,13 @@ Cuando la copia ya existe, **es el archivo de trabajo**: las correcciones se hac
 | `95-EMET-CONF`, `95-EMET-REV`, `95-EMET-ERR`, `95-EMET-NA` | Marco de estado y rótulo con progresiva, estado y longitud |
 | `95-OBS-ABIERTA` | Motivo de cada `REVISAR` y `ERROR` |
 | `90-ETQ` | Notas que no cambian el estado |
+| `02-EXC-MEJ` | Sombreado del corte por mejoramiento. Deriva de `02-EXC`; todavía no está en la norma de capas |
+| `90-ETQ-EXC-MEJ` | Texto y flecha con el área del sombreado |
 
 - El trazo que ya traía el dibujo (`00-MTR-PERF` o parecido) se conserva en su capa, para comparar. No se suma con el nuevo.
 - Una sola línea por tramo. Un trazo duplicado o superpuesto cuenta dos veces al medir por capa.
 
-Lo dibuja la rutina `MetradoPerfilado` (`MPF` en el dibujo abierto, `MPFLOTE` en copias de varios archivos, `MPFCAMBIA` para reemplazar solo las secciones que cambiaron, `MPFCONTROL` para volver a medir).
+Lo dibuja la rutina `MetradoPerfilado` (`MPF` en el dibujo abierto, `MPFLOTE` en copias de varios archivos, `MPFCAMBIA` para reemplazar solo las secciones que cambiaron, `MPFCONTROL` para volver a medir, `MPFMEJ` para el corte por mejoramiento).
 
 Los dibujos originales pueden no tener marco de sección (`LOTE_MARCOS`). En ese caso cada sección se ubica por su título, que lleva la progresiva.
 
@@ -133,6 +144,7 @@ Los criterios se registran también en un DWG propio, con dos láminas:
 | P13, P14 | Sin carpeta asfáltica, y pavimento con líneas sueltas |
 | P15 a P17 | Plataforma lateral, inclinación de 15 a 25 %, sin terreno |
 | P20, P21 | Apoyo de cuneta, empalme sin paquete de pavimento |
+| P22 | Mejoramiento bajo la subrasante |
 
 El dibujo contiene secciones del proyecto: no se sube al repositorio.
 
@@ -152,6 +164,9 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 | No hay línea de terreno | `ERROR` |
 | Inclinación mayor de 15 % en un tramo que soporta pavimento | `REVISAR` |
 | Empalme sin paquete de pavimento dibujado | Se elimina, con nota. No cambia el estado |
+| Rótulo de mejoramiento sin mejoramiento dibujado | `REVISAR`: se mide en la subrasante y no se suma su corte |
+| Mejoramiento dibujado sin rótulo, o con un área distinta de la rotulada | `REVISAR`: se mide lo dibujado |
+| Piezas del fondo del mejoramiento con más de 0.12 m de diferencia de nivel | `REVISAR` |
 | Plataforma lateral con su paquete dibujado, o en una sección sin capas de pavimento | `REVISAR`: puede estar ya en el metrado de intersecciones |
 | Muro a menos de 3 m del trazo, sin excavación dibujada | `REVISAR` |
 | Excavación de muro tomada de otra versión del dibujo | `REVISAR` |
@@ -176,10 +191,10 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 8. Las plataformas laterales no están también en el metrado de intersecciones o accesos.
 9. Ningún trazo mide menos de 0.10 m y todos están sobre la polilínea usada.
 10. Si llega otra versión de los dibujos, se compara la geometría por capa antes de volver a medir, y el informe dice qué cambió.
+11. El área de cada sombreado de `02-EXC-MEJ` es la de su texto y la de la hoja (0.02 m²), y no se repite en el rótulo de corte.
 
 ## 8. Pendiente de definir
 
-- **Mejoramiento (207.A):** si se perfila la subrasante o el fondo del reemplazo. Hoy se mide la subrasante.
 - **Plataformas laterales:** si van en el corredor o en el metrado de intersecciones. Hoy se miden y quedan en `REVISAR`.
 - **Tramos sobre puentes:** falta la lista de progresivas para descontarlos.
 - **Muros sin excavación dibujada:** falta el ancho que se quita.
@@ -190,6 +205,7 @@ Se aplica la sección 3.6 de las directivas generales. El marco va por fuera del
 
 ## Historial
 
+- 2026-12-29: donde hay mejoramiento, el perfilado se mide en su fondo, el nivel más bajo de la excavación, y el corte bajo la subrasante se mide y se anota (secciones 1, 2, 5, 6 y 7). Por indicación del usuario. Las tolerancias son propuestas.
 - 2026-12-24: el perfilado sin paquete de pavimento dibujado es un empalme con intersección y se elimina (secciones 2 y 6). Por indicación del usuario.
 - 2026-12-24: el margen de inclinación sube de 10 a 15 % y el apoyo de cuneta no se mide (secciones 2 y 6). Por indicación del usuario.
 - 2026-12-23: solo cuentan las secciones con carpeta asfáltica; orden de las tres fuentes de la línea; segmentos menores de 0.10 m omitidos; la polilínea incompleta pasa de `ERROR` a observación por confirmar; muros de cualquier capa; dibujo de criterios. Por indicación del usuario. Se agregan el estado `NO APLICA` y la ubicación de secciones por su título.
