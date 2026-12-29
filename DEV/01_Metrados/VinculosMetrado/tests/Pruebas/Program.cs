@@ -527,6 +527,14 @@ static class Program
         var prMulti2 = Proyecto.DeJson(prMulti.AJson());
         Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
 
+        // copias del mismo dibujo en carpetas distintas
+        string Falla(Func<string> f) { try { return f() ?? "null"; } catch (InvalidOperationException) { return "error"; } }
+        var ab = new[] { @"C:\v\C1.dwg", @"C:\v\C2.dwg" }; var dos2 = new[] { @"C:\v\C1.dwg", @"C:\ant\C1.dwg" };
+        Ok(Falla(() => DibujoPedido.Abierto(ab, @"c:\V\c1.DWG")) == ab[0] && Falla(() => DibujoPedido.Abierto(ab, @"C:\ant\C1.dwg")) == "null", "con ruta, solo ese dibujo");
+        Ok(Falla(() => DibujoPedido.Abierto(ab, "c1")) == ab[0] && Falla(() => DibujoPedido.Abierto(ab, "C2.dwg")) == ab[1] && Falla(() => DibujoPedido.Abierto(dos2, "C1.dwg")) == "error", "por nombre, error si hay dos iguales");
+        Ok(Falla(() => DibujoPedido.DelLibro(ab, "C1.dwg", @"C:\ant\C1.dwg", _ => true)) == "error" && Falla(() => DibujoPedido.DelLibro(ab, "C1.dwg", @"D:\otro\C1.dwg", _ => false)) == ab[0] &&
+           Falla(() => DibujoPedido.DelLibro(dos2, "C1.dwg", @"C:\ant\C1.dwg", _ => true)) == dos2[1] && Falla(() => DibujoPedido.DelLibro(ab, "C3.dwg", @"C:\v\C3.dwg", _ => true)) == "null", "la copia de otra carpeta no se mide en lugar de la registrada");
+
         // 0.6.0 / 0.7.0 (MLINK): Personalización del reconocimiento de partidas (PartidaManual + PerfilMetrado)
         var libroPers = LibroXl.Desde(LibroPrueba());
         var hojaPers = libroPers.Hoja("M. PTE 05");

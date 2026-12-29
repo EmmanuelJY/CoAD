@@ -309,9 +309,6 @@ namespace VinculosMetrado
         public static async Task<(int puerto, DibujoAbierto dibujo)?> BuscarDibujoEnInstancias(string nombreORuta)
         {
             if (string.IsNullOrWhiteSpace(nombreORuta)) return null;
-            var buscado = nombreORuta.Trim();
-            var nombre = System.IO.Path.GetFileName(buscado);
-            var sinExt = System.IO.Path.GetFileNameWithoutExtension(buscado);
             using (var h = new HttpClient { Timeout = TimeSpan.FromSeconds(3) })
             {
                 foreach (var p in Puertos)
@@ -321,10 +318,8 @@ namespace VinculosMetrado
                         var j = JsonDocument.Parse(await h.GetStringAsync("http://localhost:" + p + "/api/dibujos")).RootElement;
                         if (!j.TryGetProperty("dibujos", out var d)) continue;
                         var lista = d.Deserialize<List<DibujoAbierto>>(Json) ?? new List<DibujoAbierto>();
-                        var hit = lista.FirstOrDefault(x =>
-                            string.Equals(x.Ruta, buscado, StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(x.Nombre, nombre, StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(System.IO.Path.GetFileNameWithoutExtension(x.Nombre), sinExt, StringComparison.OrdinalIgnoreCase));
+                        var ruta = DibujoPedido.Abierto(lista.Select(x => x.Ruta), nombreORuta);
+                        var hit = ruta == null ? null : lista.First(x => x.Ruta == ruta);
                         if (hit != null) { hit.Puerto = p; return (p, hit); }
                     }
                     catch { }
@@ -337,7 +332,7 @@ namespace VinculosMetrado
         public async Task<JsonElement> AbrirDibujo(string ruta)
         {
             ComprobarLibre();
-            var j = await Post("/api/abrir", new { ruta }, 60);
+            var j = await Post("/api/abrir", new { ruta }, 190);
             LeerHwnd(j);
             if (j.TryGetProperty("dibujo", out var d) && d.ValueKind == JsonValueKind.String) Dibujo = d.GetString() ?? Dibujo;
             return j;

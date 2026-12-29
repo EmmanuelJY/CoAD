@@ -1,4 +1,4 @@
-﻿// MLINK CAD (VinculosMetrado.Conector) · @version 0.7.0 · @comandos MLINK, MLINKCELDAS, MLINKAGREGAR, MLINKLIMPIAR, MLINKCONECTOR, MLINKESTADO, MLINKCAMBIOS, MLINKREV, MLINKREVAGREGAR, MLINKREVEXPORTAR, MLINKSEC, MLINKSECMARCAR, MLINKSECIR, MLINKSECEXCEL, MLINKSECEXPORTAR, MLINKAYUDA, VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
+﻿// MLINK CAD (VinculosMetrado.Conector) · @version 0.7.1 · @comandos MLINK, MLINKCELDAS, MLINKAGREGAR, MLINKLIMPIAR, MLINKCONECTOR, MLINKESTADO, MLINKCAMBIOS, MLINKREV, MLINKREVAGREGAR, MLINKREVEXPORTAR, MLINKSEC, MLINKSECMARCAR, MLINKSECIR, MLINKSECEXCEL, MLINKSECEXPORTAR, MLINKAYUDA, VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para MLINK Excel y la aplicación MLINK.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.7.0";
+        public const string Version = "0.7.1";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion
@@ -128,7 +128,7 @@ namespace VinculosMetrado
             a.Ruta("/health", _ => AcadThread.Run(Acciones.Info, 10000, false));
             a.Ruta("/api/estado", _ => AcadThread.Run(Acciones.Info, 10000, false));
             a.Ruta("/api/dibujos", _ => AcadThread.Run(Acciones.DibujosAbiertos, 10000, false));
-            a.Ruta("/api/abrir", b => { var ruta = ApiServidor.Str(b, "ruta"); Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.AbrirDibujo(ruta), 60000); });
+            a.Ruta("/api/abrir", b => { var ruta = ApiServidor.Str(b, "ruta"); Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.AbrirDibujo(ruta), 180000, false); });   // abrir y activar no se puede en contexto de comando
             Secciones.Rutas(a);
             a.Ruta("/api/contexto", b => { var dib = ApiServidor.Str(b, "dibujo"); return AcadThread.Leer(() => Contexto(dib), 120000); });
             a.Ruta("/api/objetos", b =>
@@ -199,7 +199,10 @@ namespace VinculosMetrado
                 var dib = ApiServidor.Str(b, "dibujo");
                 var mostrarOcultos = ApiServidor.Str(b, "mostrarOcultos", "false") == "true";
                 Bloqueo.Comprobar();
-                return AcadThread.Run(() => Acciones.Ir(hs, sel, dib, mostrarOcultos), 20000);
+                // primero se pasa al dibujo y después se encuadra, ya con él activo; sin contexto de comando, que en segundo plano no arranca
+                if (!string.IsNullOrWhiteSpace(dib))
+                    dib = AcadThread.Run(() => { var d = Acciones.ResolverDoc(dib); if (d != null) Acciones.Activar(d); return d?.Name ?? dib; }, 20000, false);
+                return AcadThread.Run(() => Acciones.Ir(hs, sel, dib, mostrarOcultos), 20000, false);
             });
             a.Ruta("/api/seleccion", _ => AcadThread.Run(Acciones.Seleccion, 10000, false));
             a.Ruta("/api/designar", b => { var m = ApiServidor.Str(b, "mensaje"); Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.Designar(m), 600000); });

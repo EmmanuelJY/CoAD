@@ -195,6 +195,40 @@ namespace VinculosMetrado
         public string Descripcion { get; set; } = "";
     }
 
+    /// <summary>Qué dibujo abierto corresponde a un pedido. Puede haber copias del mismo nombre en otras carpetas: nunca se toma una por otra.</summary>
+    public static class DibujoPedido
+    {
+        /// <summary>Con carpeta, solo esa ruta. Con el nombre solo (con o sin .dwg), el único abierto que se llame así; si hay varios, error. null = no está abierto.</summary>
+        public static string Abierto(IEnumerable<string> rutas, string pedido)
+        {
+            pedido = (pedido ?? "").Trim();
+            if (pedido.Length == 0) return null;
+            var l = rutas.Where(r => !string.IsNullOrEmpty(r)).ToList();
+            var exacta = l.FirstOrDefault(r => string.Equals(r, pedido, StringComparison.OrdinalIgnoreCase));
+            if (exacta != null || Nombre(pedido) != pedido) return exacta;
+            bool ext = pedido.EndsWith(".dwg", StringComparison.OrdinalIgnoreCase);
+            var iguales = l.Where(r => string.Equals(ext ? Nombre(r) : Path.GetFileNameWithoutExtension(Nombre(r)), pedido, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (iguales.Count > 1)
+                throw new InvalidOperationException("Hay " + iguales.Count + " dibujos abiertos con el nombre «" + pedido + "». Cierra las copias que no correspondan: " + string.Join(" · ", iguales));
+            return iguales.FirstOrDefault();
+        }
+
+        /// <summary>Como Abierto, con la ruta que registró el libro. Si ese archivo existe y lo abierto es una copia de otra carpeta, error; si no existe (otro equipo), vale el nombre.</summary>
+        public static string DelLibro(IEnumerable<string> rutas, string nombre, string registrada, Func<string, bool> existe)
+        {
+            var l = rutas.ToList();
+            if (string.IsNullOrWhiteSpace(registrada) || !existe(registrada)) return Abierto(l, nombre);
+            var r = Abierto(l, registrada);
+            if (r != null) return r;
+            var otra = Abierto(l, Nombre(registrada));
+            if (otra != null)
+                throw new InvalidOperationException("AutoCAD tiene abierta una copia de otra carpeta: " + otra + ". El libro usa " + registrada + ". Abre ese dibujo, o registra el nuevo archivo en las fuentes DWG del libro.");
+            return null;
+        }
+
+        static string Nombre(string ruta) { int i = ruta.LastIndexOfAny(new[] { '\\', '/' }); return i < 0 ? ruta : ruta.Substring(i + 1); }
+    }
+
     /// <summary>
     /// Proyecto de metrado: el Excel (plantilla), la hoja, el DWG fuente (o múltiples fuentes DWG) y la regla de cada celda.
     /// Las reglas son portables: la misma plantilla sirve para otro DWG.

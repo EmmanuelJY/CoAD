@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.0: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.1: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.1:** no mide en una copia del DWG de otra carpeta. Si el libro tiene registrada la ruta, compara con ella; si solo tiene el nombre, avisa cuando hay varios abiertos iguales, pero no puede saber si el único abierto es una copia antigua. El instalador ya no borra las opciones de Excel del usuario.
 
 > **Novedades 0.7.0:** pestaña **MLINK · Metrados**, corrección de teclado en ventanas no modales (`Revisión celdas` y `Cambios y avance`), doble clic / `◎ Ir` bidireccional sin cambiar de fila, advertencia de elementos ocultos (`HIDEOBJECTS` / capa apagada o inutilizada) con botón de restauración, **Copiar / Pegar metadatos** + aviso discreto tras `Ctrl+C`/`Ctrl+V`, soporte **Multi-DWG** (selector por regla y pregunta antes de abrir DWG cerrados), personalización del reconocimiento de partidas (**Definir partida** y **Perfiles planilla**), y exclusión automática de fórmulas derivadas en `+ Desde partida`.
 

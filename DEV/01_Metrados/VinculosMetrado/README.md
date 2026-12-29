@@ -1,4 +1,6 @@
-# MLINK CAD (VinculosMetrado) 0.7.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# MLINK CAD (VinculosMetrado) 0.7.1: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+
+> **0.7.1:** con copias del mismo DWG en carpetas distintas ya no se mide ni se abre una por otra: con ruta se exige esa ruta, y con el nombre solo se avisa si hay varias. **Ir a los objetos** se detiene si AutoCAD no pasa al dibujo pedido.
 
 > **Novedades 0.7.0:** en la paleta de secciones, **Ver solo la partida en revisión** y **Pasar a la siguiente al marcar**; comandos `MLINKSECMARCAR`, `MLINKSECIR`, `MLINKSECEXCEL` y `MLINKSECEXPORTAR`; la cinta y las paletas usan el nombre MLINK. Sin probar todavía en AutoCAD.
 

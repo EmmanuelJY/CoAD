@@ -59,25 +59,22 @@ namespace VinculosMetrado
     {
         static Document Doc => AcCore.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
 
-        /// <summary>Resuelve un documento abierto en AutoCAD por ruta, nombre de archivo o nombre sin extensión (Multi-DWG).
-        /// Si dibujo es vacío, devuelve el documento activo.</summary>
+        /// <summary>Documento abierto por su ruta o, si el pedido no trae carpeta, por su nombre (con o sin .dwg). Vacío = el activo; null = no está abierto.</summary>
         public static Document ResolverDoc(string dibujo = null)
         {
             var dm = AcCore.DocumentManager;
             if (string.IsNullOrWhiteSpace(dibujo)) return dm.MdiActiveDocument;
-            var buscado = dibujo.Trim();
-            var nombre = Path.GetFileName(buscado);
-            var sinExt = Path.GetFileNameWithoutExtension(buscado);
-            foreach (Document d in dm)
-            {
-                if (d == null) continue;
-                var n = d.Name ?? "";
-                if (string.Equals(n, buscado, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetFileName(n), nombre, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetFileNameWithoutExtension(n), sinExt, StringComparison.OrdinalIgnoreCase))
-                    return d;
-            }
-            return null;
+            var l = dm.Cast<Document>().Where(d => d != null).ToList();
+            var ruta = DibujoPedido.Abierto(l.Select(d => d.Name), dibujo);
+            return ruta == null ? null : l.First(d => d.Name == ruta);
+        }
+
+        /// <summary>Pasa a ese dibujo. Solo fuera del contexto de comando. Si AutoCAD no cambia, error: lo que sigue actuaría sobre el que no es.</summary>
+        internal static void Activar(Document doc)
+        {
+            var dm = AcCore.DocumentManager;
+            if (dm.MdiActiveDocument != doc) dm.MdiActiveDocument = doc;
+            if (dm.MdiActiveDocument != doc) throw new InvalidOperationException("AutoCAD no pudo pasar al dibujo " + Path.GetFileName(doc.Name) + ". Actívalo y repite.");
         }
 
         /// <summary>Lista todos los dibujos abiertos actualmente en esta instancia de AutoCAD (Multi-DWG).</summary>
@@ -116,13 +113,13 @@ namespace VinculosMetrado
             var ya = ResolverDoc(ruta);
             if (ya != null)
             {
-                try { AcCore.DocumentManager.MdiActiveDocument = ya; } catch { }
+                Activar(ya);
                 return new { ok = true, yaAbierto = true, dibujo = ya.Name, nombre = Path.GetFileName(ya.Name), hwnd = Ventana() };
             }
             if (!File.Exists(ruta))
                 return new { ok = false, mensaje = "El archivo no existe en disco: " + ruta };
             var doc = AcCore.DocumentManager.Open(ruta, false);
-            try { AcCore.DocumentManager.MdiActiveDocument = doc; } catch { }
+            Activar(doc);
             return new { ok = true, yaAbierto = false, dibujo = doc.Name, nombre = Path.GetFileName(doc.Name), hwnd = Ventana() };
         }
 
@@ -155,8 +152,7 @@ namespace VinculosMetrado
                     res.Mensaje = "El dibujo «" + Path.GetFileName(dibujo) + "» no está abierto en AutoCAD.";
                     return res;
                 }
-                if (!ReferenceEquals(AcCore.DocumentManager.MdiActiveDocument, doc))
-                    try { AcCore.DocumentManager.MdiActiveDocument = doc; } catch { }
+                Activar(doc);
             }
             else
             {
@@ -289,7 +285,9 @@ namespace VinculosMetrado
 
             var lm = LayoutManager.Current;
             if (!string.Equals(lm.CurrentLayout, espacio, StringComparison.OrdinalIgnoreCase))
-                lm.CurrentLayout = espacio;
+                using (doc.LockDocument())
+                    // recién activado el dibujo, LayoutManager puede fallar con eSetFailed; a Modelo también se llega por TILEMODE
+                    try { lm.CurrentLayout = espacio; } catch (Autodesk.AutoCAD.Runtime.Exception) when (espacio == "Model") { AcCore.SetSystemVariable("TILEMODE", 1); }
             else if (espacio != "Model" && db.TileMode == false)
                 try { ed.SwitchToPaperSpace(); } catch { }
             if (ext != null) Encuadrar(ed, ext.Value);

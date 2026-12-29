@@ -454,14 +454,16 @@ namespace VinculosMetradoExcel
                 if (string.IsNullOrEmpty(dwgGrupo))
                 {
                     mismo = DwgCoincide;
+                    // con el activo también puede ser una copia de otra carpeta con el mismo nombre
+                    if (mismo && dwgActivo.Length > 0 && abiertos.Count > 0 && AbiertoDelLibro(abiertos, dwgActivo) is DibujoAbierto a && !string.Equals(a.Ruta, Cad.Dibujo, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("El dibujo activo es " + Cad.Dibujo + ", pero el libro usa " + a.Ruta + ". Activa ese dibujo en AutoCAD y repite.");
                     dwgParaFicha = dwgActivo;
                 }
                 else
                 {
-                    var abierto = abiertos.FirstOrDefault(a => string.Equals(a.Nombre, dwgGrupo, StringComparison.OrdinalIgnoreCase)
-                                                            || string.Equals(Path.GetFileNameWithoutExtension(a.Nombre), Path.GetFileNameWithoutExtension(dwgGrupo), StringComparison.OrdinalIgnoreCase));
+                    var abierto = AbiertoDelLibro(abiertos, dwgGrupo);
                     if (abierto == null) continue;   // ese DWG secundario no está abierto ahora; no sobrescribe lo guardado
-                    paramDibujo = abierto.Nombre;
+                    paramDibujo = abierto.Ruta;
                     mismo = true;
                     dwgParaFicha = abierto.Nombre;
                 }
@@ -488,6 +490,21 @@ namespace VinculosMetradoExcel
             return total;
         }
 
+        /// <summary>El dibujo abierto que corresponde a una fuente del libro. Error si solo hay una copia de otra carpeta o varias con ese nombre; null si no está abierto.</summary>
+        DibujoAbierto AbiertoDelLibro(List<DibujoAbierto> abiertos, string dwg)
+        {
+            var r = DibujoPedido.DelLibro(abiertos.Select(a => a.Ruta), dwg, RutaRegistrada(dwg), File.Exists);
+            return r == null ? null : abiertos.First(a => a.Ruta == r);
+        }
+
+        /// <summary>Ruta completa de la fuente (las relativas salen de la carpeta del libro); "" si no se registró.</summary>
+        string RutaRegistrada(string dwg)
+        {
+            var r = Proyecto.Fuente(dwg)?.Ruta;
+            if (string.IsNullOrWhiteSpace(r)) return "";
+            try { return Path.GetFullPath(Path.IsPathRooted(r) ? r : Path.Combine(Path.GetDirectoryName(Ruta) ?? "", r)); } catch { return r; }
+        }
+
         /// <summary>
         /// Lleva a los objetos en AutoCAD soportando Multi-DWG y diagnóstico de ocultos.
         /// Si el DWG del vínculo no está abierto, pregunta al usuario si desea abrirlo antes de saltar.
@@ -504,20 +521,21 @@ namespace VinculosMetradoExcel
             {
                 var nomTarget = Path.GetFileName(target);
                 var abiertos = await Cad.Dibujos();
-                bool yaAbierto = abiertos.Any(a =>
-                    string.Equals(a.Nombre, nomTarget, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(a.Ruta, target, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetFileNameWithoutExtension(a.Nombre), Path.GetFileNameWithoutExtension(nomTarget), StringComparison.OrdinalIgnoreCase));
+                DibujoAbierto abierto;
+                try { abierto = AbiertoDelLibro(abiertos, target); }
+                catch (InvalidOperationException ex) { return new ResultadoIrCad { Ok = false, Dibujo = nomTarget, Mensaje = ex.Message }; }
+                bool yaAbierto = abierto != null;
+                if (yaAbierto) target = abierto.Ruta;
 
                 if (!yaAbierto)
                 {
                     // Buscar si está abierto en otra instancia de AutoCAD / Civil 3D (puertos 7794-7797)
-                    var otro = await ClienteCad.BuscarDibujoEnInstancias(target);
+                    var otro = await ClienteCad.BuscarDibujoEnInstancias(File.Exists(RutaRegistrada(target)) ? RutaRegistrada(target) : target);
                     if (otro != null)
                     {
                         await Cad.Conectar(otro.Value.puerto);
                         yaAbierto = true;
-                        target = otro.Value.dibujo.Nombre;
+                        target = otro.Value.dibujo.Ruta;
                     }
                 }
 
@@ -525,7 +543,7 @@ namespace VinculosMetradoExcel
                 {
                     // Preguntar al usuario antes de abrir un DWG cerrado (opción elegida por el usuario)
                     var fuente = Proyecto.Fuente(target);
-                    string rutaAbrir = fuente?.Ruta;
+                    string rutaAbrir = fuente == null ? null : RutaRegistrada(target);
                     if (string.IsNullOrWhiteSpace(rutaAbrir) || !File.Exists(rutaAbrir))
                     {
                         var dirExcel = Path.GetDirectoryName(Ruta) ?? "";
@@ -556,7 +574,7 @@ namespace VinculosMetradoExcel
                     var jAb = await Cad.AbrirDibujo(rutaAbrir);
                     if (jAb.TryGetProperty("ok", out var okAb) && okAb.ValueKind != JsonValueKind.True)
                         return new ResultadoIrCad { Ok = false, Dibujo = nomTarget, Mensaje = jAb.TryGetProperty("mensaje", out var m) ? m.GetString() : "No se pudo abrir el dibujo." };
-                    target = Path.GetFileName(rutaAbrir);
+                    target = rutaAbrir;
                 }
                 else if (!yaAbierto && !traer)
                 {
@@ -598,6 +616,8 @@ namespace VinculosMetradoExcel
         {
             if (!Cad.Conectado || string.IsNullOrEmpty(Cad.Dibujo)) return;
             Proyecto.Dwg = Path.GetFileName(Cad.Dibujo);
+            var f = Proyecto.Fuente(Proyecto.Dwg);
+            if (f != null && !string.IsNullOrWhiteSpace(f.Ruta)) f.Ruta = Cad.Dibujo;
             DwgIgnorado = "";
             Resultados.Clear();
             Guardar();
