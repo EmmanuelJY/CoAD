@@ -5,7 +5,7 @@ description: Usar al revisar, actualizar o completar el metrado de una partida e
 
 # Desarrollar el metrado de una partida contra los planos
 
-Todo en español. El detalle está en las directivas, que son documentos vivos en `Documentation/metrados/`. Esta skill es el flujo resumido:
+Textos en español y terminología nueva en inglés (ver `AGENTS.md`). El detalle está en las directivas, que son documentos vivos en `Documentation/metrados/`. Esta skill es el flujo resumido:
 
 - `Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md`: reglas de cualquier partida. Léela siempre primero.
 - `Documentation/metrados/DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`: carpetas, versiones y `CHANGELOG.xlsx`. También vale para cualquier partida.

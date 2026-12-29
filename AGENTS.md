@@ -1,6 +1,8 @@
 # AGENTS.md: guía rápida para trabajar en CoAD
 
-Repositorio de rutinas AutoLISP, plugins .NET (C#) y herramientas para AutoCAD y Civil 3D, orientadas a la asistencia de ingenieros (metrados, leyendas, layouts, exportación, control de avance). Todo se escribe en **español**.
+Repositorio de rutinas AutoLISP, plugins .NET (C#) y herramientas para AutoCAD y Civil 3D, orientadas a la asistencia de ingenieros (metrados, leyendas, layouts, exportación, control de avance).
+
+**Idioma:** los textos (documentos, reportes, mensajes y opciones de los comandos) se escriben en **español**. La **terminología nueva** (nombres de carpetas, archivos, herramientas, hojas, columnas, estados y secciones de plantillas) va en **inglés**, salvo que el usuario indique lo contrario. Lo que ya existe no se renombra, y los códigos y nombres de partida, las capas de la norma y los archivos del usuario no se traducen.
 
 ## Orden de lectura (para empezar rápido)
 
