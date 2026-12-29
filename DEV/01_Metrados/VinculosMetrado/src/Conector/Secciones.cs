@@ -183,6 +183,7 @@ namespace VinculosMetrado
                 if (o.Tipo != "ESTADO" && !(o.Tipo == "ROTULO" && EstadoSeccion.EsRotulo(o.Texto, o.Seccion))) continue;
                 var e = (Entity)tr.GetObject(o.Id, OpenMode.ForWrite, false, true);   // también en capa bloqueada
                 e.LayerId = Capa(db, tr, estado, o.App);
+                SoloPartida.AlMarcar(db, tr, e.LayerId, o.App);
                 if (e is MText m) m.Contents = EstadoSeccion.CambiarRotulo(m.Contents, estado);
                 else if (e is DBText t) t.TextString = EstadoSeccion.CambiarRotulo(t.TextString, estado);
             }

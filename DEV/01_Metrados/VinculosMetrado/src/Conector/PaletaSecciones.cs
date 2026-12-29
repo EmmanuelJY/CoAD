@@ -367,7 +367,7 @@ namespace VinculosMetrado
             {
                 Seleccionar(null);
                 hueco = lista.Items.Count;
-                tDetalle.Text = "No hay más secciones después de " + id + " en esta lista." + (lista.Items.Count > 0 ? " ◀ Anterior vuelve a las de antes." : "");
+                tDetalle.Text = "No hay más secciones después de " + id + " en esta lista." + (lista.Items.Count > 0 ? " ◀ Ant. vuelve a las de antes." : "");
                 return;
             }
             Seleccionar(((Fila)((ListBoxItem)lista.Items[i]).Tag).S);

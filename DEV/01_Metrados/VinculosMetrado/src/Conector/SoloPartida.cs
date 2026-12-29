@@ -20,7 +20,7 @@ namespace VinculosMetrado
             public override void ViewportDraw(Drawable d, ViewportDraw vd) { }
         }
 
-        sealed class Estado { public string App = ""; public bool Redibujar; public List<(ObjectId Id, bool Off, bool Frozen)> Capas = new List<(ObjectId, bool, bool)>(); }
+        sealed class Estado { public string App = ""; public bool Redibujar; public List<(ObjectId Id, bool Off, bool Frozen)> Capas = new List<(ObjectId, bool, bool)>(), AlMarcar = new List<(ObjectId, bool, bool)>(); }
 
         static readonly Dictionary<string, Oculto> ocultos = new Dictionary<string, Oculto>();
         static readonly Dictionary<Document, Estado> estados = new Dictionary<Document, Estado>();
@@ -75,6 +75,19 @@ namespace VinculosMetrado
             }
         }
 
+        /// <summary>Al cambiar de estado el recuadro puede pasar a una capa apagada: con la opción puesta se activa en la misma transacción, así U deshace las dos cosas.</summary>
+        public static void AlMarcar(Database db, Transaction tr, ObjectId capa, string app)
+        {
+            var doc = AcCore.DocumentManager.GetDocument(db);
+            if (doc == null || !estados.TryGetValue(doc, out var e) || e.App != app) return;
+            var l = (LayerTableRecord)tr.GetObject(capa, OpenMode.ForRead);
+            if (!l.IsOff && !l.IsFrozen) return;
+            if (!e.Capas.Concat(e.AlMarcar).Any(c => c.Id == capa)) e.AlMarcar.Add((capa, l.IsOff, l.IsFrozen));
+            l.UpgradeOpen();
+            l.IsOff = false;
+            if (l.IsFrozen) l.IsFrozen = false;
+        }
+
         /// <summary>El objeto es de otra partida y ahora no se dibuja.</summary>
         public static bool Oculta(Entity ent)
         {
@@ -86,7 +99,7 @@ namespace VinculosMetrado
         /// <summary>El usuario pidió ver estas capas: no se vuelven a apagar al quitar la opción.</summary>
         public static void Conservar(Document doc, ICollection<ObjectId> capas)
         {
-            if (doc != null && estados.TryGetValue(doc, out var e)) e.Capas.RemoveAll(c => capas.Contains(c.Id));
+            if (doc != null && estados.TryGetValue(doc, out var e)) { e.Capas.RemoveAll(c => capas.Contains(c.Id)); e.AlMarcar.RemoveAll(c => capas.Contains(c.Id)); }
         }
 
         static void Ocultar(string app)
@@ -114,7 +127,7 @@ namespace VinculosMetrado
             using (doc.LockDocument())
             using (var tr = db.TransactionManager.StartTransaction())
             {
-                foreach (var (id, off, frozen) in e.Capas)
+                foreach (var (id, off, frozen) in e.Capas.Concat(e.AlMarcar))
                 {
                     if (id.IsErased || !(tr.GetObject(id, OpenMode.ForWrite) is LayerTableRecord l)) continue;
                     if (off) l.IsOff = true;
@@ -140,7 +153,7 @@ namespace VinculosMetrado
                 }
                 tr.Commit();
             }
-            e.Capas = nuevas; e.App = app;   // solo con los cambios ya confirmados
+            e.Capas = nuevas; e.AlMarcar.Clear(); e.App = app;   // solo con los cambios ya confirmados
         }
     }
 }
