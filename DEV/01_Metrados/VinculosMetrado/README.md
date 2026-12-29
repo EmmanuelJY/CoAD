@@ -1,4 +1,4 @@
-# MLINK CAD (VinculosMetrado) 0.7.2: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# MLINK CAD (VinculosMetrado) 0.7.3: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
 
 > **0.7.2:** avisa si una progresiva tiene más de un recuadro en la misma partida.
 

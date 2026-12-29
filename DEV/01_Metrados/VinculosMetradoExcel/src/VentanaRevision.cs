@@ -547,9 +547,9 @@ namespace VinculosMetradoExcel
                           .Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 if (hs.Count > 0)
                 {
-                    var dwg = DwgDeCelda(it.Id);
                     try
                     {
+                        var dwg = DwgDeCelda(it.Id);
                         var r = await Vmx.EnUiResultado(() => lv.IrAObjetosMultiDwg(hs, dwg, forzarCad || Vmx.Pref.ActivarCadAlIr, false));
                         MostrarAvisoOcultos(r, hs, dwg);
                         if (r.Ok && !r.HayOcultos && r.Faltan == 0)

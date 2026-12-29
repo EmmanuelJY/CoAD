@@ -921,7 +921,7 @@ namespace VinculosMetradoExcel
             {
                 foreach (var f in lv.Proyecto.FuentesDwg)
                 {
-                    var key = !string.IsNullOrWhiteSpace(f.Alias) ? f.Alias : f.Nombre;
+                    var key = lv.Proyecto.ClaveFuente(f);
                     if (string.IsNullOrWhiteSpace(key) || !vistos.Add(key)) continue;
                     var lbl = (!string.IsNullOrWhiteSpace(f.Alias) && !string.Equals(f.Alias, f.Nombre, StringComparison.OrdinalIgnoreCase))
                         ? f.Alias + " · " + f.Nombre : f.Nombre;
@@ -949,7 +949,7 @@ namespace VinculosMetradoExcel
             var f = lv.Proyecto.RegistrarFuente(ofd.FileName);
             lv.Guardar();
             cargando = true;
-            PoblarFuentesDwg(f?.Alias ?? System.IO.Path.GetFileName(ofd.FileName));
+            PoblarFuentesDwg(f != null ? lv.Proyecto.ClaveFuente(f) : System.IO.Path.GetFileName(ofd.FileName));
             cargando = false;
             Estado("Fuente DWG registrada: " + f?.Nombre + " (alias: " + f?.Alias + "). Guarda la regla para usarla en esta celda.");
         }
@@ -1286,7 +1286,9 @@ namespace VinculosMetradoExcel
                 handles = HandlesVista();     // en vista consolidada, los de todos los números a la vez
             }
             if (handles.Count == 0) { Estado("La celda no tiene objetos."); return; }
-            var dwgObj = DwgDeVista(handles);
+            string dwgObj;
+            try { dwgObj = DwgDeVista(handles); }
+            catch (InvalidOperationException e) { Estado("⚠ " + e.Message); return; }   // alias repetido en el libro
             if (!traer)
             {
                 try

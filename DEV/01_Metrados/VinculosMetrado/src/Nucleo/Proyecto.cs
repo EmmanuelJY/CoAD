@@ -243,18 +243,25 @@ namespace VinculosMetrado
         public Config Config { get; set; } = new Config();
         public List<CeldaProyecto> Celdas { get; set; } = new List<CeldaProyecto>();
 
-        /// <summary>Busca una fuente DWG registrada por Alias, Nombre de archivo o Ruta.</summary>
+        /// <summary>Busca una fuente DWG registrada por Ruta, Nombre de archivo o Alias. Error si el alias es de varias: no se elige una por otra.</summary>
         public FuenteDwg Fuente(string aliasONombre)
         {
             if (string.IsNullOrWhiteSpace(aliasONombre) || FuentesDwg == null) return null;
             var k = aliasONombre.Trim();
             var nombre = Path.GetFileName(k);
-            return FuentesDwg.FirstOrDefault(f =>
-                string.Equals(f.Alias, k, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(f.Nombre, k, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(f.Nombre, nombre, StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrEmpty(f.Ruta) && string.Equals(f.Ruta, k, StringComparison.OrdinalIgnoreCase)));
+            var directa = FuentesDwg.FirstOrDefault(f => !string.IsNullOrEmpty(f.Ruta) && string.Equals(f.Ruta, k, StringComparison.OrdinalIgnoreCase))
+                       ?? FuentesDwg.FirstOrDefault(f => string.Equals(f.Nombre, nombre, StringComparison.OrdinalIgnoreCase));
+            if (directa != null) return directa;
+            var conAlias = ConAlias(k);
+            if (conAlias.Count > 1)
+                throw new InvalidOperationException("El alias «" + k + "» es de varios dibujos del libro (" + string.Join(", ", conAlias.Select(f => f.Nombre)) + "). Elige otra vez el dibujo en la regla de la celda.");
+            return conAlias.FirstOrDefault();
         }
+
+        List<FuenteDwg> ConAlias(string alias) => FuentesDwg.Where(f => string.Equals(f.Alias, alias, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        /// <summary>Lo que guarda una regla para señalar esa fuente: su alias, o el nombre del archivo si el alias está repetido.</summary>
+        public string ClaveFuente(FuenteDwg f) => string.IsNullOrWhiteSpace(f.Alias) || ConAlias(f.Alias).Count > 1 ? f.Nombre : f.Alias;
 
         /// <summary>Registra o actualiza una fuente DWG en el proyecto. Si Dwg principal está vacío, lo fija también.</summary>
         public FuenteDwg RegistrarFuente(string rutaONombre, string alias = null, string codigoPlano = null, double factor = 0, string descripcion = null)
@@ -267,7 +274,8 @@ namespace VinculosMetrado
             if (f == null)
             {
                 var al = string.IsNullOrWhiteSpace(alias) ? Path.GetFileNameWithoutExtension(nombre) : alias.Trim();
-                if (al.Length > 28) al = al.Substring(0, 28);
+                // sin recortar: los nombres de una serie (…CORR-1, …CORR-16) solo se distinguen al final
+                if (ConAlias(al).Count > 0) al = nombre;
                 f = new FuenteDwg { Alias = al, Nombre = nombre };
                 FuentesDwg.Add(f);
             }

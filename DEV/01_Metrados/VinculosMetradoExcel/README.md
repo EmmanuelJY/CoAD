@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.2: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.3: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.3:** los DWG de un libro con nombres que empiezan igual (…CORR-1, …CORR-16) ya no comparten alias. En un libro que los tenga repetidos, la medición se detiene y pide elegir otra vez el dibujo.
 
 > **0.7.2:** la ventana **Procesar** y la prueba de reglas pasan por la misma comprobación. La primera vez que se mide, el libro recuerda la carpeta del dibujo: hazlo con el DWG vigente. Para cambiarla, regístralo en las fuentes DWG del libro.
 
