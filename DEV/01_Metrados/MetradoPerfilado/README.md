@@ -1,4 +1,4 @@
-# MetradoPerfilado v1.2: trazos y marcos de estado de la partida 210.A en secciones transversales
+# MetradoPerfilado v1.3: trazos y marcos de estado de la partida 210.A en secciones transversales
 
 ## Qué hace
 
@@ -50,6 +50,8 @@ Con la paleta `VMTSEC` de [VinculosMetrado](../VinculosMetrado/README.md) se cam
 | `95-OBS-ABIERTA` | Motivo de `REVISAR` y `ERROR` |
 | `90-ETQ` | Notas que no cambian el estado |
 
+El rótulo mide 0.50 m y el motivo y la nota 0.40 m, uno debajo del otro. Se cambian en `*MPF:ALTO-ROTULO*` y `*MPF:ALTO*`.
+
 Las capas nuevas no se imprimen. Si una capa ya existe, se respeta como está.
 
 ## Archivo de datos
@@ -88,6 +90,7 @@ Versión 1.2 (2026-12-24, AutoCAD 2027 por consola, dibujos de prueba, vía de `
 
 ## Historial
 
+- 1.3 (2026-12-28): textos más pequeños y apilados según su alto real, para que no se encimen.
 - 1.2 (2026-12-24): `MPFCAMBIA` respeta las marcas de revisión y los recuadros cambiados a mano. Estado `NO APLICA` y secciones ubicadas por su título.
 - 1.1 (2026-12-23): `MPFCAMBIA` reemplaza solo las secciones que cambiaron.
 - 1.0 (2026-12-23): versión inicial.

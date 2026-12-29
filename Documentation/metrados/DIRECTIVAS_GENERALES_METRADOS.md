@@ -224,8 +224,10 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 1. Un recuadro de línea gruesa alrededor de cada sección, por fuera del marco que ya tenga, con el nombre de la sección y el estado **escrito**. El color solo no basta: el plano puede tener marcos verdes o rojos con otro significado.
 2. Junto al nombre, una línea por partida con su cantidad y su propio estado. El recuadro toma el más desfavorable.
 3. El motivo de cada `REVISAR` y `ERROR` se escribe en la sección (`95-OBS-ABIERTA`) y en el Excel.
-4. Las capas de estado no se imprimen.
-5. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
+4. Los textos del recuadro no superan la altura del título de la sección (en secciones de 40 × 25 m: rótulo 0.50 m, motivo y nota 0.40 m) y cada uno empieza donde termina el anterior, según su alto real. Con posiciones fijas, un motivo de tres líneas tapa la nota.
+5. Si en una copia hay varias partidas, el rótulo lleva el código de la partida. Un recuadro se compara solo con el Excel de esa partida.
+6. Las capas de estado no se imprimen.
+7. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
 6. Los elementos que recortan una medida (muros, alcantarillas) se buscan en todas las capas del dibujo, no solo en las previstas.
 7. Una instrucción que el usuario deja en una sección se busca en todas las demás antes de aplicarla. Se informa cuántas cambian y cuánto cambia la cantidad.
 

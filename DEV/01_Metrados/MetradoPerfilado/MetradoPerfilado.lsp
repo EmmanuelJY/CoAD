@@ -2,7 +2,7 @@
 ;;; MetradoPerfilado.lsp  -  Comando: MPF  (otros: MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta MetradoPerfilado
-;;; @version     1.2 2026-12-24
+;;; @version     1.3 2026-12-28
 ;;; @prefijo     MPF
 ;;; @comandos    MPF, MPFLOTE, MPFCAMBIA, MPFCONTROL, MPFBORRA, MPFAYUDA
 ;;; @requiere    (nada)
@@ -21,13 +21,15 @@
 ;;;      o MPFLOTE (carpeta completa, sobre copias *_MTR.dwg)
 ;;; =====================================================================
 (vl-load-com)
-(setq *MPF:VERSION* "1.2 2026-12-24")
+(setq *MPF:VERSION* "1.3 2026-12-28")
 ;;; ---------------- CONFIGURACION ----------------
 (setq *MPF:CAPA* "02-PERF")            ; trazos de la partida 210.A
 (setq *MPF:CAPA-MARCO* "LOTE_MARCOS")  ; marcos de seccion del dibujo
 (setq *MPF:CAPA-TITULO* "O-SECC-TXT-VISTA-TIT") ; titulo de seccion, si el dibujo no tiene marcos
 (setq *MPF:MARGEN* 0.60)               ; separacion entre el marco y el recuadro
-(setq *MPF:ALTO* 0.90)                 ; altura de texto
+(setq *MPF:ALTO-ROTULO* 0.50)          ; altura del rotulo del recuadro
+(setq *MPF:ALTO* 0.40)                 ; altura del motivo y de la nota
+(setq *MPF:AIRE* 0.25)                 ; separacion entre textos
 (setq *MPF:TOL* 0.002)                 ; tolerancia de posicion del marco
 (setq *MPF:TOL-L* 0.01)                ; tolerancia de longitud en MPFCONTROL
 (setq *MPF:CAPAS*                      ; nombre, color, grosor
@@ -98,11 +100,14 @@
       (while c (setq x (cons (car c) x) y (cons (cadr c) y) c (cddr c)))
       (vl-every '(lambda (a z) (<= (abs (- a z)) *MPF:TOL*))
                 (list (apply 'min x) (apply 'min y) (apply 'max x) (apply 'max y)) b))))
-(defun MPF:texto (ms p txt ancho capa prog tag / o)
-  (setq o (vla-AddMText ms (vlax-3d-point (list (car p) (cadr p) 0.0)) ancho txt))
-  (vla-put-Layer o capa) (vla-put-Height o *MPF:ALTO*)
-  (MPF:marca o prog tag))
-(defun MPF:seccion (ms s / b g o capa n)
+(defun MPF:texto (ms x y txt ancho alto capa prog tag / o a b)
+  ;; devuelve la y donde puede empezar el texto siguiente
+  (setq o (vla-AddMText ms (vlax-3d-point (list x y 0.0)) ancho txt))
+  (vla-put-Layer o capa) (vla-put-Height o alto) (vla-put-LineWeight o 13)
+  (MPF:marca o prog tag)
+  (vla-GetBoundingBox o 'a 'b)
+  (- (cadr (vlax-safearray->list a)) *MPF:AIRE*))
+(defun MPF:seccion (ms s / b g o capa n x y w)
   (setq b (nth 3 s) g *MPF:MARGEN* capa (cdr (assoc (cadr s) *MPF:ESTADOS*)) n 0)
   (foreach tr (nth 5 s)
     (setq o (vla-AddLightWeightPolyline ms (MPF:arr tr)) n (1+ n))
@@ -112,13 +117,10 @@
                            (+ (nth 2 b) g) (+ (nth 3 b) g) (- (nth 0 b) g) (+ (nth 3 b) g)))))
   (vla-put-Closed o :vlax-true) (vla-put-Layer o capa) (vla-put-ConstantWidth o 0.15)
   (MPF:marca o (car s) "ESTADO")
-  (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g 0.4))
-             (strcat (car s) "   " (cadr s) "   210.A  L=" (MPF:2dec (nth 4 s)) " m") (- (nth 2 b) (nth 0 b)) capa (car s) "ROTULO")
-  (setq n (+ n 2))
-  (if (/= (nth 6 s) "")
-    (progn (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g 2.0)) (nth 6 s) (- (nth 2 b) (nth 0 b)) "95-OBS-ABIERTA" (car s) "MOTIVO") (setq n (1+ n))))
-  (if (/= (nth 7 s) "")
-    (progn (MPF:texto ms (list (- (nth 0 b) g) (- (nth 1 b) g (if (/= (nth 6 s) "") 5.0 2.0))) (nth 7 s) (- (nth 2 b) (nth 0 b)) "90-ETQ" (car s) "NOTA") (setq n (1+ n))))
+  (setq x (- (nth 0 b) g) w (- (nth 2 b) (nth 0 b)) n (+ n 2)
+        y (MPF:texto ms x (- (nth 1 b) g 0.3) (strcat (car s) "   " (cadr s) "   210.A  L=" (MPF:2dec (nth 4 s)) " m") w *MPF:ALTO-ROTULO* capa (car s) "ROTULO"))
+  (if (/= (nth 6 s) "") (setq y (MPF:texto ms x y (nth 6 s) w *MPF:ALTO* "95-OBS-ABIERTA" (car s) "MOTIVO") n (1+ n)))
+  (if (/= (nth 7 s) "") (setq y (MPF:texto ms x y (nth 7 s) w *MPF:ALTO* "90-ETQ" (car s) "NOTA") n (1+ n)))
   n)
 ;;; ---------------- MARCAS DEL USUARIO (paleta VMTSEC de VinculosMetrado) ----------------
 (defun MPF:marcas (doc / d ty va i r l)
