@@ -1,4 +1,6 @@
-# MLINK CAD (VinculosMetrado) 0.6.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# MLINK CAD (VinculosMetrado) 0.7.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+
+> **Novedades 0.7.0:** en la paleta de secciones, **Ver solo la partida en revisión** y **Pasar a la siguiente al marcar**; comandos `MLINKSECMARCAR`, `MLINKSECIR`, `MLINKSECEXCEL` y `MLINKSECEXPORTAR`; la cinta y las paletas usan el nombre MLINK. Sin probar todavía en AutoCAD.
 
 > **Novedades 0.6.0:** marca **MLINK** con comandos alias `MLINK*` (100 % compatible con `VMT*`), soporte **Multi-DWG** (`/api/dibujos`, `/api/abrir`, parámetro `dibujo` en evaluación y navegación), diagnóstico de **elementos ocultos** (`HIDEOBJECTS`, capas apagadas/inutilizadas y borrados) con botón para mostrarlos, doble clic / botón `◎ Ir` en las paletas `MLINKREV`/`MLINKSEC`, y soporte en el núcleo para reconocimiento personalizado de partidas (`PartidaManual` y `PerfilMetrado`).
 
@@ -157,7 +159,7 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 
 | Comando | Qué hace |
 |---|---|
-| `VMTSEC` | Abre la paleta: filtro por estado o por marca, buscador, anterior y siguiente, comentario y botones de estado. Elegir una sección la encuadra. |
+| `VMTSEC` | Abre la paleta: filtro por estado o por marca, buscador, anterior y siguiente, comentario y botones de estado. Elegir una sección la encuadra. **Ver solo 210.A en el dibujo** (o la partida elegida) oculta los recuadros y objetos de las otras partidas sin modificarlos y activa las capas de la que se revisa; al quitarla o cerrar la paleta todo vuelve a como estaba. Si guardas el DWG con la opción puesta, esas capas quedan activas. **Pasar a la siguiente al marcar** encuadra la sección que sigue a la marcada, con cualquier estado. Las dos opciones son independientes y se recuerdan. |
 | `VMTSECMARCAR` | Lo mismo sin paleta: clic dentro de la sección, o selección de varias, estado y comentario. |
 | `VMTSECIR` | Encuadra una sección por su nombre. |
 | `VMTSECEXCEL` | Va a la fila de la sección en el reporte abierto en Excel (botón **Ver en Excel** de la paleta). Necesita VinculosMetradoExcel 0.5.0. |

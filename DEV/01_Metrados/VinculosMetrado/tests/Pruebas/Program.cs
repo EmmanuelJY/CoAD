@@ -67,6 +67,8 @@ static class Program
         var na = EstadoSeccion.CambiarRotulo(rot, "NO APLICA");
         Ok(EstadoSeccion.Normalizar("Noaplica") == "NO APLICA" && EstadoSeccion.EnRotulo(na) == "NO APLICA" && EstadoSeccion.CambiarRotulo(na, "CONFORME") == rot && EstadoSeccion.Capa("NO APLICA") == "95-EMET-NA", "estado NO APLICA");
         Ok(S("x", "NO APLICA", "NO APLICA", 5).Aviso.Contains("con longitud") && S("x", "NO APLICA", "NO APLICA", 0).Aviso == "" && Revisiones.Filtrar(new[] { S("x", "NO APLICA", "NO APLICA", 0) }, "Por revisar", "").Count == 0, "NO APLICA no queda por revisar");
+        var lp = new[] { "99+900.00", "100+000.00", "100+020.00" }.Select(i => S(i, "REVISAR", "REVISAR", 5)).ToList();
+        Ok(Revisiones.Siguiente(lp, "100+000.00") == 2 && Revisiones.Siguiente(lp, "99+950.00") == 1 && Revisiones.Siguiente(lp, "100+020.00") == -1, "siguiente sección desde la marcada, esté o no en la lista");
         Ok(Revisiones.Comparar("ALC-2", "ALC-10") < 0 && Revisiones.Comparar("99+900.00", "100+000.00") < 0, "orden natural");
         todas[0].Marca.Comentario = "a; \"b\"";
         var inf = Revisiones.Informe(todas, "x.dwg");

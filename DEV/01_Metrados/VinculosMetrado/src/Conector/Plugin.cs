@@ -1,4 +1,4 @@
-﻿// MLINK CAD (VinculosMetrado.Conector) · @version 0.6.0 · @comandos MLINK, MLINKCELDAS, MLINKAGREGAR, MLINKLIMPIAR, MLINKCONECTOR, MLINKESTADO, MLINKCAMBIOS, MLINKREV, MLINKREVAGREGAR, MLINKREVEXPORTAR, MLINKSEC, MLINKAYUDA, VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
+﻿// MLINK CAD (VinculosMetrado.Conector) · @version 0.7.0 · @comandos MLINK, MLINKCELDAS, MLINKAGREGAR, MLINKLIMPIAR, MLINKCONECTOR, MLINKESTADO, MLINKCAMBIOS, MLINKREV, MLINKREVAGREGAR, MLINKREVEXPORTAR, MLINKSEC, MLINKSECMARCAR, MLINKSECIR, MLINKSECEXCEL, MLINKSECEXPORTAR, MLINKAYUDA, VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
 // Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para MLINK Excel y la aplicación MLINK.
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion
@@ -523,6 +523,10 @@ namespace VinculosMetrado
             "\nMLINKESTADO / VMTESTADO    Marca los objetos designados (Aprobado/Pendiente/Actualizado)" +
             "\nMLINKCAMBIOS / VMTCAMBIOS  Modo confirmación al editar objetos vinculados" +
             "\nMLINKSEC / VMTSEC          Paleta de revisión por secciones" +
+            "\nMLINKSECMARCAR / VMTSECMARCAR  Marca el estado de las secciones designadas" +
+            "\nMLINKSECIR / VMTSECIR      Encuadra una sección por su nombre" +
+            "\nMLINKSECEXCEL / VMTSECEXCEL  Va a la fila de la sección en el reporte abierto en Excel" +
+            "\nMLINKSECEXPORTAR / VMTSECEXPORTAR  Guarda las marcas en <dibujo>_REVISION.csv" +
             "\nMLINKREV / VMTREV          Paleta de revisión por grupos de elementos (doble clic + aviso ocultos)" +
             "\nMLINKAYUDA / VMTAYUDA      Esta lista\n");
     }

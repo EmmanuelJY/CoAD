@@ -19,6 +19,8 @@ namespace VinculosMetrado
     {
         public string ModoCambios { get; set; } = "Confirmacion";   // Confirmacion · Desactivado
         public string UltimaOpcion { get; set; } = "Aprobar";       // Aprobar · Pendiente · Omitir
+        public bool SoloPartida { get; set; }                      // VMTSEC: en el dibujo, solo la partida que se revisa
+        public bool AvanzarAlMarcar { get; set; } = true;           // VMTSEC: tras poner un estado pasa a la siguiente sección
 
         static string Ruta => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VinculosMetrado", "conector.json");
 
@@ -225,7 +227,7 @@ namespace VinculosMetrado
         static void AlTerminar(object s, CommandEventArgs e)
         {
             var nombre = e.GlobalCommandName ?? "";
-            if (nombre.StartsWith("VMT", StringComparison.OrdinalIgnoreCase) || Ignorar.Contains(nombre)) { lock (pendientes) pendientes.Clear(); return; }
+            if (nombre.StartsWith("VMT", StringComparison.OrdinalIgnoreCase) || nombre.StartsWith("MLINK", StringComparison.OrdinalIgnoreCase) || Ignorar.Contains(nombre)) { lock (pendientes) pendientes.Clear(); return; }
             int n; lock (pendientes) n = pendientes.Count;
             if (n == 0 || !Pref.ConConfirmacion) return;
             var d = s as Document;

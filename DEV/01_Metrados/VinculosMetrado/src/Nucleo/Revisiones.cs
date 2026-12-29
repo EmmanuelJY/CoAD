@@ -166,6 +166,13 @@ namespace VinculosMetrado
             }).ToList();
         }
 
+        /// <summary>Lugar de la primera sección que sigue a esa en una lista ordenada, esté o no la propia sección en ella; -1 si no hay más.</summary>
+        public static int Siguiente(IList<SeccionLeida> l, string id)
+        {
+            for (int i = 0; i < l.Count; i++) if (Comparar(l[i].Id, id) > 0) return i;
+            return -1;
+        }
+
         /// <summary>Orden natural: 2 antes que 10, y las progresivas por su valor.</summary>
         public static int Comparar(string a, string b)
         {

@@ -30,7 +30,7 @@ namespace VinculosMetrado
             bool nueva = ps == null;
             if (nueva)
             {
-                ps = new PaletteSet("Revisión", "VMTREV", new Guid("9F4C2A11-6B7D-4E83-A1C9-3D5E7F0B2C44"))
+                ps = new PaletteSet("MLINK · Revisión", "VMTREV", new Guid("9F4C2A11-6B7D-4E83-A1C9-3D5E7F0B2C44"))
                 {
                     Style = PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowPropertiesMenu,
                     MinimumSize = new System.Drawing.Size(280, 460), DockEnabled = DockSides.Left | DockSides.Right, KeepFocus = false,

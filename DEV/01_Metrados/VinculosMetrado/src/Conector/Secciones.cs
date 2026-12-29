@@ -384,6 +384,7 @@ namespace VinculosMetrado
         [CommandMethod("VMTSEC", CommandFlags.Modal)]
         public void Paleta() => PaletaSecciones.Mostrar();
 
+        [CommandMethod("MLINKSECMARCAR", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.Redraw)]
         [CommandMethod("VMTSECMARCAR", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.Redraw)]
         public void Marcar()
         {
@@ -423,6 +424,7 @@ namespace VinculosMetrado
                 Plugin.Decir("\n" + n + (n == 1 ? " sección: " + l[0].Id : " secciones") + " · " + (estado ?? "comentario") + ", pendiente de pasar al reporte.\n");
                 int sin = estado == EstadoSeccion.Conforme ? l.Count(s => s.SinMedida) : 0;
                 if (sin > 0) Plugin.Decir("Aviso: " + sin + " sin longitud medida. CONFORME no agrega una medida al reporte.\n");
+                if (estado != null) { PaletaSecciones.Marcada(l); return; }
             }
             PaletaSecciones.Refrescar();
         }
@@ -496,6 +498,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Encuadra una sección (lo lanza la paleta al recorrer la lista).</summary>
+        [CommandMethod("MLINKSECIR", CommandFlags.Modal | CommandFlags.NoHistory | CommandFlags.NoUndoMarker)]
         [CommandMethod("VMTSECIR", CommandFlags.Modal | CommandFlags.NoHistory | CommandFlags.NoUndoMarker)]
         public void Ir()
         {
@@ -516,6 +519,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Va a la fila de la sección en el Excel abierto con el complemento de vínculos.</summary>
+        [CommandMethod("MLINKSECEXCEL", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.NoUndoMarker)]
         [CommandMethod("VMTSECEXCEL", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.NoUndoMarker)]
         public void VerEnExcel()
         {
@@ -531,6 +535,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Guarda las marcas en &lt;dibujo&gt;_REVISION.csv, junto al DWG.</summary>
+        [CommandMethod("MLINKSECEXPORTAR", CommandFlags.Modal)]
         [CommandMethod("VMTSECEXPORTAR", CommandFlags.Modal)]
         public void Exportar()
         {

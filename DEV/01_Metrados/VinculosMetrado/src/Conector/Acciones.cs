@@ -26,9 +26,10 @@ namespace VinculosMetrado
         public int OtrosEspacios;
         public List<string> Borrados = new List<string>();
         public List<string> OcultosHide = new List<string>();
+        public List<string> OtraPartida = new List<string>();   // no se dibujan por «Ver solo …» de la paleta de secciones
         public List<string> CapasApagadas = new List<string>();
         public List<string> CapasInutilizadas = new List<string>();
-        public bool HayOcultos => OcultosHide.Count > 0 || CapasApagadas.Count > 0 || CapasInutilizadas.Count > 0;
+        public bool HayOcultos => OcultosHide.Count > 0 || OtraPartida.Count > 0 || CapasApagadas.Count > 0 || CapasInutilizadas.Count > 0;
         public string Advertencia = "";
         public string Mensaje = "";
         public long Hwnd;
@@ -44,6 +45,7 @@ namespace VinculosMetrado
             otrosEspacios = OtrosEspacios,
             borrados = Borrados,
             ocultosHide = OcultosHide,
+            otraPartida = OtraPartida,
             capasApagadas = CapasApagadas,
             capasInutilizadas = CapasInutilizadas,
             hayOcultos = HayOcultos,
@@ -188,6 +190,7 @@ namespace VinculosMetrado
             var capasInutilizadas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var idsOcultosHide = new List<ObjectId>();
             var idsCapasMostrar = new HashSet<ObjectId>();
+            var capasObjetos = new HashSet<ObjectId>();
 
             using (var tr = db.TransactionManager.StartOpenCloseTransaction())
             {
@@ -211,6 +214,8 @@ namespace VinculosMetrado
                 foreach (var (i, ent) in porEspacio)
                 {
                     enEspacio.Add(i);
+                    capasObjetos.Add(ent.LayerId);
+                    if (SoloPartida.Oculta(ent)) res.OtraPartida.Add(i.Handle.ToString());
                     if (!ent.Visible)
                     {
                         res.OcultosHide.Add(i.Handle.ToString());
@@ -227,6 +232,16 @@ namespace VinculosMetrado
                 }
                 tr.Commit();
             }
+
+            if (mostrarOcultos && res.OtraPartida.Count > 0)
+            {
+                // todas las capas de los objetos, también las que encendió la opción: al quitarla se apagarían y dejarían de verse
+                SoloPartida.Conservar(doc, capasObjetos);
+                PaletaSecciones.MostrarTodo();
+                if (SoloPartida.Pendiente) PaletaSecciones.Refrescar();   // dentro de un comando se completa cuando AutoCAD quede libre
+                res.OtraPartida.Clear();
+            }
+            else if (mostrarOcultos) SoloPartida.Conservar(doc, capasObjetos);
 
             // Si el usuario pidió explícitamente mostrar los elementos ocultos (botón "Mostrar / Encender")
             if (mostrarOcultos && (idsOcultosHide.Count > 0 || idsCapasMostrar.Count > 0))
@@ -293,6 +308,8 @@ namespace VinculosMetrado
             var partesAviso = new List<string>();
             if (res.OcultosHide.Count > 0)
                 partesAviso.Add(res.OcultosHide.Count + " objeto(s) oculto(s) mediante HIDEOBJECTS/ISOLATEOBJECTS (" + string.Join(", ", res.OcultosHide.Take(5)) + (res.OcultosHide.Count > 5 ? "…" : "") + ")");
+            if (res.OtraPartida.Count > 0)
+                partesAviso.Add(res.OtraPartida.Count + " objeto(s) de otra partida: oculto(s) por «Ver solo " + Rutina.De(PaletaSecciones.Partida).Partida + "» (" + string.Join(", ", res.OtraPartida.Take(5)) + (res.OtraPartida.Count > 5 ? "…" : "") + ")");
             if (res.CapasApagadas.Count > 0)
                 partesAviso.Add("capa(s) apagada(s): " + string.Join(", ", res.CapasApagadas));
             if (res.CapasInutilizadas.Count > 0)
