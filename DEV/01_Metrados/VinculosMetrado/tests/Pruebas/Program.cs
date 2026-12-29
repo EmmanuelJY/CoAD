@@ -512,6 +512,35 @@ static class Program
         Ok(MotorRevision.Filtrar(grp.Items, "Por revisar", "").Count == 2 && MotorRevision.Filtrar(grp.Items, "Todas", "L4").Count == 1, "filtros de MotorRevision");
         var csvRev = MotorRevision.ExportarCsv(grp, "libro.xlsx");
         Ok(csvRev.Contains("504.A - Losa y Vigas") && csvRev.Contains("F755") && csvRev.Contains("Supuesto"), "exportación CSV de GrupoRevision");
+
+        // 0.6.0 / 0.7.0 (MLINK): Multi-DWG (FuentesDwg, Regla.Dwg, DwgEfectivo)
+        var prMulti = new Proyecto { Excel = "puente.xlsx", Hoja = "M. PTE 05", Dwg = "PRINCIPAL.dwg" };
+        var fSec = prMulti.RegistrarFuente(@"C:\planos\DETALLES_ESTRIBO.dwg", "DET", "ES-02", 0.01, "Detalles en cm");
+        Ok(prMulti.FuentesDwg.Count == 1 && fSec.Alias == "DET" && fSec.Nombre == "DETALLES_ESTRIBO.dwg" && Cerca(fSec.Factor, 0.01), "registro de fuente Multi-DWG");
+        var cPrinc = new CeldaProyecto { Clave = "M. PTE 05!F10", Regla = new Regla { Handles = new List<string> { "1A" } } };
+        var cSec = new CeldaProyecto { Clave = "M. PTE 05!F11", Regla = new Regla { Dwg = "DET", Handles = new List<string> { "2B" } } };
+        prMulti.Celdas.Add(cPrinc); prMulti.Celdas.Add(cSec);
+        Ok(prMulti.DwgEfectivo(cPrinc) == "PRINCIPAL.dwg" && prMulti.DwgEfectivo(cSec) == "DETALLES_ESTRIBO.dwg", "DwgEfectivo resuelve alias Multi-DWG y fallback principal");
+        Ok(cSec.Regla.Resumen().StartsWith("[DET]"), "Resumen de regla muestra alias Multi-DWG");
+        var prMulti2 = Proyecto.DeJson(prMulti.AJson());
+        Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
+
+        // 0.6.0 / 0.7.0 (MLINK): Personalización del reconocimiento de partidas (PartidaManual + PerfilMetrado)
+        var libroPers = LibroXl.Desde(LibroPrueba());
+        var hojaPers = libroPers.Hoja("M. PTE 05");
+        var pm = new PartidaManual
+        {
+            Hoja = "M. PTE 05", Codigo = "CUST-01", Nombre = "Partida personalizada", Unidad = "m3",
+            FilaIni = 15, FilaFin = 22, FilaEnc = 17, FilaUnd = 18, ColElemento = 1,
+            ColumnasEntrada = new List<int> { 6 },
+        };
+        var psMan = Analizador.Analizar(hojaPers, libroPers, null, new[] { pm });
+        var pCust = psMan.FirstOrDefault(x => x.Codigo == "CUST-01");
+        Ok(pCust != null && pCust.Datos.Count > 0 && pCust.Datos.All(x => x.Col == 6), "PartidaManual restringe columnas de entrada y reemplaza rango solapado");
+        var perf = new PerfilMetrado { Id = "test", Nombre = "Test", ColumnasOmitir = new List<string> { "H" } };
+        var psPerf = Analizador.Analizar(hojaPers, libroPers, perf, null);
+        Ok(psPerf.Count > 0 && psPerf.SelectMany(x => x.Datos).All(x => x.Col != 8), "PerfilMetrado omite columnas especificadas");
+        Ok(PerfilesMetrado.Predefinidos().Count >= 5, "catálogo de perfiles predefinidos disponible");
     }
     // ---------------------------------------------------------------- volcado de un libro real
 

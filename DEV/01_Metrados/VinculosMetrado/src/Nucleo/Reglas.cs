@@ -32,6 +32,7 @@ namespace VinculosMetrado
     public sealed class Regla
     {
         public bool PorCriterio { get; set; } = true;
+        public string Dwg { get; set; } = "";              // alias o nombre de archivo DWG (vacío = DWG principal del libro, Multi-DWG)
         public string Capas { get; set; } = "";            // patrones con * y ?, separados por coma; ! niega
         public List<string> Tipos { get; set; } = new List<string>();   // Tipos.* (vacío = todos)
         public List<string> Objetos { get; set; } = new List<string>(); // clases DXF a considerar: DIMENSION, MULTILEADER, INSERT, AECC_* (vacío = todas)
@@ -66,6 +67,7 @@ namespace VinculosMetrado
         public string Resumen()
         {
             var p = new List<string>();
+            if (!string.IsNullOrWhiteSpace(Dwg)) p.Add("[" + Dwg.Trim() + "]");
             if (Referencia) p.Add("Solo referencia");
             if (PorCriterio)
             {

@@ -1,4 +1,6 @@
-# VinculosMetradoExcel v0.6.1: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.0: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **Novedades 0.7.0:** pestaña **MLINK · Metrados**, corrección de teclado en ventanas no modales (`Revisión celdas` y `Cambios y avance`), doble clic / `◎ Ir` bidireccional sin cambiar de fila, advertencia de elementos ocultos (`HIDEOBJECTS` / capa apagada o inutilizada) con botón de restauración, **Copiar / Pegar metadatos** + aviso discreto tras `Ctrl+C`/`Ctrl+V`, soporte **Multi-DWG** (selector por regla y pregunta antes de abrir DWG cerrados), personalización del reconocimiento de partidas (**Definir partida** y **Perfiles planilla**), y exclusión automática de fórmulas derivadas en `+ Desde partida`.
 
 ## Qué hace
 
@@ -158,7 +160,8 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 | Ir a objetos | Selecciona en AutoCAD los objetos de la celda activa. |
 | Celdas de la selección | Toma lo seleccionado en AutoCAD y salta a la celda que lo usa. |
 | Procesar objetos | Ventana para llevar las medidas a una unidad común, concatenarlas y pasarlas a la fórmula. |
-| Revisión celdas | Ventana independiente de seguimiento celda por celda por **Grupos de Revisión** (ej. `504.A - Subestructura`), con la paleta oficial de 6 estados + `Quitar marca`, cambio automático de color en Excel, filtros, búsqueda, comentarios y exportación CSV. |
+| Revisión celdas | Ventana independiente de seguimiento celda por celda por **Grupos de Revisión** (ej. `504.A - Subestructura`), con la paleta oficial de 6 estados + `Quitar marca`, cambio automático de color en Excel, filtros, búsqueda, comentarios editables con doble clic y exportación CSV. |
+| Guía fila/col | Herramienta global activable (`VMX.GUIA`, cinta y Configuración) que resalta visualmente la fila, columna y encabezados de la **celda activa** (incluyendo **celdas combinadas** `MergeArea`) en 4 paletas de alto contraste sin alterar el archivo Excel: responde en < 1 ms entre celdas visibles mediante mapa del viewport, sigue a la celda (o su porción visible) al hacer scroll, respeta intacto el borde verde nativo y el cuadradito de autorrelleno cuando Excel tiene el foco, y enciende un Focus Ring luminoso cuando Excel pierde el foco. |
 | Ver sección, Siguiente por revisar, Cambios y avance | Ver [Reporte por secciones](#reporte-por-secciones). |
 | Configuración | Ventana con todas las opciones: tema; al ir a los objetos, si AutoCAD **pasa a ser la ventana activa** y si **el puntero va a su centro**, y si quedan seleccionados; al elegir una celda, resaltar, encuadrar y medir; con pedidos desde AutoCAD, si Excel pasa al frente y si el puntero va a su centro; analizar al abrir, escribir en azul, copia `.vmx.json` y puerto. **Restablecer** vuelve a los valores por defecto y **Abrir excel.json** abre el archivo. |
 | Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir, Analizar al abrir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
@@ -170,7 +173,7 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 | `VMTCELDAS` | AutoCAD (cinta CoAD) | Envía lo seleccionado. Excel salta a la celda que lo usa. |
 | `VMTSECEXCEL` | AutoCAD (paleta `VMTSEC`) | Va a la fila de la sección en el reporte por secciones. |
 | `VMTAGREGAR` | AutoCAD (cinta CoAD) | Agrega lo seleccionado a la celda activa de Excel como objetos elegidos a mano. |
-| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.REVISION`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
+| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.REVISION`, `VMX.GUIA`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
 | `VMX.CAPTURA` | Excel (Alt+F8) | Guarda una imagen del panel completo en `%TEMP%\VMX_panel.png`, para soporte. |
 | `=VMT.MEDIDO(celda)` | Hoja | Valor medido en el dibujo. Da `#N/D` si la celda no se midió. |
 | `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Propuesta, Sin objetos o Sin regla. |

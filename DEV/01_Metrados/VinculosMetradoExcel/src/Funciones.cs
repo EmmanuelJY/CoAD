@@ -79,6 +79,9 @@ namespace VinculosMetradoExcel
         [ExcelCommand(Name = "VMX.REVISION", Description = "Ventana de seguimiento de revisión celda por celda por grupos")]
         public static void Revision() => Complemento.Accion("revision");
 
+        [ExcelCommand(Name = "VMX.GUIA", Description = "Activa o desactiva la guía visual de fila y columna de la celda activa")]
+        public static void GuiaVisual() => ServicioResaltador.Alternar();
+
         [ExcelCommand(Name = "VMX.MEDIR")]
         public static void Medir() => Complemento.Accion("medir");
 

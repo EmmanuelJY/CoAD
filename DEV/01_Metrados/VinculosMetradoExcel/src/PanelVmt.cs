@@ -140,6 +140,18 @@ namespace VinculosMetradoExcel
         readonly TextBlock tAviso = new TextBlock { TextWrapping = TextWrapping.Wrap };
         readonly Border avisoDwg = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1) };
         readonly TextBlock tAvisoDwg = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        // aviso de elementos ocultos (HIDEOBJECTS / capa apagada / borrados) al ir a AutoCAD
+        readonly Border avisoOcultos = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06)) };
+        readonly TextBlock tAvisoOcultos = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
+        readonly Button bMostrarOcultos = new Button { Content = "Mostrar ocultos / Encender capa", Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        List<string> ultHandlesOcultos = new List<string>();
+        string ultDwgOcultos = "";
+        // aviso discreto post-pegado para transferir notas/vínculos tras Ctrl+C -> Ctrl+V
+        readonly Border avisoCopia = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1) };
+        readonly TextBlock tAvisoCopia = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
+        CapturaMetadatos copiaPendiente;
+        string copiaHojaDest = "";
+        List<string> copiaRefsDest = new List<string>();
         bool comprobandoDwg;
         readonly Button bAviso = new Button { Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         readonly System.Windows.Shapes.Ellipse punto = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -158,6 +170,7 @@ namespace VinculosMetradoExcel
         Expander expObjetos;
 
         // ---------------- regla
+        readonly ComboBox cbDwgRegla = new ComboBox { MinWidth = 170, ToolTip = "Dibujo DWG fuente para esta celda (vacío = DWG principal del libro, Multi-DWG)" };
         readonly TextBox edCapas = new TextBox(), edObjetos = new TextBox(), edFiltro = new TextBox(), edBloques = new TextBox(),
                          edTexto = new TextBox(), edRadio = new TextBox { Width = 60 }, edProp = new TextBox(), edFactor = new TextBox { Width = 60 },
                          edMotivo = new TextBox { TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, MinHeight = 34 };
@@ -254,6 +267,41 @@ namespace VinculosMetradoExcel
             avisoDwg.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
             avisoDwg.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06));
             cuerpo.Children.Add(avisoDwg);
+
+            // ---- aviso de elementos ocultos al ir (HIDEOBJECTS / capa apagada / inutilizada / borrados)
+            var ao = new StackPanel();
+            ao.Children.Add(tAvisoOcultos);
+            bMostrarOcultos.Click += async (a, b) =>
+            {
+                if (lv == null || ultHandlesOcultos.Count == 0) return;
+                await Bloqueado.Pedir(async () =>
+                {
+                    var res = await lv.IrAObjetosMultiDwg(ultHandlesOcultos, ultDwgOcultos, true, true);
+                    MostrarAvisoIr(res, ultHandlesOcultos, ultDwgOcultos);
+                    if (res.Ok && !res.HayOcultos) Estado("Elementos ocultos mostrados y encuadrados en AutoCAD.");
+                }, Estado);
+            };
+            var aob = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            aob.Children.Add(bMostrarOcultos);
+            aob.Children.Add(Boton("Ocultar aviso", async () => { avisoOcultos.Visibility = Visibility.Collapsed; await Task.CompletedTask; }, null));
+            ao.Children.Add(aob);
+            avisoOcultos.Child = ao;
+            avisoOcultos.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
+            cuerpo.Children.Add(avisoOcultos);
+
+            // ---- aviso discreto de copiado de metadatos (Ctrl+C -> Ctrl+V)
+            var ac = new StackPanel();
+            ac.Children.Add(tAvisoCopia);
+            var acb = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            acb.Children.Add(Boton("Copiar todo", async () => { await Task.CompletedTask; AplicarCopiaPendiente(true, true); }, "Clona notas y vínculos CAD de la celda copiada", "Primario"));
+            acb.Children.Add(Boton("Solo notas", async () => { await Task.CompletedTask; AplicarCopiaPendiente(true, false); }, "Clona únicamente las notas Markdown"));
+            acb.Children.Add(Boton("Solo vínculos", async () => { await Task.CompletedTask; AplicarCopiaPendiente(false, true); }, "Clona únicamente las reglas y objetos CAD"));
+            acb.Children.Add(Boton("×", async () => { await Task.CompletedTask; avisoCopia.Visibility = Visibility.Collapsed; copiaPendiente = null; CopiaMetadatos.LimpiarOrigenCopia(); }, "Descartar"));
+            ac.Children.Add(acb);
+            avisoCopia.Child = ac;
+            avisoCopia.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
+            avisoCopia.SetResourceReference(Border.BorderBrushProperty, "Acento");
+            cuerpo.Children.Add(avisoCopia);
 
             // ---- cabecera de la celda
             var cab = Tarjeta();
@@ -353,6 +401,13 @@ namespace VinculosMetradoExcel
             var sr = new StackPanel();
             tRegla.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             sr.Children.Add(tRegla);
+            // selector de dibujo fuente (Multi-DWG)
+            var fd = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var bAddDwg = Boton("+ DWG…", async () => { await Task.CompletedTask; AgregarFuenteDwg(); }, "Registrar otro archivo DWG en este libro (Multi-DWG)");
+            DockPanel.SetDock(bAddDwg, Dock.Right);
+            fd.Children.Add(bAddDwg);
+            fd.Children.Add(cbDwgRegla);
+            sr.Children.Add(Campo("Dibujo fuente (Multi-DWG)", fd, "Vacío = DWG principal del libro; elige otro DWG para vínculos entre distintos planos"));
             sr.Children.Add(Campo("Capas", edCapas, "Patrones: *-EXC*, 3D-0?-ZAP*, !*TXT*  (coma = o, ! = excepto)"));
             sr.Children.Add(Campo("Objetos (clases DXF)", edObjetos, "DIMENSION, MULTILEADER, INSERT, LWPOLYLINE, HATCH, 3DSOLID, AECC_*  (vacío = todos)"));
             sr.Children.Add(Campo("Filtro por propiedad", edFiltro, "TIPO=ZAP* ; Medicion>0.5 ; EstiloCota!=*ISO*"));
@@ -517,7 +572,7 @@ namespace VinculosMetradoExcel
             return false;
         }
 
-        static FrameworkElement Campo(string t, Control c, string tip)
+        static FrameworkElement Campo(string t, FrameworkElement c, string tip)
         {
             var sp = new StackPanel { Margin = new Thickness(0, 0, 6, 4) };
             var l = new TextBlock { Text = t, Margin = new Thickness(0, 2, 0, 2), FontSize = 11.5 };
@@ -720,7 +775,16 @@ namespace VinculosMetradoExcel
             MostrarPartida();
             CargarRegla();
             MostrarObjetos();
-            if (dato != null && DatosVista.Any(d => lv.Celda(d) != null) && Vmx.Pref.MedirAlSeleccionar && LibroVmt.Cad.Conectado) _ = Accion(() => MedirCelda(false));
+            bool tieneRegla = dato != null && DatosVista.Any(d => lv.Celda(d) != null);
+            if (tieneRegla && LibroVmt.Cad.Conectado)
+            {
+                if (Vmx.Pref.MedirAlSeleccionar) _ = Accion(() => MedirCelda(false));
+                else
+                {
+                    if (Vmx.Pref.ResaltarEnCad) _ = Accion(() => ResaltarActual(HandlesVista()));
+                    if (Vmx.Pref.IrAlSeleccionar) _ = Accion(() => IrA(null, false));
+                }
+            }
             else if (dato != null && Vmx.Pref.ResaltarEnCad && LibroVmt.Cad.Conectado) _ = Accion(() => ResaltarActual(new List<string>()));
         }
 
@@ -822,6 +886,7 @@ namespace VinculosMetradoExcel
             var c = lv?.Celda(dato);
             var r = c?.Regla ?? (dato != null ? new Regla { Medida = Medida.Auto } : null);
             foreach (var t in new[] { edCapas, edObjetos, edFiltro, edBloques, edTexto, edRadio, edProp, edFactor, edMotivo }) t.Text = "";
+            PoblarFuentesDwg(r?.Dwg ?? "");
             if (r != null)
             {
                 edCapas.Text = r.Capas; edObjetos.Text = string.Join(", ", r.Objetos ?? new List<string>()); edFiltro.Text = r.Filtro;
@@ -846,12 +911,57 @@ namespace VinculosMetradoExcel
             return l == null || l.Count >= 2;
         }
 
+        void PoblarFuentesDwg(string dwgActual)
+        {
+            cbDwgRegla.Items.Clear();
+            var defNom = lv?.Proyecto?.Dwg ?? "";
+            cbDwgRegla.Items.Add(new ComboBoxItem { Content = "(Principal del libro" + (defNom.Length > 0 ? ": " + defNom : "") + ")", Tag = "" });
+            var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (lv?.Proyecto?.FuentesDwg != null)
+            {
+                foreach (var f in lv.Proyecto.FuentesDwg)
+                {
+                    var key = !string.IsNullOrWhiteSpace(f.Alias) ? f.Alias : f.Nombre;
+                    if (string.IsNullOrWhiteSpace(key) || !vistos.Add(key)) continue;
+                    var lbl = (!string.IsNullOrWhiteSpace(f.Alias) && !string.Equals(f.Alias, f.Nombre, StringComparison.OrdinalIgnoreCase))
+                        ? f.Alias + " · " + f.Nombre : f.Nombre;
+                    if (!string.IsNullOrWhiteSpace(f.CodigoPlano)) lbl += " [" + f.CodigoPlano + "]";
+                    cbDwgRegla.Items.Add(new ComboBoxItem { Content = lbl, Tag = key, ToolTip = f.Ruta });
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(dwgActual) && !vistos.Contains(dwgActual))
+                cbDwgRegla.Items.Add(new ComboBoxItem { Content = dwgActual, Tag = dwgActual });
+            cbDwgRegla.SelectedItem = cbDwgRegla.Items.OfType<ComboBoxItem>()
+                .FirstOrDefault(i => string.Equals(i.Tag as string ?? "", dwgActual ?? "", StringComparison.OrdinalIgnoreCase))
+                ?? cbDwgRegla.Items[0];
+        }
+
+        void AgregarFuenteDwg()
+        {
+            if (lv == null) return;
+            var ofd = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Registrar archivo DWG adicional en este libro (Multi-DWG)",
+                Filter = "Dibujos AutoCAD (*.dwg)|*.dwg|Todos (*.*)|*.*",
+                InitialDirectory = System.IO.Directory.Exists(System.IO.Path.GetDirectoryName(lv.Ruta) ?? "") ? System.IO.Path.GetDirectoryName(lv.Ruta) : "",
+            };
+            if (ofd.ShowDialog() != true) return;
+            var f = lv.Proyecto.RegistrarFuente(ofd.FileName);
+            lv.Guardar();
+            cargando = true;
+            PoblarFuentesDwg(f?.Alias ?? System.IO.Path.GetFileName(ofd.FileName));
+            cargando = false;
+            Estado("Fuente DWG registrada: " + f?.Nombre + " (alias: " + f?.Alias + "). Guarda la regla para usarla en esta celda.");
+        }
+
         Regla LeerRegla(EstadoRegla estado)
         {
             double N(string s, double def) => double.TryParse(s.Trim().Replace(",", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator), NumberStyles.Float, CultureInfo.CurrentCulture, out var v) ? v : def;
             var previa = lv.Celda(dato)?.Regla;
+            var dwgSel = (cbDwgRegla.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             return new Regla
             {
+                Dwg = dwgSel,
                 Capas = edCapas.Text.Trim(),
                 Objetos = edObjetos.Text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim().ToUpperInvariant()).ToList(),
                 Filtro = edFiltro.Text.Trim(),
@@ -1088,7 +1198,12 @@ namespace VinculosMetradoExcel
             if (dato == null || lv == null || !LibroVmt.Cad.Conectado) return;
             var ds = DatosVista.Where(x => lv.Celda(x) != null).ToList();
             if (ds.Count == 0) return;
-            if (!forzar && ds.All(x => lv.Resultados.TryGetValue(x.Clave, out var r0) && r0.Detalle != null)) { await ResaltarActual(HandlesVista()); return; }
+            if (!forzar && ds.All(x => lv.Resultados.TryGetValue(x.Clave, out var r0) && r0.Detalle != null))
+            {
+                await ResaltarActual(HandlesVista());
+                if (Vmx.Pref.IrAlSeleccionar) await IrA(null, false);   // encuadrar/seleccionar también cuando la celda ya estaba medida en caché
+                return;
+            }
             int v = version;
             var sel = dato;
             await lv.Evaluar(ds, true);
@@ -1106,6 +1221,61 @@ namespace VinculosMetradoExcel
             try { await LibroVmt.Cad.Resaltar(handles.ToDictionary(h => h, h => (short)6, StringComparer.OrdinalIgnoreCase)); } catch { }
         }
 
+        public void MostrarAvisoIr(ResultadoIrCad r, List<string> handles, string dwg)
+        {
+            if (r == null || (r.Ok && !r.HayOcultos && r.Faltan == 0))
+            {
+                avisoOcultos.Visibility = Visibility.Collapsed;
+                ultHandlesOcultos.Clear();
+                ultDwgOcultos = "";
+                return;
+            }
+            tAvisoOcultos.Text = "⚠ " + (!string.IsNullOrEmpty(r.Advertencia) ? r.Advertencia : r.Mensaje);
+            ultHandlesOcultos = handles?.ToList() ?? new List<string>();
+            ultDwgOcultos = dwg ?? "";
+            bMostrarOcultos.Visibility = r.HayOcultos ? Visibility.Visible : Visibility.Collapsed;
+            avisoOcultos.Visibility = Visibility.Visible;
+        }
+
+        public void MostrarAvisoCopia(CapturaMetadatos origen, string hojaDest, List<string> refsDest)
+        {
+            if (origen == null || refsDest == null || refsDest.Count == 0) return;
+            copiaPendiente = origen;
+            copiaHojaDest = hojaDest;
+            copiaRefsDest = refsDest;
+            var destStr = refsDest.Count == 1 ? refsDest[0] : refsDest.Count + " celdas (" + string.Join(", ", refsDest.Take(3)) + (refsDest.Count > 3 ? "…" : "") + ")";
+            tAvisoCopia.Text = "Copiaste desde " + origen.RefCelda + " (" + origen.Resumen() + "). ¿Transferirlos también a " + destStr + "?";
+            avisoCopia.Visibility = Visibility.Visible;
+        }
+
+        void AplicarCopiaPendiente(bool notas, bool vinculos)
+        {
+            if (lv == null || copiaPendiente == null) { avisoCopia.Visibility = Visibility.Collapsed; return; }
+            var (nNotas, nVinc) = CopiaMetadatos.PegarEn(lv, copiaPendiente, copiaHojaDest, copiaRefsDest, notas, vinculos);
+            avisoCopia.Visibility = Visibility.Collapsed;
+            var origRef = copiaPendiente.RefCelda;
+            copiaPendiente = null;
+            CopiaMetadatos.LimpiarOrigenCopia();
+            Mostrar();
+            Estado("Transferidos desde " + origRef + ": " + nNotas + " nota(s) y " + nVinc + " vínculo(s).");
+        }
+
+        string DwgDeVista(List<string> handles = null)
+        {
+            if (lv == null || dato == null) return "";
+            var c = lv.Celda(dato);
+            if (c != null)
+            {
+                if (handles != null && handles.Count == 1)
+                {
+                    var f = c.Ficha(handles[0]);
+                    if (!string.IsNullOrWhiteSpace(f?.Dwg)) return f.Dwg;
+                }
+                return lv.Proyecto.DwgEfectivo(c);
+            }
+            return lv.Proyecto.Dwg ?? "";
+        }
+
         async Task IrA(List<string> handles, bool traer = true)
         {
             if (!LibroVmt.Cad.Conectado) { Estado("Conecta AutoCAD primero (↻ arriba)."); return; }
@@ -1116,19 +1286,28 @@ namespace VinculosMetradoExcel
                 handles = HandlesVista();     // en vista consolidada, los de todos los números a la vez
             }
             if (handles.Count == 0) { Estado("La celda no tiene objetos."); return; }
+            var dwgObj = DwgDeVista(handles);
             if (!traer)
             {
-                // seguir la celda al elegirla: si AutoCAD está bloqueado solo se avisa abajo, sin ventanas
-                try { await LibroVmt.Cad.Ir(handles, false); }
-                catch (CadOcupadoException e) { Estado("⏸ " + e.Message); return; }
-                Estado(handles.Count + " objeto(s) seleccionados en AutoCAD.");
+                try
+                {
+                    var res = await lv.IrAObjetosMultiDwg(handles, dwgObj, false, false);
+                    MostrarAvisoIr(res, handles, dwgObj);
+                    if (!string.IsNullOrEmpty(res.Advertencia)) Estado("⚠ " + res.Advertencia);
+                    else if (!res.Ok) Estado("⚠ " + res.Mensaje);
+                    else Estado(res.Objetos + " objeto(s) seleccionados en " + (string.IsNullOrEmpty(res.Dibujo) ? "AutoCAD" : res.Dibujo) + ".");
+                }
+                catch (CadOcupadoException e) { Estado("⏸ " + e.Message); }
                 return;
             }
             var hs = handles;
             await Bloqueado.Pedir(async () =>
             {
-                await LibroVmt.Cad.Ir(hs, true);
-                Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+                var res = await lv.IrAObjetosMultiDwg(hs, dwgObj, true, false);
+                MostrarAvisoIr(res, hs, dwgObj);
+                if (!string.IsNullOrEmpty(res.Advertencia)) Estado("⚠ " + res.Advertencia);
+                else if (!res.Ok) Estado("⚠ " + res.Mensaje);
+                else Estado(res.Objetos + " objeto(s) seleccionados en " + (string.IsNullOrEmpty(res.Dibujo) ? "AutoCAD" : res.Dibujo) + ".");
             }, Estado);
         }
 

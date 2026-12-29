@@ -380,6 +380,7 @@ namespace VinculosMetrado
 
         static string ultima = "Conforme";
 
+        [CommandMethod("MLINKSEC", CommandFlags.Modal)]
         [CommandMethod("VMTSEC", CommandFlags.Modal)]
         public void Paleta() => PaletaSecciones.Mostrar();
 

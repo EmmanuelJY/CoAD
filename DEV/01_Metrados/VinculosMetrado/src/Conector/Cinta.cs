@@ -48,8 +48,8 @@ namespace VinculosMetrado
             var viejo = tab.Panels.FirstOrDefault(p => p.Source?.Id == IdPanel);
             if (viejo != null) tab.Panels.Remove(viejo);
 
-            var src = new RibbonPanelSource { Title = "Vínculos de metrado", Id = IdPanel };
-            src.Items.Add(Boton("Vínculos\nde metrado", "VMT", "Abre la aplicación: el Excel de metrados por partidas, con el formato original, y el editor de reglas que vinculan cada celda con sus objetos.", Icono("VM", Azul), true));
+            var src = new RibbonPanelSource { Title = "MLINK · Metrados", Id = IdPanel };
+            src.Items.Add(Boton("MLINK\nMetrados", "MLINK", "Abre la aplicación MLINK: metrados por partidas, vínculos Multi-DWG y editor de reglas.", Icono("ML", Azul), true));
 
             var col1 = new RibbonRowPanel();
             col1.Items.Add(Boton("Celdas del objeto", "VMTCELDAS", "Designa objetos y la aplicación muestra qué celdas del metrado los usan.", Icono("▦", Verde), false));

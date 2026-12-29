@@ -37,6 +37,12 @@ namespace VinculosMetradoExcel
         public bool CursorAExcel { get; set; } = true;
         /// <summary>Si AutoCAD está bloqueado (cuadro de diálogo o comando), no preguntar: repetir el último pedido cuando quede libre.</summary>
         public bool ReintentarAlLiberar { get; set; } = false;
+        /// <summary>Mostrar un aviso discreto en el panel cuando se copia y pega una celda que tenía notas o vínculos (MLINK 0.7.0).</summary>
+        public bool AvisarCopiaMetadatos { get; set; } = true;
+        /// <summary>Guía visual en cruz (fila, columna y encabezados) para la celda activa de Excel, sin alterar el archivo.</summary>
+        public bool GuiaVisualCelda { get; set; } = false;
+        /// <summary>Paleta de color de la guía visual de celda activa: violeta | cian | magenta | esmeralda.</summary>
+        public string ColorGuiaVisual { get; set; } = "violeta";
 
         /// <summary>Lleva al cliente de AutoCAD las opciones que usa al ir y al traer su ventana.</summary>
         public void AplicarACad()
@@ -78,7 +84,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.5.2";
+        public const string Version = "0.7.0";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -150,7 +156,7 @@ namespace VinculosMetradoExcel
             if (!paneles.TryGetValue(h, out var p))
             {
                 if (!ver) return;
-                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "Vínculos de metrado");
+                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "MLINK · Metrados");
                 ctp.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
                 ctp.Width = 430;
                 var host = (PanelHost)ctp.ContentControl;
@@ -199,13 +205,27 @@ namespace VinculosMetradoExcel
             catch { }
         }
 
-        /// <summary>Selecciona una celda de un libro (cambia de hoja si hace falta).</summary>
+        /// <summary>Selecciona una celda de un libro, cambia de hoja si hace falta y la desplaza para que quede claramente visible.</summary>
         public static void IrACelda(LibroVmt lv, int fila, int col, string hoja = null)
         {
             var ws = (Excel.Worksheet)lv.Wb.Worksheets[hoja ?? lv.Hoja];
             ((Excel._Workbook)lv.Wb).Activate();
             ((Excel._Worksheet)ws).Activate();
-            ((Excel.Range)ws.Cells[fila, col]).Select();
+            var rng = (Excel.Range)ws.Cells[fila, col];
+            try { App.Goto(rng, false); } catch { }
+            try { rng.Select(); } catch { }
+            // Desplazar la ventana para que la celda quede visible arriba-izquierda (no oculta a la izquierda ni tapada por ventanas flotantes)
+            try
+            {
+                var win = App.ActiveWindow;
+                if (win != null)
+                {
+                    win.ScrollRow = Math.Max(1, fila - 6);
+                    // Para columnas A..I mantener visible desde col A (descripción/elemento); más a la derecha desplazar suavemente
+                    win.ScrollColumn = col <= 9 ? 1 : Math.Max(1, col - 3);
+                }
+            }
+            catch { }
         }
     }
 }

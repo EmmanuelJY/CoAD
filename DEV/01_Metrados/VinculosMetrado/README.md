@@ -1,4 +1,6 @@
-# VinculosMetrado 0.5.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# MLINK CAD (VinculosMetrado) 0.6.0: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+
+> **Novedades 0.6.0:** marca **MLINK** con comandos alias `MLINK*` (100 % compatible con `VMT*`), soporte **Multi-DWG** (`/api/dibujos`, `/api/abrir`, parámetro `dibujo` en evaluación y navegación), diagnóstico de **elementos ocultos** (`HIDEOBJECTS`, capas apagadas/inutilizadas y borrados) con botón para mostrarlos, doble clic / botón `◎ Ir` en las paletas `MLINKREV`/`MLINKSEC`, y soporte en el núcleo para reconocimiento personalizado de partidas (`PartidaManual` y `PerfilMetrado`).
 
 Aplicación de Windows que abre un Excel de metrados y permite decir, celda por celda, **qué objetos del dibujo son la fuente del dato**. El vínculo es una **regla por criterio**: capas, tipos de objeto, bloques, espacio o layout, zona, texto cercano y, si hace falta, objetos elegidos a mano. La aplicación mide en el dibujo, compara con el Excel y, cuando el usuario lo confirma, escribe el valor medido en el Excel con respaldo previo.
 

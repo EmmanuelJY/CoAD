@@ -581,7 +581,7 @@ namespace VinculosMetradoExcel
             Refrescar();
             if (lbGrupos.Items.Count > 0 && lbGrupos.SelectedIndex < 0) lbGrupos.SelectedIndex = 0;
             Estado(objetos.Count + " objeto(s) en " + grupos.Count + " tipo(s)" + (faltan > 0 ? " · " + faltan + " no se encontraron en el dibujo" : "") + ".");
-            Dispatcher.BeginInvoke(new Action(EnfocarLista), DispatcherPriority.Input);
+            _ = Dispatcher.BeginInvoke(new Action(EnfocarLista), DispatcherPriority.Input);
         }
 
         /// <summary>Medida por defecto según la clase DXF (conector 0.2.1+) o el tipo general (conectores anteriores).</summary>

@@ -8,11 +8,13 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using VinculosMetrado;
 using Excel = Microsoft.Office.Interop.Excel;
 
@@ -20,25 +22,61 @@ namespace VinculosMetradoExcel
 {
     public sealed class VentanaRevision : Window
     {
-        static VentanaRevision instancia;
+        // Corre en su propio hilo STA con Dispatcher.Run() (igual que VentanaProcesar)
+        // para que la cola de mensajes nativa de Excel JAMÁS intercepte las teclas al escribir comentarios o buscar.
+        static volatile VentanaRevision instancia;
+        static volatile Dispatcher hiloInstancia;
+        static int abriendo;
 
         public static void Abrir()
         {
-            if (instancia != null && instancia.IsLoaded)
+            var w0 = instancia; var d0 = hiloInstancia;
+            if (w0 != null && d0 != null && !d0.HasShutdownStarted)
             {
-                instancia.CargarLibro();
-                instancia.Activate();
+                d0.BeginInvoke(new Action(() =>
+                {
+                    if (w0.IsLoaded)
+                    {
+                        _ = w0.CargarLibroAsync();
+                        if (w0.WindowState == WindowState.Minimized) w0.WindowState = WindowState.Normal;
+                        w0.Activate();
+                    }
+                }));
                 return;
             }
-            instancia = new VentanaRevision();
-            instancia.Closed += (s, e) => instancia = null;
-            instancia.Show();
+            if (Interlocked.CompareExchange(ref abriendo, 1, 0) != 0) return;
+            var t = new Thread(() =>
+            {
+                var d = Dispatcher.CurrentDispatcher;
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(d));
+                d.UnhandledException += (s, e) => { Registro.Log("VentanaRevision: " + e.Exception); e.Handled = true; };
+                VentanaRevision w;
+                try { w = new VentanaRevision(); }
+                catch (Exception ex)
+                {
+                    Interlocked.Exchange(ref abriendo, 0);
+                    Registro.Log("abrir VentanaRevision: " + ex);
+                    MessageBox.Show("No se pudo abrir la ventana Revisión celdas:\n\n" + ex.Message, "MLINK", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                instancia = w; hiloInstancia = d;
+                Interlocked.Exchange(ref abriendo, 0);
+                w.Closed += (s, e) => { instancia = null; hiloInstancia = null; d.BeginInvokeShutdown(DispatcherPriority.Background); };
+                w.Show();
+                w.Activate();
+                Dispatcher.Run();
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.IsBackground = true;
+            t.Name = "MLINK revision celdas";
+            t.Start();
         }
 
         public static void RefrescarSiAbierta()
         {
-            if (instancia != null && instancia.IsLoaded)
-                instancia.Dispatcher.BeginInvoke(new Action(() => instancia?.CargarLibro()));
+            var w = instancia; var d = hiloInstancia;
+            if (w != null && d != null && !d.HasShutdownStarted)
+                d.BeginInvoke(new Action(() => { if (w.IsLoaded) _ = w.CargarLibroAsync(); }));
         }
 
         // ------------------------------------------------------------------ controles
@@ -50,28 +88,39 @@ namespace VinculosMetradoExcel
         readonly ComboBox cbVista = new ComboBox { Width = 122 };
         readonly TextBox edBuscar = new TextBox { ToolTip = "Buscar por celda, elemento, columna, valor o comentario" };
         readonly ListBox lista = new ListBox { SelectionMode = SelectionMode.Extended, Margin = new Thickness(0, 4, 0, 4) };
+        readonly Border bAvisoOcultos = new Border { Margin = new Thickness(0, 2, 0, 4), Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06)), Visibility = Visibility.Collapsed };
+        readonly TextBlock tAvisoOcultos = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
+        readonly Button btnMostrarOcultos = new Button { Content = "Mostrar ocultos / Encender capa en AutoCAD", Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(8, 3, 8, 3), HorizontalAlignment = HorizontalAlignment.Left };
+        List<string> ultimosHandlesOcultos = new List<string>();
+        string ultimoDwgOcultos = "";
         readonly TextBlock tDetalle = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 4) };
-        readonly TextBox edComentario = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 56, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, ToolTip = "Comentario de revisión (se guarda al pulsar un estado o Solo comentario)" };
+        readonly TextBox edComentario = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 56, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsReadOnly = true, Cursor = Cursors.Hand, ToolTip = "Doble clic (o botón ✎ Editar) para editar la nota · Ctrl+Enter guarda · Esc cancela" };
+        readonly Button bEditarNota = new Button { Content = "✎ Editar nota", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 2), ToolTip = "Activa o guarda la edición de la nota (también con doble clic sobre el texto)" };
+        readonly CheckBox ckFijar = new CheckBox { Content = "📌 Siempre visible", IsChecked = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Mantiene esta ventana por encima de Excel mientras recorres las celdas" };
         readonly CheckBox ckPintar = new CheckBox { Content = "Cambiar color de celda en Excel", IsChecked = true, Margin = new Thickness(0, 4, 12, 0) };
         readonly CheckBox ckNotaVmt = new CheckBox { Content = "Guardar comentario en Notas VMT", IsChecked = false, Margin = new Thickness(0, 4, 12, 0), ToolTip = "Agrega una entrada en el historial de Notas VMT de la celda al comentar" };
-        readonly CheckBox ckCad = new CheckBox { Content = "Encuadrar en AutoCAD (si está conectado)", IsChecked = false, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Opcional y no bloqueante: si AutoCAD no está conectado, no muestra error" };
+        readonly CheckBox ckCad = new CheckBox { Content = "Encuadrar en AutoCAD (si está conectado)", IsChecked = LibroVmt.Cad.Conectado, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Opcional y no bloqueante: si AutoCAD no está conectado, no muestra error" };
         readonly TextBlock tPie = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
 
         LibroVmt lv;
+        string libroNombre = "", libroRuta = "", libroHoja = "";
         GrupoRevision grupo;
-        bool cargando, comentarioEditado;
+        bool cargando, comentarioEditado, editandoNota;
+        string comentarioAntes = "";
         int hueco;
 
         VentanaRevision()
         {
-            Title = "Revisión de metrados por grupos — VMX";
+            Title = "Revisión de metrados por grupos — MLINK";
             Width = 520; Height = 700; MinWidth = 420; MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            Resources.MergedDictionaries.Add(Vmx.Recursos);
+            ShowInTaskbar = true;
+            Tema.Llenar(Resources);
             SetResourceReference(BackgroundProperty, "Fondo");
             SetResourceReference(ForegroundProperty, "Texto");
             FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             FontSize = 12.5;
+            SourceInitialized += (a, b) => Tema.BarraDe(this);
 
             var raiz = new DockPanel { Margin = new Thickness(10) };
 
@@ -85,11 +134,17 @@ namespace VinculosMetradoExcel
 
             // cabecera y grupo
             var top = new StackPanel();
+            var filaLib = new DockPanel();
+            ckFijar.Click += (s, e) => { Topmost = ckFijar.IsChecked == true; };
+            DockPanel.SetDock(ckFijar, Dock.Right);
+            filaLib.Children.Add(ckFijar);
             tLibro.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            top.Children.Add(tLibro);
+            tLibro.VerticalAlignment = VerticalAlignment.Center;
+            filaLib.Children.Add(tLibro);
+            top.Children.Add(filaLib);
 
             var filaGrupo = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            var bAct = Btn("↻", "Recargar grupos del libro activo", CargarLibro);
+            var bAct = Btn("↻", "Recargar grupos del libro activo", () => _ = CargarLibroAsync());
             DockPanel.SetDock(bAct, Dock.Right);
             filaGrupo.Children.Add(bAct);
             cbGrupo.SelectionChanged += (s, e) =>
@@ -105,8 +160,8 @@ namespace VinculosMetradoExcel
             var bGrupos = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             bGrupos.Children.Add(Btn("+ Desde partida", "Crea un grupo de revisión con todas las celdas de la partida activa (detectando sus colores actuales)", () => _ = CrearDesdePartida(), true));
             bGrupos.Children.Add(Btn("+ Desde selección", "Agrega las celdas seleccionadas en Excel al grupo activo (o crea uno nuevo)", () => _ = AgregarDesdeSeleccion()));
-            bGrupos.Children.Add(Btn("+ Grupo vacío", "Crea un grupo de revisión nuevo", CrearGrupoVacio));
-            bGrupos.Children.Add(Btn("Borrar grupo", "Elimina el grupo de revisión actual", BorrarGrupo));
+            bGrupos.Children.Add(Btn("+ Grupo vacío", "Crea un grupo de revisión nuevo", () => _ = CrearGrupoVacio()));
+            bGrupos.Children.Add(Btn("Borrar grupo", "Elimina el grupo de revisión actual", () => _ = BorrarGrupo()));
             bGrupos.Children.Add(Btn("Exportar CSV", "Guarda el avance del grupo en un CSV junto al libro", ExportarCsv));
             top.Children.Add(bGrupos);
 
@@ -133,18 +188,50 @@ namespace VinculosMetradoExcel
             DockPanel.SetDock(top, Dock.Top);
             raiz.Children.Add(top);
 
-            // parte inferior: navegación, detalle, comentario y botones de estado
+            // parte inferior: aviso ocultos, navegación, detalle, comentario y botones de estado
             var bot = new StackPanel();
+            var spAv = new StackPanel();
+            spAv.Children.Add(tAvisoOcultos);
+            btnMostrarOcultos.Click += (s, e) => _ = MostrarOcultosCad();
+            spAv.Children.Add(btnMostrarOcultos);
+            bAvisoOcultos.Child = spAv;
+            bAvisoOcultos.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
+            bot.Children.Add(bAvisoOcultos);
+
             var nav = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 2, 0, 4) };
             nav.Children.Add(Btn("◀ Anterior", "Celda anterior de la lista", () => Mover(-1)));
+            nav.Children.Add(Btn("◎ Ir (Excel/CAD)", "Lleva a la celda en Excel y encuadra sus objetos en AutoCAD (funciona también sobre la misma fila)", () => _ = IrACeldaElegida(true), true));
             nav.Children.Add(Btn("Siguiente ▶", "Celda siguiente de la lista", () => Mover(1)));
-            nav.Children.Add(Btn("Quitar celda", "Quita las celdas seleccionadas de este grupo", QuitarItems));
+            nav.Children.Add(Btn("Quitar celda", "Quita las celdas seleccionadas de este grupo", () => _ = QuitarItems()));
             bot.Children.Add(nav);
 
+            var filaDet = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            bEditarNota.Click += (s, e) => AlternarEdicionNota();
+            DockPanel.SetDock(bEditarNota, Dock.Right);
+            filaDet.Children.Add(bEditarNota);
             tDetalle.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            bot.Children.Add(tDetalle);
+            filaDet.Children.Add(tDetalle);
+            bot.Children.Add(filaDet);
+
             edComentario.TextChanged += (s, e) => { if (!cargando) comentarioEditado = true; };
-            bot.Children.Add(VistaNotas.ConHint(edComentario, "Comentario de la revisión (opcional)…"));
+            edComentario.MouseDoubleClick += (s, e) => { if (!editandoNota) ActivarEdicionNota(true); };
+            edComentario.PreviewKeyDown += (s, e) =>
+            {
+                if (!editandoNota) return;
+                if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    e.Handled = true;
+                    _ = GuardarNotaEditada();
+                }
+                else if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
+                    cargando = true; edComentario.Text = comentarioAntes; comentarioEditado = false; cargando = false;
+                    ActivarEdicionNota(false);
+                    Pie("Edición de nota cancelada.");
+                }
+            };
+            bot.Children.Add(VistaNotas.ConHint(edComentario, "Doble clic o «✎ Editar nota» para agregar comentario…"));
 
             var opts = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
             opts.Children.Add(ckPintar); opts.Children.Add(ckNotaVmt); opts.Children.Add(ckCad);
@@ -185,11 +272,14 @@ namespace VinculosMetradoExcel
             // lista central virtualizada
             VirtualizingPanel.SetIsVirtualizing(lista, true);
             lista.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            lista.SelectionChanged += (s, e) => { if (!cargando) { Detalle(); if (lista.SelectedItems.Count == 1) _ = IrACeldaElegida(); } };
+            lista.SelectionChanged += (s, e) => { if (!cargando) { OcultarAvisoOcultos(); Detalle(); if (lista.SelectedItems.Count == 1) _ = IrACeldaElegida(false); } };
+            // Doble clic y Enter siempre saltan a Excel y AutoCAD aunque la fila ya estuviera seleccionada
+            lista.MouseDoubleClick += (s, e) => { if (!cargando && lista.SelectedItems.Count >= 1) _ = IrACeldaElegida(true); };
+            lista.KeyDown += (s, e) => { if (!cargando && e.Key == Key.Enter && lista.SelectedItems.Count >= 1) { _ = IrACeldaElegida(true); e.Handled = true; } };
             raiz.Children.Add(lista);
 
             Content = raiz;
-            CargarLibro();
+            _ = CargarLibroAsync();
         }
 
         static Button Btn(string txt, string tip, Action acc, bool primario = false)
@@ -202,16 +292,33 @@ namespace VinculosMetradoExcel
 
         void Pie(string s) => tPie.Text = s;
 
-        public void CargarLibro()
+        public async Task CargarLibroAsync()
         {
-            lv = Vmx.Actual;
+            LibroVmt actual = null;
+            string nom = "", ruta = "", hoja = "";
+            try
+            {
+                await Vmx.EnMacro(() =>
+                {
+                    actual = Vmx.Actual;
+                    if (actual != null)
+                    {
+                        try { nom = actual.Wb.Name ?? ""; } catch { }
+                        try { ruta = actual.Ruta ?? ""; } catch { }
+                        hoja = actual.Hoja ?? "";
+                    }
+                });
+            }
+            catch (Exception ex) { Registro.Log("VentanaRevision.CargarLibro: " + ex.Message); }
+
+            lv = actual; libroNombre = nom; libroRuta = ruta; libroHoja = hoja;
             if (lv == null)
             {
                 tLibro.Text = "No hay un libro abierto en Excel.";
                 cbGrupo.Items.Clear(); lista.Items.Clear(); tResumen.Text = "";
                 return;
             }
-            tLibro.Text = lv.Wb.Name + (string.IsNullOrEmpty(lv.Hoja) ? "" : " · hoja " + lv.Hoja);
+            tLibro.Text = libroNombre + (string.IsNullOrEmpty(libroHoja) ? "" : " · hoja " + libroHoja);
             var idPrev = grupo?.Id;
             var gs = lv.Internos.GruposRevision;
             grupo = gs.FirstOrDefault(x => x.Id == idPrev) ?? gs.FirstOrDefault();
@@ -269,7 +376,8 @@ namespace VinculosMetradoExcel
                         }
                         var tb = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                         tb.Inlines.Add(new System.Windows.Documents.Run(it.Etiqueta) { FontWeight = FontWeights.SemiBold });
-                        if (!string.IsNullOrEmpty(it.Columna)) tb.Inlines.Add(new System.Windows.Documents.Run(" · " + it.Columna) { Foreground = Tema.B("Texto2") });
+                        var brTexto2 = TryFindResource("Texto2") as Brush ?? Brushes.Gray;
+                        if (!string.IsNullOrEmpty(it.Columna)) tb.Inlines.Add(new System.Windows.Documents.Run(" · " + it.Columna) { Foreground = brTexto2 });
                         if (!string.IsNullOrEmpty(it.Elemento)) tb.Inlines.Add(new System.Windows.Documents.Run(" — " + it.Elemento));
                         if (!string.IsNullOrEmpty(it.Comentario)) tb.Inlines.Add(new System.Windows.Documents.Run(" «" + it.Comentario + "»") { FontStyle = FontStyles.Italic });
                         sp.Children.Add(tb);
@@ -291,6 +399,7 @@ namespace VinculosMetradoExcel
         {
             var l = Elegidos();
             var it = l.Count == 1 ? l[0] : null;
+            var nObj = it == null ? 0 : HandlesDeItem(it).Count;
             tDetalle.Text = grupo == null ? "Crea un grupo para comenzar la revisión celda por celda."
                 : l.Count == 0 && lista.Items.Count == 0 ? "Ninguna celda cumple el filtro."
                 : l.Count == 0 ? lista.Items.Count + " celda(s) en la lista. Elige una o pulsa Siguiente."
@@ -298,29 +407,160 @@ namespace VinculosMetradoExcel
                 : it.Etiqueta + " (" + (string.IsNullOrEmpty(it.Estado) ? "Sin marca" : it.Estado) + ")"
                   + (it.Columna.Length > 0 ? " · " + it.Columna : "")
                   + (it.ValorTexto.Length > 0 ? " · Valor: " + it.ValorTexto : "")
-                  + (it.Handles != null && it.Handles.Count > 0 ? " · " + it.Handles.Count + " obj. CAD" : "")
+                  + (nObj > 0 ? " · " + nObj + " obj. CAD" : "")
                   + (it.Elemento.Length > 0 ? "\n" + it.Elemento : "");
             cargando = true;
             edComentario.Text = it?.Comentario ?? "";
+            comentarioAntes = edComentario.Text;
             comentarioEditado = false;
             cargando = false;
+            ActivarEdicionNota(false);
         }
 
-        async Task IrACeldaElegida()
+        void ActivarEdicionNota(bool editar)
+        {
+            editandoNota = editar;
+            edComentario.IsReadOnly = !editar;
+            edComentario.Cursor = editar ? Cursors.IBeam : Cursors.Hand;
+            edComentario.BorderThickness = new Thickness(editar ? 2 : 1);
+            if (editar)
+            {
+                edComentario.SetResourceReference(BorderBrushProperty, "Acento");
+                bEditarNota.Content = "✔ Guardar nota";
+                bEditarNota.SetResourceReference(StyleProperty, "Primario");
+                edComentario.Focus();
+                edComentario.CaretIndex = edComentario.Text.Length;
+                Pie("Editando nota · Ctrl+Enter o «✔ Guardar nota» para guardar · Esc para cancelar.");
+            }
+            else
+            {
+                edComentario.SetResourceReference(BorderBrushProperty, "Borde");
+                bEditarNota.Content = "✎ Editar nota";
+                bEditarNota.ClearValue(StyleProperty);
+            }
+        }
+
+        void AlternarEdicionNota()
+        {
+            if (Elegidos().Count == 0) { Pie("Elige primero una celda de la lista."); return; }
+            if (!editandoNota) ActivarEdicionNota(true);
+            else _ = GuardarNotaEditada();
+        }
+
+        async Task GuardarNotaEditada()
+        {
+            if (comentarioEditado) await Marcar("Solocomentario");
+            ActivarEdicionNota(false);
+        }
+
+        /// <summary>Clave sin sufijo de sub-celda (.1, .2): solo quita el punto si está DESPUÉS de '!' (evita cortar hojas como "M. PTE 06!F160").</summary>
+        internal static string ClaveBase(string clave)
+        {
+            if (string.IsNullOrEmpty(clave)) return "";
+            int bang = clave.LastIndexOf('!');
+            int dot = clave.LastIndexOf('.');
+            return dot > bang ? clave.Substring(0, dot) : clave;
+        }
+
+        List<string> HandlesDeItem(ItemRevision it)
+        {
+            if (it == null) return new List<string>();
+            if (it.Handles != null && it.Handles.Count > 0) return it.Handles;
+            return HandlesDeCelda(it.Id);
+        }
+
+        void OcultarAvisoOcultos()
+        {
+            bAvisoOcultos.Visibility = Visibility.Collapsed;
+            ultimosHandlesOcultos.Clear();
+            ultimoDwgOcultos = "";
+        }
+
+        void MostrarAvisoOcultos(ResultadoIrCad r, List<string> hs, string dwg)
+        {
+            if (r == null || (r.Ok && !r.HayOcultos && r.Faltan == 0))
+            {
+                OcultarAvisoOcultos();
+                return;
+            }
+            tAvisoOcultos.Text = "⚠ " + (!string.IsNullOrEmpty(r.Advertencia) ? r.Advertencia : r.Mensaje);
+            ultimosHandlesOcultos = hs?.ToList() ?? new List<string>();
+            ultimoDwgOcultos = dwg ?? "";
+            btnMostrarOcultos.Visibility = r.HayOcultos ? Visibility.Visible : Visibility.Collapsed;
+            bAvisoOcultos.Visibility = Visibility.Visible;
+            Pie(tAvisoOcultos.Text);
+        }
+
+        async Task MostrarOcultosCad()
+        {
+            if (lv == null || ultimosHandlesOcultos.Count == 0) return;
+            try
+            {
+                var hs = ultimosHandlesOcultos.ToList();
+                var dwg = ultimoDwgOcultos;
+                var r = await Vmx.EnUiResultado(() => lv.IrAObjetosMultiDwg(hs, dwg, true, true));
+                MostrarAvisoOcultos(r, hs, dwg);
+                if (r.Ok && !r.HayOcultos) Pie("Elementos ocultos mostrados y encuadrados en AutoCAD.");
+            }
+            catch (Exception ex) { Pie("No se pudieron mostrar los elementos: " + ex.Message); }
+        }
+
+        string DwgDeCelda(string clave)
+        {
+            if (lv == null) return "";
+            var c = lv.Proyecto.Celdas.FirstOrDefault(x => string.Equals(ClaveBase(x.Clave), clave, StringComparison.OrdinalIgnoreCase));
+            return c != null ? lv.Proyecto.DwgEfectivo(c) : "";
+        }
+
+        async Task IrACeldaElegida(bool forzarCad = false)
         {
             var l = Elegidos();
-            if (lv == null || l.Count != 1) return;
+            if (lv == null || l.Count == 0) return;
             var it = l[0];
-            if (!LibroVmt.ParteDeClave(it.Id, out var hoja, out int f, out int c)) return;
-            await Vmx.EnMacro(() =>
+            if (LibroVmt.ParteDeClave(it.Id, out var hoja, out int f, out int c))
             {
-                try { Vmx.IrACelda(lv, f, c, hoja); } catch { }
-            });
-            // Encuadre opcional en AutoCAD, 100% no bloqueante y sin mensajes de error si AutoCAD está cerrado
-            if (ckCad.IsChecked == true && LibroVmt.Cad.Conectado)
+                bool eraActiva = IsActive;
+                await Vmx.EnMacro(() =>
+                {
+                    try
+                    {
+                        Vmx.IrACelda(lv, f, c, hoja);
+                        if (ServicioResaltador.Activo) ServicioResaltador.NotificarCeldaActiva(true);
+                    }
+                    catch { }
+                });
+                // Mantener la ventana de revisión enfocada al recorrer la lista (sin perder el scroll visible en Excel)
+                if (!forzarCad && eraActiva)
+                    try { Activate(); } catch { }
+            }
+            // En doble clic / botón Ir / Enter: llevar también a AutoCAD si hay objetos (auto-conecta si AutoCAD está abierto)
+            if (ckCad.IsChecked == true || forzarCad)
             {
-                var hs = it.Handles != null && it.Handles.Count > 0 ? it.Handles : HandlesDeCelda(it.Id);
-                if (hs.Count > 0) try { await LibroVmt.Cad.Ir(hs, Vmx.Pref.SeleccionarAlIr); } catch { }
+                if (!LibroVmt.Cad.Conectado && forzarCad)
+                    try { await LibroVmt.Cad.Buscar_YConectar(); } catch { }
+                if (!LibroVmt.Cad.Conectado)
+                {
+                    if (forzarCad) Pie(it.Etiqueta + " seleccionada en Excel (AutoCAD no conectado).");
+                    return;
+                }
+                var hs = l.SelectMany(x => HandlesDeItem(x))
+                          .Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (hs.Count > 0)
+                {
+                    var dwg = DwgDeCelda(it.Id);
+                    try
+                    {
+                        var r = await Vmx.EnUiResultado(() => lv.IrAObjetosMultiDwg(hs, dwg, forzarCad || Vmx.Pref.ActivarCadAlIr, false));
+                        MostrarAvisoOcultos(r, hs, dwg);
+                        if (r.Ok && !r.HayOcultos && r.Faltan == 0)
+                            Pie(it.Etiqueta + " → " + r.Objetos + " objeto(s) encuadrados en " + (string.IsNullOrEmpty(r.Dibujo) ? "AutoCAD" : r.Dibujo) + ".");
+                    }
+                    catch (Exception ex) { if (forzarCad) Pie("AutoCAD: " + ex.Message); }
+                }
+                else if (forzarCad)
+                {
+                    Pie(it.Etiqueta + " seleccionada en Excel (sin objetos CAD vinculados).");
+                }
             }
         }
 
@@ -330,11 +570,11 @@ namespace VinculosMetradoExcel
             if (lv == null) return hs;
             foreach (var c in lv.Proyecto.Celdas)
             {
-                var kBase = c.Clave.Contains(".") ? c.Clave.Substring(0, c.Clave.LastIndexOf('.')) : c.Clave;
-                if (string.Equals(kBase, clave, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(ClaveBase(c.Clave), clave, StringComparison.OrdinalIgnoreCase))
                 {
                     if (c.Regla?.Handles != null) hs.AddRange(c.Regla.Handles);
                     if (c.Objetos != null) hs.AddRange(c.Objetos.Select(o => o.Handle));
+                    if (lv.Resultados.TryGetValue(c.Clave, out var r) && r?.Handles != null) hs.AddRange(r.Handles);
                 }
             }
             return hs.Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -410,7 +650,7 @@ namespace VinculosMetradoExcel
                 libro.Guardar();
             });
 
-            Vmx.Panel?.Mostrar();
+            Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             ActualizarResumenYLista();
             Pie(l.Count + " celda(s) actualizadas en «" + grupo.Nombre + "».");
         }
@@ -418,10 +658,10 @@ namespace VinculosMetradoExcel
         async Task CrearDesdePartida()
         {
             if (lv == null) { Pie("Abre un libro primero."); return; }
-            if (!lv.Analizado) lv.Analizar(null);
             PartidaXl p = null;
             await Vmx.EnMacro(() =>
             {
+                if (!lv.Analizado) lv.Analizar(null);
                 try
                 {
                     var c = Vmx.App.ActiveCell;
@@ -448,25 +688,36 @@ namespace VinculosMetradoExcel
                     var clave = d.Hoja + "!" + d.Ref;
                     if (!vistos.Add(clave)) continue;
                     string estadoIni = "";
+                    var hs = HandlesDeCelda(clave);
                     int? colorPrev = null;
                     string valTxt = d.Valor.ToString("0.###", CultureInfo.CurrentCulture);
+                    bool esFormulaDerivada = false;
                     if (ws != null)
                     {
                         try
                         {
                             var rng = (Excel.Range)ws.Cells[d.Fila, d.Col];
-                            int pat = Convert.ToInt32(rng.Interior.Pattern);
-                            if (pat != -4142)
+                            // Excluir celdas cuya fórmula solo referencia otras celdas (p. ej. =ROUNDDOWN(J/K,0)+1 o =+J161) y no tienen vínculo CAD
+                            if ((bool)rng.HasFormula)
                             {
-                                int bgr = Convert.ToInt32(rng.Interior.Color);
-                                colorPrev = bgr;
-                                estadoIni = EstadoRevisionMetrado.DesdeBgrExcel(bgr);
+                                var form = rng.Formula as string ?? "";
+                                if (Analizador.Literales(form, false) == null && hs.Count == 0) esFormulaDerivada = true;
                             }
-                            else colorPrev = -1;
+                            if (!esFormulaDerivada)
+                            {
+                                int pat = Convert.ToInt32(rng.Interior.Pattern);
+                                if (pat != -4142)
+                                {
+                                    int bgr = Convert.ToInt32(rng.Interior.Color);
+                                    colorPrev = bgr;
+                                    estadoIni = EstadoRevisionMetrado.DesdeBgrExcel(bgr);
+                                }
+                                else colorPrev = -1;
+                            }
                         }
                         catch { }
                     }
-                    var hs = HandlesDeCelda(clave);
+                    if (esFormulaDerivada) continue;
                     var ultNota = lv.Nota(clave)?.Entradas.LastOrDefault();
                     nuevo.Items.Add(new ItemRevision
                     {
@@ -479,7 +730,7 @@ namespace VinculosMetradoExcel
                 lv.Guardar();
             });
             grupo = nuevo;
-            CargarLibro();
+            await CargarLibroAsync();
             Pie("Grupo «" + nuevo.Nombre + "» creado con " + nuevo.Items.Count + " celdas.");
         }
 
@@ -490,8 +741,8 @@ namespace VinculosMetradoExcel
             {
                 var nom = PedirTexto("Nuevo grupo de revisión", "Nombre del grupo:", "Revisión " + DateTime.Now.ToString("dd-MM"));
                 if (string.IsNullOrWhiteSpace(nom)) return;
-                grupo = new GrupoRevision { Nombre = nom.Trim(), Hoja = lv.Hoja };
-                lv.Internos.GruposRevision.Add(grupo);
+                grupo = new GrupoRevision { Nombre = nom.Trim(), Hoja = libroHoja };
+                await Vmx.EnMacro(() => { lv.Internos.GruposRevision.Add(grupo); });
             }
             int agregadas = 0;
             await Vmx.EnMacro(() =>
@@ -528,52 +779,53 @@ namespace VinculosMetradoExcel
                 }
                 if (agregadas > 0) { grupo.Actualizado = DateTime.Now; lv.Guardar(); }
             });
-            CargarLibro();
+            await CargarLibroAsync();
             Pie(agregadas + " celda(s) agregadas a «" + grupo.Nombre + "».");
         }
 
-        void CrearGrupoVacio()
+        async Task CrearGrupoVacio()
         {
             if (lv == null) return;
             var nom = PedirTexto("Nuevo grupo de revisión", "Nombre del grupo (ej. 504.A - Subestructura):", "504.A - Revisión");
             if (string.IsNullOrWhiteSpace(nom)) return;
-            var nuevo = new GrupoRevision { Nombre = nom.Trim(), Hoja = lv.Hoja };
-            Vmx.EnMacro(() => { lv.Internos.GruposRevision.Add(nuevo); lv.Guardar(); });
+            var nuevo = new GrupoRevision { Nombre = nom.Trim(), Hoja = libroHoja };
+            await Vmx.EnMacro(() => { lv.Internos.GruposRevision.Add(nuevo); lv.Guardar(); });
             grupo = nuevo;
-            CargarLibro();
+            await CargarLibroAsync();
             Pie("Grupo «" + nuevo.Nombre + "» creado.");
         }
 
-        void BorrarGrupo()
+        async Task BorrarGrupo()
         {
             if (lv == null || grupo == null) return;
-            if (MessageBox.Show("¿Eliminar el grupo «" + grupo.Nombre + "»? No cambia los colores que ya tienen las celdas.", "VMX", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "¿Eliminar el grupo «" + grupo.Nombre + "»? No cambia los colores que ya tienen las celdas.", "MLINK", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             var g = grupo;
-            Vmx.EnMacro(() => { lv.Internos.GruposRevision.Remove(g); lv.Guardar(); });
+            await Vmx.EnMacro(() => { lv.Internos.GruposRevision.Remove(g); lv.Guardar(); });
             grupo = null;
-            CargarLibro();
+            await CargarLibroAsync();
             Pie("Grupo eliminado.");
         }
 
-        void QuitarItems()
+        async Task QuitarItems()
         {
             var l = Elegidos();
             if (lv == null || grupo == null || l.Count == 0) return;
             var ids = new HashSet<string>(l.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
-            Vmx.EnMacro(() => { grupo.Items.RemoveAll(x => ids.Contains(x.Id)); grupo.Actualizado = DateTime.Now; lv.Guardar(); });
-            CargarLibro();
+            await Vmx.EnMacro(() => { grupo.Items.RemoveAll(x => ids.Contains(x.Id)); grupo.Actualizado = DateTime.Now; lv.Guardar(); });
+            await CargarLibroAsync();
             Pie(l.Count + " celda(s) quitadas del grupo.");
         }
 
         void ExportarCsv()
         {
             if (lv == null || grupo == null) { Pie("No hay grupo activo."); return; }
-            var dir = Path.GetDirectoryName(lv.Ruta);
+            var dir = Path.GetDirectoryName(libroRuta);
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) dir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var sbNom = new StringBuilder();
             foreach (var ch in grupo.Nombre) sbNom.Append(char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? ch : '_');
-            var ruta = Path.Combine(dir, Path.GetFileNameWithoutExtension(lv.Wb.Name) + "_REV_" + (sbNom.Length > 0 ? sbNom.ToString() : "grupo") + ".csv");
-            File.WriteAllText(ruta, MotorRevision.ExportarCsv(grupo, lv.Wb.Name), new UTF8Encoding(true));
+            var baseNom = string.IsNullOrEmpty(libroNombre) ? "metrado" : Path.GetFileNameWithoutExtension(libroNombre);
+            var ruta = Path.Combine(dir, baseNom + "_REV_" + (sbNom.Length > 0 ? sbNom.ToString() : "grupo") + ".csv");
+            File.WriteAllText(ruta, MotorRevision.ExportarCsv(grupo, libroNombre), new UTF8Encoding(true));
             Pie("Exportado a " + Path.GetFileName(ruta));
         }
 
@@ -584,7 +836,7 @@ namespace VinculosMetradoExcel
                 Title = titulo, Width = 380, SizeToContent = SizeToContent.Height, Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
             };
-            dlg.Resources.MergedDictionaries.Add(Vmx.Recursos);
+            Tema.Llenar(dlg.Resources);
             dlg.SetResourceReference(BackgroundProperty, "Fondo");
             dlg.SetResourceReference(ForegroundProperty, "Texto");
             var sp = new StackPanel { Margin = new Thickness(12) };

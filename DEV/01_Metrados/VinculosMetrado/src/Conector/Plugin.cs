@@ -1,5 +1,5 @@
-﻿// VinculosMetrado.Conector · @version 0.5.0 · @comandos VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
-// Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para la aplicación VinculosMetrado.
+﻿// MLINK CAD (VinculosMetrado.Conector) · @version 0.6.0 · @comandos MLINK, MLINKCELDAS, MLINKAGREGAR, MLINKLIMPIAR, MLINKCONECTOR, MLINKESTADO, MLINKCAMBIOS, MLINKREV, MLINKREVAGREGAR, MLINKREVEXPORTAR, MLINKSEC, MLINKAYUDA, VMT, VMTCELDAS, VMTAGREGAR, VMTLIMPIAR, VMTCONECTOR, VMTVOLCAR, VMTESTADO, VMTCAMBIOS, VMTMARCAR, VMTSEC, VMTSECMARCAR, VMTSECIR, VMTSECEXCEL, VMTSECEXPORTAR, VMTREV, VMTREVAGREGAR, VMTREVMARCAR, VMTREVEXPORTAR, VMTAYUDA · @datos-dwg diccionarios VMT_REVISION y VMT_REVISION_GRUPOS
+// Arranque del conector: API local en localhost (7797 en 2027, 7796 en 2026, 7795 en 2025, 7794 en 2024) para MLINK Excel y la aplicación MLINK.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,7 +17,7 @@ namespace VinculosMetrado
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
 
         /// <summary>Versión completa de la compilación (versión+commit) y su fecha, para identificar exactamente lo instalado.</summary>
         public static string Compilacion
@@ -115,7 +115,7 @@ namespace VinculosMetrado
             {
                 a.Iniciar(puerto);
                 Api = a;
-                Decir("\nVinculosMetrado conector " + Version + " listo en " + a.Url + " · VMT abre la aplicación · VMTAYUDA lista los comandos\n");
+                Decir("\nMLINK CAD (VinculosMetrado) conector " + Version + " listo en " + a.Url + " · MLINK/VMT abre la app · MLINKAYUDA lista los comandos\n");
             }
             catch (System.Exception ex)
             {
@@ -127,36 +127,41 @@ namespace VinculosMetrado
         {
             a.Ruta("/health", _ => AcadThread.Run(Acciones.Info, 10000, false));
             a.Ruta("/api/estado", _ => AcadThread.Run(Acciones.Info, 10000, false));
+            a.Ruta("/api/dibujos", _ => AcadThread.Run(Acciones.DibujosAbiertos, 10000, false));
+            a.Ruta("/api/abrir", b => { var ruta = ApiServidor.Str(b, "ruta"); Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.AbrirDibujo(ruta), 60000); });
             Secciones.Rutas(a);
-            a.Ruta("/api/contexto", _ => AcadThread.Leer(Contexto, 120000));
+            a.Ruta("/api/contexto", b => { var dib = ApiServidor.Str(b, "dibujo"); return AcadThread.Leer(() => Contexto(dib), 120000); });
             a.Ruta("/api/objetos", b =>
             {
+                var dib = ApiServidor.Str(b, "dibujo");
                 var capas = Patron.Compilar(ApiServidor.Str(b, "capas"));
                 var tipos = new HashSet<string>(ApiServidor.Lista(b, "tipos"), StringComparer.OrdinalIgnoreCase);
                 int max = int.TryParse(ApiServidor.Str(b, "max"), out int m) ? m : 20000;
                 return AcadThread.Leer(() =>
                 {
-                    var l = Todos().Where(c => (capas == null || capas(c.Capa)) && (tipos.Count == 0 || tipos.Contains(c.Tipo))).ToList();
+                    var l = Todos(dib).Where(c => (capas == null || capas(c.Capa)) && (tipos.Count == 0 || tipos.Contains(c.Tipo))).ToList();
                     return new { total = l.Count, objetos = l.Take(max) };
                 }, 120000);
             });
             a.Ruta("/api/propiedades", b =>
             {
                 // propiedades de unos objetos (para elegir cuál usar como medida)
+                var dib = ApiServidor.Str(b, "dibujo");
                 var hs = new HashSet<string>(ApiServidor.Lista(b, "handles"), StringComparer.OrdinalIgnoreCase);
                 return AcadThread.Leer(() =>
                 {
-                    var l = Todos().Where(c => hs.Contains(c.Handle)).ToList();
+                    var l = Todos(dib).Where(c => hs.Contains(c.Handle)).ToList();
                     return new { objetos = l.Select(c => new { handle = c.Handle, clase = c.Clase, propiedades = c.Propiedades }).ToList() };
                 }, 120000);
             });
             a.Ruta("/api/clases", b =>
             {
                 // objetos del dibujo agrupados por clase DXF con las propiedades que tiene cada una
+                var dib = ApiServidor.Str(b, "dibujo");
                 var capas = Patron.Compilar(ApiServidor.Str(b, "capas"));
                 return AcadThread.Leer(() =>
                 {
-                    var l = Todos().Where(c => capas == null || capas(c.Capa)).ToList();
+                    var l = Todos(dib).Where(c => capas == null || capas(c.Capa)).ToList();
                     return l.GroupBy(c => c.Clase, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => new
                     {
                         clase = g.Key, nombre = ClasesCad.Nombre(g.Key), tipo = g.First().Tipo, objetos = g.Count(),
@@ -170,7 +175,8 @@ namespace VinculosMetrado
             });
             a.Ruta("/api/evaluar", b =>
             {
-                // { "reglas": [ { "clave": "M. PTE 05!F104", "regla": {...}, "medida": "Volumen", "factor": 1 } ], "detalle": true }
+                // { "dibujo": "opcional.dwg", "reglas": [ { "clave": "M. PTE 05!F104", "regla": {...}, "medida": "Volumen", "factor": 1 } ], "detalle": true }
+                var dib = ApiServidor.Str(b, "dibujo");
                 var items = new List<(string clave, Regla r, Medida def)>();
                 var cfg = new Config();
                 if (b.TryGetProperty("config", out var jc)) cfg = jc.Deserialize<Config>(ApiServidor.Json) ?? cfg;
@@ -182,26 +188,36 @@ namespace VinculosMetrado
                         items.Add((ApiServidor.Str(x, "clave") ?? "", r, def));
                     }
                 bool detalle = ApiServidor.Str(b, "detalle") == "true";
-                return AcadThread.Leer(() => Evaluar(items, cfg, detalle), 180000);
+                return AcadThread.Leer(() => Evaluar(items, cfg, detalle, dib), 180000);
             });
             // ir, designar, zona y resaltar necesitan a AutoCAD libre: con un cuadro de diálogo o un comando abierto se responde
             // al momento con el motivo (409) en lugar de quedar esperando hasta el tiempo de espera
-            a.Ruta("/api/ir", b => { var hs = ApiServidor.Lista(b, "handles"); var sel = ApiServidor.Str(b, "seleccionar", "true") != "false"; Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.Ir(hs, sel), 20000); });
+            a.Ruta("/api/ir", b =>
+            {
+                var hs = ApiServidor.Lista(b, "handles");
+                var sel = ApiServidor.Str(b, "seleccionar", "true") != "false";
+                var dib = ApiServidor.Str(b, "dibujo");
+                var mostrarOcultos = ApiServidor.Str(b, "mostrarOcultos", "false") == "true";
+                Bloqueo.Comprobar();
+                return AcadThread.Run(() => Acciones.Ir(hs, sel, dib, mostrarOcultos), 20000);
+            });
             a.Ruta("/api/seleccion", _ => AcadThread.Run(Acciones.Seleccion, 10000, false));
             a.Ruta("/api/designar", b => { var m = ApiServidor.Str(b, "mensaje"); Bloqueo.Comprobar(); return AcadThread.Run(() => Acciones.Designar(m), 600000); });
             a.Ruta("/api/zona", _ => { Bloqueo.Comprobar(); return AcadThread.Run(Acciones.Zona, 600000); });
             a.Ruta("/api/cancelar", _ => Bloqueo.Cancelar());
             a.Ruta("/api/resaltar", b =>
             {
+                var dib = ApiServidor.Str(b, "dibujo");
                 var mapa = new Dictionary<string, short>(StringComparer.OrdinalIgnoreCase);
                 if (b.TryGetProperty("mapa", out var jm) && jm.ValueKind == JsonValueKind.Object)
                     foreach (var p in jm.EnumerateObject()) if (p.Value.TryGetInt16(out short c)) mapa[p.Name] = c;
                 Bloqueo.Comprobar();
-                return AcadThread.Run(() =>
+                return AcadThread.Run<object>(() =>
                 {
-                    var doc = AcCore.DocumentManager.MdiActiveDocument;
-                    Resaltado.Poner(doc?.Database, mapa);
-                    try { doc?.Editor.Regen(); } catch { }
+                    var doc = string.IsNullOrWhiteSpace(dib) ? AcCore.DocumentManager.MdiActiveDocument : Acciones.ResolverDoc(dib);
+                    if (doc == null) return new { objetos = 0, dibujoNoAbierto = true };
+                    Resaltado.Poner(doc.Database, mapa);
+                    try { doc.Editor.Regen(); } catch { }
                     return new { objetos = mapa.Count };
                 });
             });
@@ -211,10 +227,10 @@ namespace VinculosMetrado
         static readonly Dictionary<Autodesk.AutoCAD.DatabaseServices.Database, (long version, List<Candidato> objetos)> leidos =
             new Dictionary<Autodesk.AutoCAD.DatabaseServices.Database, (long, List<Candidato>)>();
 
-        /// <summary>Todos los objetos del dibujo activo (en caché hasta que el dibujo cambie). Solo en el hilo de AutoCAD.</summary>
-        internal static List<Candidato> Todos()
+        /// <summary>Todos los objetos del dibujo indicado (o el activo si dibujo es vacío), en caché hasta que cambie. Solo en el hilo de AutoCAD.</summary>
+        internal static List<Candidato> Todos(string dibujo = null)
         {
-            var db = Db();
+            var db = Db(dibujo);
             long v = System.Threading.Interlocked.Read(ref Vigilante.Cambios);
             if (Vigilante.Activo && leidos.TryGetValue(db, out var c) && c.version == v) return c.objetos;
             var sw = Stopwatch.StartNew();
@@ -225,21 +241,27 @@ namespace VinculosMetrado
             return l;
         }
 
-        static Autodesk.AutoCAD.DatabaseServices.Database Db() =>
-            AcCore.DocumentManager.MdiActiveDocument?.Database ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
+        static Autodesk.AutoCAD.DatabaseServices.Database Db(string dibujo = null)
+        {
+            if (string.IsNullOrWhiteSpace(dibujo))
+                return AcCore.DocumentManager.MdiActiveDocument?.Database ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
+            var doc = Acciones.ResolverDoc(dibujo);
+            if (doc == null) throw new InvalidOperationException("El dibujo «" + Path.GetFileName(dibujo) + "» no está abierto en AutoCAD.");
+            return doc.Database;
+        }
 
         /// <summary>Capas, bloques, layouts y textos del dibujo: lo que el motor usa para proponer reglas.</summary>
-        static object Contexto()
+        static object Contexto(string dibujo = null)
         {
-            var basico = Acciones.Capas();
-            var textos = Todos().Where(c => c.Tipo == Tipos_.Texto && !string.IsNullOrWhiteSpace(c.Texto))
+            var basico = Acciones.Capas(dibujo);
+            var textos = Todos(dibujo).Where(c => c.Tipo == Tipos_.Texto && !string.IsNullOrWhiteSpace(c.Texto))
                                .Select(c => c.Texto.Trim()).Where(t => t.Length > 2 && t.Length < 120).Distinct().Take(5000).ToList();
             return new { basico, textos };
         }
 
-        static object Evaluar(List<(string clave, Regla r, Medida def)> items, Config cfg, bool detalle)
+        static object Evaluar(List<(string clave, Regla r, Medida def)> items, Config cfg, bool detalle, string dibujo = null)
         {
-            var todos = Todos();
+            var todos = Todos(dibujo);
             var textos = todos.Where(c => c.Tipo == Tipos_.Texto && !string.IsNullOrEmpty(c.Texto)).ToList();
             IEnumerable<Candidato> Cerca(double x, double y, double r) => textos.Where(t => Math.Abs(t.X - x) <= r && Math.Abs(t.Y - y) <= r);
             var res = new List<object>();
@@ -267,6 +289,7 @@ namespace VinculosMetrado
 
     public sealed class Comandos
     {
+        [CommandMethod("MLINK", CommandFlags.Modal)]
         [CommandMethod("VMT", CommandFlags.Modal)]
         public void Abrir()
         {
@@ -279,6 +302,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Objetos → celdas: la aplicación muestra qué celdas usan los objetos designados.</summary>
+        [CommandMethod("MLINKCELDAS", CommandFlags.Modal | CommandFlags.UsePickSet)]
         [CommandMethod("VMTCELDAS", CommandFlags.Modal | CommandFlags.UsePickSet)]
         public void Celdas()
         {
@@ -287,6 +311,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Agrega los objetos designados como fuente de la celda abierta en la aplicación.</summary>
+        [CommandMethod("MLINKAGREGAR", CommandFlags.Modal | CommandFlags.UsePickSet)]
         [CommandMethod("VMTAGREGAR", CommandFlags.Modal | CommandFlags.UsePickSet)]
         public void Agregar()
         {
@@ -294,6 +319,7 @@ namespace VinculosMetrado
             if (hs != null) Enviar("agregar", hs);
         }
 
+        [CommandMethod("MLINKLIMPIAR", CommandFlags.Modal)]
         [CommandMethod("VMTLIMPIAR", CommandFlags.Modal)]
         public void Limpiar()
         {
@@ -389,6 +415,7 @@ namespace VinculosMetrado
             return 7791;
         }
 
+        [CommandMethod("MLINKCONECTOR", CommandFlags.Modal)]
         [CommandMethod("VMTCONECTOR", CommandFlags.Modal)]
         public void Estado()
         {
@@ -447,6 +474,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Marca a mano el estado de revisión de los objetos designados.</summary>
+        [CommandMethod("MLINKESTADO", CommandFlags.Modal | CommandFlags.UsePickSet)]
         [CommandMethod("VMTESTADO", CommandFlags.Modal | CommandFlags.UsePickSet)]
         public void EstadoObjeto()
         {
@@ -465,6 +493,7 @@ namespace VinculosMetrado
         }
 
         /// <summary>Modo de los cambios en objetos vinculados desde la línea de comandos.</summary>
+        [CommandMethod("MLINKCAMBIOS", CommandFlags.Modal)]
         [CommandMethod("VMTCAMBIOS", CommandFlags.Modal)]
         public void Cambios()
         {
@@ -482,24 +511,19 @@ namespace VinculosMetrado
             Plugin.Decir("\nCambios en objetos vinculados: " + (Vigilante.Pref.ConConfirmacion ? "con confirmación" : "desactivado") + ".\n");
         }
 
+        [CommandMethod("MLINKAYUDA", CommandFlags.Modal)]
         [CommandMethod("VMTAYUDA", CommandFlags.Modal)]
-        public void Ayuda() => Plugin.Decir("\n--- VinculosMetrado " + Plugin.Version + " ---" +
-            "\nVMT          Abre la aplicación VinculosMetrado" +
-            "\nVMTCELDAS    Objetos → celdas: la aplicación muestra qué celdas usan los objetos designados" +
-            "\nVMTAGREGAR   Agrega los objetos designados como fuente de la celda abierta en la aplicación" +
-            "\nVMTLIMPIAR   Quita el resaltado de objetos" +
-            "\nVMTCONECTOR  Estado del conector (lo reinicia si está detenido)" +
-            "\nVMTVOLCAR    Vuelca a %TEMP% los objetos que lee el conector (revisión)" +
-            "\nVMTESTADO    Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel" +
-            "\nVMTCAMBIOS   Al editar objetos vinculados: preguntar (Con confirmación) o no hacer nada (Desactivado)" +
-            "\nVMTSEC       Paleta de secciones: recorrer, marcar estado y comentar" +
-            "\nVMTSECMARCAR Marca el estado de las secciones designadas" +
-            "\nVMTSECIR     Encuadra una sección por su nombre" +
-            "\nVMTSECEXCEL  Va a la fila de la sección en el reporte abierto en Excel" +
-            "\nVMTSECEXPORTAR  Guarda las marcas en <dibujo>_REVISION.csv" +
-            "\nVMTREV       Paleta de revisión por grupos de elementos de metrado (coloreado visual no destructivo)" +
-            "\nVMTREVAGREGAR   Agrega los objetos designados al grupo de revisión activo" +
-            "\nVMTREVEXPORTAR  Exporta el grupo de revisión activo a CSV" +
-            "\nVMTAYUDA     Esta lista\n");
+        public void Ayuda() => Plugin.Decir("\n--- MLINK CAD (VinculosMetrado) " + Plugin.Version + " ---" +
+            "\nMLINK / VMT          Abre la aplicación MLINK" +
+            "\nMLINKCELDAS / VMTCELDAS    Objetos → celdas en Excel / MLINK" +
+            "\nMLINKAGREGAR / VMTAGREGAR  Agrega los objetos designados a la celda activa" +
+            "\nMLINKLIMPIAR / VMTLIMPIAR  Quita el resaltado de objetos" +
+            "\nMLINKCONECTOR / VMTCONECTOR Estado del conector (soporte Multi-DWG)" +
+            "\nVMTVOLCAR                  Vuelca a %TEMP% los objetos leídos por el conector" +
+            "\nMLINKESTADO / VMTESTADO    Marca los objetos designados (Aprobado/Pendiente/Actualizado)" +
+            "\nMLINKCAMBIOS / VMTCAMBIOS  Modo confirmación al editar objetos vinculados" +
+            "\nMLINKSEC / VMTSEC          Paleta de revisión por secciones" +
+            "\nMLINKREV / VMTREV          Paleta de revisión por grupos de elementos (doble clic + aviso ocultos)" +
+            "\nMLINKAYUDA / VMTAYUDA      Esta lista\n");
     }
 }

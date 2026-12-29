@@ -59,13 +59,14 @@ namespace VinculosMetradoExcel
             }
             finally { try { File.Delete(tmp); } catch { } }
 
+            var perfil = PerfilesMetrado.PorId(Internos.PerfilId);
             string activa = null;
             try { activa = ((Excel.Worksheet)Wb.ActiveSheet).Name; } catch { }
-            if (hoja == null && activa != null && Libro.NombresHojas.Contains(activa) && Analizador.Analizar(Libro.Hoja(activa), Libro).Count > 0) hoja = activa;
+            if (hoja == null && activa != null && Libro.NombresHojas.Contains(activa) && Analizador.Analizar(Libro.Hoja(activa), Libro, perfil, Internos.PartidasManuales).Count > 0) hoja = activa;
             Hoja = hoja ?? (Libro.NombresHojas.Contains(Proyecto.Hoja) ? Proyecto.Hoja : Analizador.HojaPorDefecto(Libro.NombresHojas));
             CargarCatalogo();
 
-            Partidas = Analizador.Analizar(Libro.Hoja(Hoja), Libro);
+            Partidas = Analizador.Analizar(Libro.Hoja(Hoja), Libro, perfil, Internos.PartidasManuales);
             Datos.Clear();
             foreach (var d in Partidas.SelectMany(p => p.Datos)) Datos[d.Clave] = d;
             var (_, movidos, huerfanos) = Proyecto.Unir(Datos.Values);
@@ -430,22 +431,141 @@ namespace VinculosMetradoExcel
             var lista = datos.Select(d => (d, c: Celda(d))).Where(x => x.c != null).ToList();
             if (lista.Count == 0) return 0;
             if (detalle) await Cad.Vivo();          // dibujo activo al día antes de guardar fichas
-            var res = await Cad.Evaluar(lista.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), Cfg, detalle, segundos);
-            // con otro DWG abierto se mide en vivo, pero lo guardado (último valor y fichas) no se toca (VMX-07)
-            bool mismo = DwgCoincide;
-            var dwg = Path.GetFileName(Cad.Dibujo ?? "");
-            bool cambio = false;
-            foreach (var r in res)
+            var dwgActivo = Path.GetFileName(Cad.Dibujo ?? "");
+            var abiertos = await Cad.Dibujos();
+
+            // Agrupar por dibujo fuente efectivo (soporte Multi-DWG)
+            var grupos = lista.GroupBy(x =>
             {
-                Resultados[r.Clave] = r;
-                var c = Proyecto.Celda(r.Clave);
-                if (c == null || !mismo) continue;
-                c.UltimoValor = r.Valor;
-                if (r.Detalle != null)
-                    cambio |= c.ActualizarFichas(r.Detalle.Select(FichaDe), r.Handles.Concat(c.Regla.Handles ?? new List<string>()).ToList(), dwg);
+                var rDwg = x.c.Regla?.Dwg;
+                if (string.IsNullOrWhiteSpace(rDwg)) return "";
+                return Proyecto.DwgEfectivo(x.c);
+            }, StringComparer.OrdinalIgnoreCase).ToList();
+
+            int total = 0;
+            bool cambio = false;
+            foreach (var g in grupos)
+            {
+                var dwgGrupo = g.Key;
+                string paramDibujo = null;
+                bool mismo;
+                string dwgParaFicha;
+
+                if (string.IsNullOrEmpty(dwgGrupo))
+                {
+                    mismo = DwgCoincide;
+                    dwgParaFicha = dwgActivo;
+                }
+                else
+                {
+                    var abierto = abiertos.FirstOrDefault(a => string.Equals(a.Nombre, dwgGrupo, StringComparison.OrdinalIgnoreCase)
+                                                            || string.Equals(Path.GetFileNameWithoutExtension(a.Nombre), Path.GetFileNameWithoutExtension(dwgGrupo), StringComparison.OrdinalIgnoreCase));
+                    if (abierto == null) continue;   // ese DWG secundario no está abierto ahora; no sobrescribe lo guardado
+                    paramDibujo = abierto.Nombre;
+                    mismo = true;
+                    dwgParaFicha = abierto.Nombre;
+                }
+
+                // Factor de unidades específico de la fuente si fue configurado
+                var cfgEval = Cfg;
+                var fFuente = !string.IsNullOrEmpty(dwgGrupo) ? Proyecto.Fuente(dwgGrupo) : null;
+                if (fFuente != null && fFuente.Factor > 0 && Math.Abs(fFuente.Factor - Cfg.Factor) > 1e-9)
+                    cfgEval = new Config { Factor = fFuente.Factor, TolAbs = Cfg.TolAbs, TolRel = Cfg.TolRel, RadioTextos = Cfg.RadioTextos, TolPosicion = Cfg.TolPosicion };
+
+                var res = await Cad.Evaluar(g.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), cfgEval, detalle, segundos, paramDibujo);
+                total += res.Count;
+                foreach (var r in res)
+                {
+                    Resultados[r.Clave] = r;
+                    var c = Proyecto.Celda(r.Clave);
+                    if (c == null || !mismo) continue;
+                    c.UltimoValor = r.Valor;
+                    if (r.Detalle != null)
+                        cambio |= c.ActualizarFichas(r.Detalle.Select(FichaDe), r.Handles.Concat(c.Regla.Handles ?? new List<string>()).ToList(), dwgParaFicha);
+                }
             }
             if (cambio) { try { Guardar(); } catch (Exception ex) { Registro.Log("guardar fichas: " + ex.Message); } }
-            return res.Count;
+            return total;
+        }
+
+        /// <summary>
+        /// Lleva a los objetos en AutoCAD soportando Multi-DWG y diagnóstico de ocultos.
+        /// Si el DWG del vínculo no está abierto, pregunta al usuario si desea abrirlo antes de saltar.
+        /// </summary>
+        public async Task<ResultadoIrCad> IrAObjetosMultiDwg(List<string> handles, string dibujoObjetivo = null, bool traer = true, bool mostrarOcultos = false)
+        {
+            if (handles == null || handles.Count == 0)
+                return new ResultadoIrCad { Ok = false, Mensaje = "La celda no tiene objetos vinculados." };
+            if (!Cad.Conectado)
+                return new ResultadoIrCad { Ok = false, Mensaje = "No hay conexión con AutoCAD / Civil 3D." };
+
+            string target = string.IsNullOrWhiteSpace(dibujoObjetivo) ? null : dibujoObjetivo.Trim();
+            if (!string.IsNullOrEmpty(target))
+            {
+                var nomTarget = Path.GetFileName(target);
+                var abiertos = await Cad.Dibujos();
+                bool yaAbierto = abiertos.Any(a =>
+                    string.Equals(a.Nombre, nomTarget, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(a.Ruta, target, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(Path.GetFileNameWithoutExtension(a.Nombre), Path.GetFileNameWithoutExtension(nomTarget), StringComparison.OrdinalIgnoreCase));
+
+                if (!yaAbierto)
+                {
+                    // Buscar si está abierto en otra instancia de AutoCAD / Civil 3D (puertos 7794-7797)
+                    var otro = await ClienteCad.BuscarDibujoEnInstancias(target);
+                    if (otro != null)
+                    {
+                        await Cad.Conectar(otro.Value.puerto);
+                        yaAbierto = true;
+                        target = otro.Value.dibujo.Nombre;
+                    }
+                }
+
+                if (!yaAbierto && traer)
+                {
+                    // Preguntar al usuario antes de abrir un DWG cerrado (opción elegida por el usuario)
+                    var fuente = Proyecto.Fuente(target);
+                    string rutaAbrir = fuente?.Ruta;
+                    if (string.IsNullOrWhiteSpace(rutaAbrir) || !File.Exists(rutaAbrir))
+                    {
+                        var dirExcel = Path.GetDirectoryName(Ruta) ?? "";
+                        var cand = Path.Combine(dirExcel, nomTarget);
+                        if (File.Exists(cand)) rutaAbrir = cand;
+                    }
+                    var resp = System.Windows.MessageBox.Show(
+                        "El vínculo pertenece al archivo:\n\n  " + nomTarget + "\n\nEste dibujo no está abierto actualmente en AutoCAD. ¿Deseas abrirlo ahora?",
+                        "MLINK · Multi-DWG", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+                    if (resp != System.Windows.MessageBoxResult.Yes)
+                        return new ResultadoIrCad { Ok = false, DibujoNoAbierto = true, Dibujo = nomTarget, Mensaje = "Se canceló la apertura de «" + nomTarget + "»." };
+
+                    if (string.IsNullOrWhiteSpace(rutaAbrir) || !File.Exists(rutaAbrir))
+                    {
+                        var ofd = new Microsoft.Win32.OpenFileDialog
+                        {
+                            Title = "Ubicar archivo DWG: " + nomTarget,
+                            Filter = "Dibujos AutoCAD (*.dwg)|*.dwg|Todos (*.*)|*.*",
+                            FileName = nomTarget,
+                            InitialDirectory = Directory.Exists(Path.GetDirectoryName(Ruta) ?? "") ? Path.GetDirectoryName(Ruta) : "",
+                        };
+                        if (ofd.ShowDialog() != true)
+                            return new ResultadoIrCad { Ok = false, DibujoNoAbierto = true, Dibujo = nomTarget, Mensaje = "No se seleccionó el archivo «" + nomTarget + "»." };
+                        rutaAbrir = ofd.FileName;
+                    }
+                    Proyecto.RegistrarFuente(rutaAbrir);
+                    Guardar();
+                    var jAb = await Cad.AbrirDibujo(rutaAbrir);
+                    if (jAb.TryGetProperty("ok", out var okAb) && okAb.ValueKind != JsonValueKind.True)
+                        return new ResultadoIrCad { Ok = false, Dibujo = nomTarget, Mensaje = jAb.TryGetProperty("mensaje", out var m) ? m.GetString() : "No se pudo abrir el dibujo." };
+                    target = Path.GetFileName(rutaAbrir);
+                }
+                else if (!yaAbierto && !traer)
+                {
+                    return new ResultadoIrCad { Ok = false, DibujoNoAbierto = true, Dibujo = nomTarget, Mensaje = "El dibujo «" + nomTarget + "» no está abierto en AutoCAD." };
+                }
+            }
+
+            var j = await Cad.Ir(handles, traer, target, mostrarOcultos);
+            return ResultadoIrCad.De(j);
         }
 
         /// <summary>Ficha de un objeto a partir del detalle que devuelve el conector.</summary>

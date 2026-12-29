@@ -222,9 +222,11 @@ namespace VinculosMetrado
 
             VirtualizingPanel.SetIsVirtualizing(lista, true);
             lista.SelectionChanged += (s, e) => { if (!cargando) { Detalle(); if (lista.SelectedItems.Count == 1) IrA(); } };
+            lista.MouseDoubleClick += (s, e) => { if (!cargando && lista.SelectedItems.Count == 1) IrA(); };
+            lista.KeyDown += (s, e) => { if (!cargando && e.Key == Key.Enter && lista.SelectedItems.Count == 1) { IrA(); e.Handled = true; } };
             Poner(lista, new GridLength(1, GridUnitType.Star));
 
-            Poner(Botones(("◀ Anterior", () => Mover(-1), "Sección anterior de la lista"), ("Siguiente ▶", () => Mover(1), "Sección siguiente de la lista"), ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
+            Poner(Botones(("◀ Ant.", () => Mover(-1), "Sección anterior de la lista"), ("◎ Ir", IrA, "Encuadrar la sección elegida (funciona también sobre la misma fila)"), ("Sig. ▶", () => Mover(1), "Sección siguiente de la lista"), ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
             Poner(tDetalle, GridLength.Auto);
             tComentario.TextChanged += (s, e) => { if (!cargando) comentarioEditado = true; };
             Poner(tComentario, GridLength.Auto);

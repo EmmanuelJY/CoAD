@@ -59,6 +59,59 @@ namespace VinculosMetrado
         }
     }
 
+    /// <summary>Dibujo abierto en una instancia de AutoCAD (de /api/dibujos, Multi-DWG).</summary>
+    public sealed class DibujoAbierto
+    {
+        public string Nombre { get; set; } = "";
+        public string Ruta { get; set; } = "";
+        public bool Activo { get; set; }
+        public string Insunits { get; set; } = "";
+        public double FactorSugerido { get; set; } = 1.0;
+        public int Puerto { get; set; }
+    }
+
+    /// <summary>Resultado detallado de /api/ir incluyendo diagnóstico de elementos ocultos (HIDEOBJECTS / capas) o dibujo no abierto.</summary>
+    public sealed class ResultadoIrCad
+    {
+        public bool Ok { get; set; }
+        public bool DibujoNoAbierto { get; set; }
+        public string Dibujo { get; set; } = "";
+        public string Espacio { get; set; } = "";
+        public int Objetos { get; set; }
+        public int Faltan { get; set; }
+        public bool HayOcultos { get; set; }
+        public string Advertencia { get; set; } = "";
+        public string Mensaje { get; set; } = "";
+        public List<string> Borrados { get; set; } = new List<string>();
+        public List<string> OcultosHide { get; set; } = new List<string>();
+        public List<string> CapasApagadas { get; set; } = new List<string>();
+        public List<string> CapasInutilizadas { get; set; } = new List<string>();
+
+        public static ResultadoIrCad De(JsonElement j)
+        {
+            var r = new ResultadoIrCad();
+            if (j.ValueKind != JsonValueKind.Object) return r;
+            if (j.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True) r.Ok = true;
+            if (j.TryGetProperty("dibujoNoAbierto", out var dna) && dna.ValueKind == JsonValueKind.True) r.DibujoNoAbierto = true;
+            if (j.TryGetProperty("hayOcultos", out var ho) && ho.ValueKind == JsonValueKind.True) r.HayOcultos = true;
+            if (j.TryGetProperty("dibujo", out var d) && d.ValueKind == JsonValueKind.String) r.Dibujo = d.GetString() ?? "";
+            if (j.TryGetProperty("espacio", out var es) && es.ValueKind == JsonValueKind.String) r.Espacio = es.GetString() ?? "";
+            if (j.TryGetProperty("advertencia", out var av) && av.ValueKind == JsonValueKind.String) r.Advertencia = av.GetString() ?? "";
+            if (j.TryGetProperty("mensaje", out var ms) && ms.ValueKind == JsonValueKind.String) r.Mensaje = ms.GetString() ?? "";
+            if (j.TryGetProperty("objetos", out var ob) && ob.TryGetInt32(out int nob)) r.Objetos = nob;
+            if (j.TryGetProperty("faltan", out var fa) && fa.TryGetInt32(out int nfa)) r.Faltan = nfa;
+            List<string> LeerLista(string k) =>
+                j.TryGetProperty(k, out var a) && a.ValueKind == JsonValueKind.Array
+                    ? a.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()).ToList()
+                    : new List<string>();
+            r.Borrados = LeerLista("borrados");
+            r.OcultosHide = LeerLista("ocultosHide");
+            r.CapasApagadas = LeerLista("capasApagadas");
+            r.CapasInutilizadas = LeerLista("capasInutilizadas");
+            return r;
+        }
+    }
+
     public sealed class ClienteCad
     {
         public static readonly int[] Puertos = { 7797, 7796, 7795, 7794 };
@@ -234,9 +287,65 @@ namespace VinculosMetrado
             return s;
         }
 
-        public async Task<List<ResultadoEval>> Evaluar(IEnumerable<(string clave, Regla regla, Medida medida)> reglas, Config cfg, bool detalle = false, int segundos = 0)
+        /// <summary>Lista todos los dibujos abiertos en el AutoCAD conectado (Multi-DWG).</summary>
+        public async Task<List<DibujoAbierto>> Dibujos()
         {
-            var cuerpo = new { config = cfg, detalle = detalle ? "true" : "false", reglas = reglas.Select(x => new { clave = x.clave, regla = x.regla, medida = x.medida.ToString() }).ToList() };
+            if (!Conectado) return new List<DibujoAbierto>();
+            try
+            {
+                var j = await Get("/api/dibujos", 8);
+                var lista = j.TryGetProperty("dibujos", out var d) ? d.Deserialize<List<DibujoAbierto>>(Json) ?? new List<DibujoAbierto>() : new List<DibujoAbierto>();
+                foreach (var x in lista) x.Puerto = Puerto;
+                return lista;
+            }
+            catch
+            {
+                // Conector anterior sin /api/dibujos: devolver al menos el dibujo activo
+                return string.IsNullOrEmpty(Dibujo) ? new List<DibujoAbierto>() : new List<DibujoAbierto> { new DibujoAbierto { Nombre = System.IO.Path.GetFileName(Dibujo), Ruta = Dibujo, Activo = true, FactorSugerido = FactorSugerido, Puerto = Puerto } };
+            }
+        }
+
+        /// <summary>Busca en todas las instancias activas de AutoCAD (puertos 7794-7797) si el dibujo indicado ya está abierto.</summary>
+        public static async Task<(int puerto, DibujoAbierto dibujo)?> BuscarDibujoEnInstancias(string nombreORuta)
+        {
+            if (string.IsNullOrWhiteSpace(nombreORuta)) return null;
+            var buscado = nombreORuta.Trim();
+            var nombre = System.IO.Path.GetFileName(buscado);
+            var sinExt = System.IO.Path.GetFileNameWithoutExtension(buscado);
+            using (var h = new HttpClient { Timeout = TimeSpan.FromSeconds(3) })
+            {
+                foreach (var p in Puertos)
+                {
+                    try
+                    {
+                        var j = JsonDocument.Parse(await h.GetStringAsync("http://localhost:" + p + "/api/dibujos")).RootElement;
+                        if (!j.TryGetProperty("dibujos", out var d)) continue;
+                        var lista = d.Deserialize<List<DibujoAbierto>>(Json) ?? new List<DibujoAbierto>();
+                        var hit = lista.FirstOrDefault(x =>
+                            string.Equals(x.Ruta, buscado, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(x.Nombre, nombre, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(System.IO.Path.GetFileNameWithoutExtension(x.Nombre), sinExt, StringComparison.OrdinalIgnoreCase));
+                        if (hit != null) { hit.Puerto = p; return (p, hit); }
+                    }
+                    catch { }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Abre un archivo DWG en el AutoCAD conectado (tras confirmación del usuario en modo Multi-DWG).</summary>
+        public async Task<JsonElement> AbrirDibujo(string ruta)
+        {
+            ComprobarLibre();
+            var j = await Post("/api/abrir", new { ruta }, 60);
+            LeerHwnd(j);
+            if (j.TryGetProperty("dibujo", out var d) && d.ValueKind == JsonValueKind.String) Dibujo = d.GetString() ?? Dibujo;
+            return j;
+        }
+
+        public async Task<List<ResultadoEval>> Evaluar(IEnumerable<(string clave, Regla regla, Medida medida)> reglas, Config cfg, bool detalle = false, int segundos = 0, string dibujo = null)
+        {
+            var cuerpo = new { dibujo = string.IsNullOrWhiteSpace(dibujo) ? null : dibujo, config = cfg, detalle = detalle ? "true" : "false", reglas = reglas.Select(x => new { clave = x.clave, regla = x.regla, medida = x.medida.ToString() }).ToList() };
             var j = await Post("/api/evaluar", cuerpo, segundos);
             return j.GetProperty("resultados").Deserialize<List<ResultadoEval>>(Json);
         }
@@ -253,15 +362,19 @@ namespace VinculosMetrado
         /// <summary>Al traer AutoCAD al frente, llevar el cursor al centro de su ventana.</summary>
         public bool CentrarCursor { get; set; } = true;
 
-        /// <summary>Selecciona y encuadra los objetos en AutoCAD. Con traer=true, AutoCAD pasa a ser la ventana activa y el cursor va a su centro.</summary>
-        public async Task<JsonElement> Ir(IEnumerable<string> handles, bool traer = true)
+        /// <summary>Selecciona y encuadra los objetos en AutoCAD (soporta Multi-DWG y mostrarOcultos). Con traer=true, AutoCAD pasa a ser la ventana activa.</summary>
+        public async Task<JsonElement> Ir(IEnumerable<string> handles, bool traer = true, string dibujo = null, bool mostrarOcultos = false)
         {
-            // se trae AutoCAD antes del pedido (mientras quien llama aún está en primer plano, que es cuando Windows lo permite)
-            // y el encuadre se ve al momento; si aún no se conocía la ventana, se trae con la que devuelve la respuesta
             ComprobarLibre();
             traer = traer && ActivarAlIr;
             bool traido = traer && TraerCad();
-            var j = await Post("/api/ir", new { handles = handles.ToList(), seleccionar = SeleccionarAlIr ? "true" : "false" }, 30);
+            var j = await Post("/api/ir", new
+            {
+                handles = handles.ToList(),
+                seleccionar = SeleccionarAlIr ? "true" : "false",
+                dibujo = string.IsNullOrWhiteSpace(dibujo) ? null : dibujo,
+                mostrarOcultos = mostrarOcultos ? "true" : "false",
+            }, 30);
             LeerHwnd(j);
             if (traer && !traido) TraerCad();
             return j;
@@ -276,12 +389,17 @@ namespace VinculosMetrado
             if (j.ValueKind == JsonValueKind.Object && j.TryGetProperty("hwnd", out var h) && h.TryGetInt64(out long n) && n != 0) Hwnd = n;
         }
 
-        public async Task<JsonElement> Resaltar(Dictionary<string, short> mapa) { ComprobarLibre(); return await Post("/api/resaltar", new { mapa }, 30); }
-        public Task<JsonElement> Contexto() => Get("/api/contexto");
-
-        public async Task<List<ClaseDibujo>> Clases(string capas)
+        public async Task<JsonElement> Resaltar(Dictionary<string, short> mapa, string dibujo = null)
         {
-            var j = await Post("/api/clases", new { capas });
+            ComprobarLibre();
+            return await Post("/api/resaltar", new { mapa, dibujo = string.IsNullOrWhiteSpace(dibujo) ? null : dibujo }, 30);
+        }
+        public Task<JsonElement> Contexto(string dibujo = null) =>
+            string.IsNullOrWhiteSpace(dibujo) ? Get("/api/contexto") : Post("/api/contexto", new { dibujo });
+
+        public async Task<List<ClaseDibujo>> Clases(string capas, string dibujo = null)
+        {
+            var j = await Post("/api/clases", new { capas, dibujo = string.IsNullOrWhiteSpace(dibujo) ? null : dibujo });
             return j.Deserialize<List<ClaseDibujo>>(Json) ?? new List<ClaseDibujo>();
         }
 

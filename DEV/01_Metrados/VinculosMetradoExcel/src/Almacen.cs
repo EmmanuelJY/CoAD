@@ -47,6 +47,10 @@ namespace VinculosMetradoExcel
         public Dictionary<string, AnclaVmt> Anclas { get; set; } = new Dictionary<string, AnclaVmt>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Grupos de revisión celda por celda (p. ej. "504.A - Subestructura"), independientes de AutoCAD.</summary>
         public List<GrupoRevision> GruposRevision { get; set; } = new List<GrupoRevision>();
+        /// <summary>Definiciones manuales de partidas puntuales (MLINK 0.7.0).</summary>
+        public List<PartidaManual> PartidasManuales { get; set; } = new List<PartidaManual>();
+        /// <summary>Id del perfil reutilizable de reconocimiento de planilla elegido para este libro (vacío = automático).</summary>
+        public string PerfilId { get; set; } = "";
         /// <summary>Hora en que se guardaron estos datos (para elegir entre el libro y el espejo).</summary>
         public DateTime Guardado { get; set; }
     }
@@ -126,6 +130,9 @@ namespace VinculosMetradoExcel
             d.GruposRevision = d.GruposRevision ?? new List<GrupoRevision>();
             foreach (var g in d.GruposRevision)
                 if (g.Items == null) g.Items = new List<ItemRevision>();
+            d.PartidasManuales = d.PartidasManuales ?? new List<PartidaManual>();
+            d.PerfilId = d.PerfilId ?? "";
+            d.Proyecto.FuentesDwg = d.Proyecto.FuentesDwg ?? new List<FuenteDwg>();
         }
 
         /// <summary>Reemplaza la parte XML de VMT en el libro (el libro queda con cambios sin guardar, como cualquier edición).

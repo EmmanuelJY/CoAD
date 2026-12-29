@@ -184,8 +184,19 @@ namespace VinculosMetrado
         }
     }
 
+    /// <summary>Fuente CAD registrada en un proyecto Multi-DWG (MLINK 0.6.0): permite vincular celdas a distintos archivos DWG.</summary>
+    public sealed class FuenteDwg
+    {
+        public string Alias { get; set; } = "";         // identificador corto (p. ej. "PTE05", "ESTRIBO", "DETALLES")
+        public string Nombre { get; set; } = "";        // nombre del archivo DWG (p. ej. "PUENTE_ESTRIBOS_MTR.dwg")
+        public string Ruta { get; set; } = "";          // ruta completa o relativa al libro
+        public double Factor { get; set; } = 0;         // 0 = hereda Config.Factor; >0 = factor específico de este dibujo
+        public string CodigoPlano { get; set; } = "";   // código de lámina / plano (p. ej. "ES-01")
+        public string Descripcion { get; set; } = "";
+    }
+
     /// <summary>
-    /// Proyecto de metrado: el Excel (plantilla), la hoja, el DWG fuente y la regla de cada celda.
+    /// Proyecto de metrado: el Excel (plantilla), la hoja, el DWG fuente (o múltiples fuentes DWG) y la regla de cada celda.
     /// Las reglas son portables: la misma plantilla sirve para otro DWG.
     /// </summary>
     public sealed class Proyecto
@@ -193,9 +204,78 @@ namespace VinculosMetrado
         public int Version { get; set; } = 1;
         public string Excel { get; set; } = "";        // nombre del archivo (relativo a la carpeta del proyecto)
         public string Hoja { get; set; } = "";
-        public string Dwg { get; set; } = "";          // último DWG usado (informativo)
+        public string Dwg { get; set; } = "";          // DWG principal / por defecto del libro
+        public List<FuenteDwg> FuentesDwg { get; set; } = new List<FuenteDwg>();   // fuentes adicionales para proyectos Multi-DWG
         public Config Config { get; set; } = new Config();
         public List<CeldaProyecto> Celdas { get; set; } = new List<CeldaProyecto>();
+
+        /// <summary>Busca una fuente DWG registrada por Alias, Nombre de archivo o Ruta.</summary>
+        public FuenteDwg Fuente(string aliasONombre)
+        {
+            if (string.IsNullOrWhiteSpace(aliasONombre) || FuentesDwg == null) return null;
+            var k = aliasONombre.Trim();
+            var nombre = Path.GetFileName(k);
+            return FuentesDwg.FirstOrDefault(f =>
+                string.Equals(f.Alias, k, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(f.Nombre, k, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(f.Nombre, nombre, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(f.Ruta) && string.Equals(f.Ruta, k, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        /// <summary>Registra o actualiza una fuente DWG en el proyecto. Si Dwg principal está vacío, lo fija también.</summary>
+        public FuenteDwg RegistrarFuente(string rutaONombre, string alias = null, string codigoPlano = null, double factor = 0, string descripcion = null)
+        {
+            if (string.IsNullOrWhiteSpace(rutaONombre)) return null;
+            if (FuentesDwg == null) FuentesDwg = new List<FuenteDwg>();
+            var limpio = rutaONombre.Trim();
+            var nombre = Path.GetFileName(limpio);
+            var f = Fuente(alias) ?? Fuente(limpio);
+            if (f == null)
+            {
+                var al = string.IsNullOrWhiteSpace(alias) ? Path.GetFileNameWithoutExtension(nombre) : alias.Trim();
+                if (al.Length > 28) al = al.Substring(0, 28);
+                f = new FuenteDwg { Alias = al, Nombre = nombre };
+                FuentesDwg.Add(f);
+            }
+            if (!string.IsNullOrWhiteSpace(alias)) f.Alias = alias.Trim();
+            if (!string.IsNullOrWhiteSpace(nombre)) f.Nombre = nombre;
+            if (limpio.IndexOf('\\') >= 0 || limpio.IndexOf('/') >= 0) f.Ruta = limpio;
+            if (!string.IsNullOrWhiteSpace(codigoPlano)) f.CodigoPlano = codigoPlano.Trim();
+            if (factor > 0) f.Factor = factor;
+            if (!string.IsNullOrWhiteSpace(descripcion)) f.Descripcion = descripcion.Trim();
+            if (string.IsNullOrEmpty(Dwg)) Dwg = f.Nombre;
+            return f;
+        }
+
+        /// <summary>Nombre de archivo DWG efectivo para una celda (de su regla, de sus fichas o del DWG principal del libro).</summary>
+        public string DwgEfectivo(CeldaProyecto c)
+        {
+            var rDwg = c?.Regla?.Dwg;
+            if (!string.IsNullOrWhiteSpace(rDwg))
+            {
+                var f = Fuente(rDwg);
+                return !string.IsNullOrEmpty(f?.Nombre) ? f.Nombre : Path.GetFileName(rDwg.Trim());
+            }
+            var fDwg = c?.Objetos?.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o.Dwg))?.Dwg;
+            if (!string.IsNullOrWhiteSpace(fDwg)) return Path.GetFileName(fDwg.Trim());
+            return Dwg ?? "";
+        }
+
+        /// <summary>Ruta completa (si está registrada) o nombre de archivo efectivo de una celda para abrir/resolver en AutoCAD.</summary>
+        public string RutaDwgEfectiva(CeldaProyecto c)
+        {
+            var rDwg = c?.Regla?.Dwg;
+            if (!string.IsNullOrWhiteSpace(rDwg))
+            {
+                var f = Fuente(rDwg);
+                if (f != null && !string.IsNullOrWhiteSpace(f.Ruta)) return f.Ruta;
+                return rDwg.Trim();
+            }
+            var nom = DwgEfectivo(c);
+            var f2 = Fuente(nom);
+            if (f2 != null && !string.IsNullOrWhiteSpace(f2.Ruta)) return f2.Ruta;
+            return nom;
+        }
 
         [JsonIgnore] public string Ruta;
 

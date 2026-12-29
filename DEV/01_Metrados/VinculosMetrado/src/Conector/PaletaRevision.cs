@@ -95,6 +95,10 @@ namespace VinculosMetrado
         readonly ComboBox cVista = new ComboBox { Margin = new Thickness(2) };
         readonly TextBox tBuscar = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), ToolTip = "Buscar por etiqueta, elemento, capa o comentario" };
         readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
+        readonly Border bAvisoOcultos = new Border { Margin = new Thickness(2, 4, 2, 2), Padding = new Thickness(6), CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06)), Visibility = Visibility.Collapsed };
+        readonly TextBlock tAvisoOcultos = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
+        readonly Button btnMostrarOcultos = new Button { Content = "Mostrar ocultos / Encender capa", Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(6, 2, 6, 2), HorizontalAlignment = HorizontalAlignment.Left, Focusable = false };
+        List<string> ultimosHandlesOcultos = new List<string>();
         readonly TextBlock tDetalle = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 6, 2, 4) };
         readonly TextBox tComentario = new TextBox { Margin = new Thickness(2), Padding = new Thickness(3), Height = 52, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, ToolTip = "Se guarda al pulsar un estado o Solo comentario" };
 
@@ -211,10 +215,32 @@ namespace VinculosMetrado
             Poner(filtro, GridLength.Auto);
 
             VirtualizingPanel.SetIsVirtualizing(lista, true);
-            lista.SelectionChanged += (s, e) => { if (!cargando) { Detalle(); if (lista.SelectedItems.Count == 1) IrA(); } };
+            lista.SelectionChanged += (s, e) => { if (!cargando) { OcultarAvisoIr(); Detalle(); if (lista.SelectedItems.Count == 1) IrA(); } };
+            // Doble clic y Enter siempre encuadran aunque la fila ya estuviera seleccionada
+            lista.MouseDoubleClick += (s, e) => { if (!cargando && lista.SelectedItems.Count >= 1) IrA(); };
+            lista.KeyDown += (s, e) => { if (!cargando && e.Key == Key.Enter && lista.SelectedItems.Count >= 1) { IrA(); e.Handled = true; } };
             Poner(lista, new GridLength(1, GridUnitType.Star));
 
-            Poner(Botones(("◀ Anterior", () => Mover(-1), "Elemento anterior"), ("Siguiente ▶", () => Mover(1), "Elemento siguiente"), ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
+            var spAv = new StackPanel();
+            spAv.Children.Add(tAvisoOcultos);
+            btnMostrarOcultos.SetResourceReference(BackgroundProperty, "Boton");
+            btnMostrarOcultos.SetResourceReference(ForegroundProperty, "Texto");
+            btnMostrarOcultos.SetResourceReference(BorderBrushProperty, "Borde");
+            btnMostrarOcultos.Click += (s, e) =>
+            {
+                if (ultimosHandlesOcultos.Count > 0)
+                    Enviar(new ComandosRevision.Pedido { Accion = "Ir", Handles = ultimosHandlesOcultos.ToList(), MostrarOcultos = true });
+            };
+            spAv.Children.Add(btnMostrarOcultos);
+            bAvisoOcultos.Child = spAv;
+            bAvisoOcultos.SetResourceReference(BackgroundProperty, "Panel");
+            Poner(bAvisoOcultos, GridLength.Auto);
+
+            Poner(Botones(
+                ("◀ Ant.", () => Mover(-1), "Elemento anterior"),
+                ("◎ Ir", IrA, "Encuadrar y seleccionar el elemento elegido (funciona también sobre la misma fila)"),
+                ("Sig. ▶", () => Mover(1), "Elemento siguiente"),
+                ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
             Poner(tDetalle, GridLength.Auto);
             tComentario.TextChanged += (s, e) => { if (!cargando) comentarioEditado = true; };
             Poner(tComentario, GridLength.Auto);
@@ -361,11 +387,35 @@ namespace VinculosMetrado
             cargando = false;
         }
 
+        internal static void MostrarAvisoIr(ResultadoIr r, List<string> handles)
+        {
+            if (panel == null) return;
+            panel.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (r == null || (r.Ok && !r.HayOcultos && r.Faltan == 0))
+                {
+                    panel.OcultarAvisoIr();
+                    return;
+                }
+                panel.tAvisoOcultos.Text = "⚠ " + (!string.IsNullOrEmpty(r.Advertencia) ? r.Advertencia : r.Mensaje);
+                panel.ultimosHandlesOcultos = handles?.ToList() ?? new List<string>();
+                panel.btnMostrarOcultos.Visibility = r.HayOcultos ? Visibility.Visible : Visibility.Collapsed;
+                panel.bAvisoOcultos.Visibility = Visibility.Visible;
+            }));
+        }
+
+        void OcultarAvisoIr()
+        {
+            bAvisoOcultos.Visibility = Visibility.Collapsed;
+            ultimosHandlesOcultos.Clear();
+        }
+
         void IrA()
         {
             var l = Elegidos();
-            if (l.Count == 1 && l[0].Handles != null && l[0].Handles.Count > 0)
-                Enviar(new ComandosRevision.Pedido { Accion = "Ir", Handles = l[0].Handles.ToList() });
+            var hs = l.Where(x => x.Handles != null).SelectMany(x => x.Handles).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (hs.Count > 0)
+                Enviar(new ComandosRevision.Pedido { Accion = "Ir", Handles = hs });
         }
 
         void Mover(int paso)
