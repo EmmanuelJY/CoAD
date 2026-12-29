@@ -529,11 +529,11 @@ static class Program
 
         Ok(new SeccionLeida { App = "MPF", Id = "1+000.00", Estado = "CONFORME", Longitud = 5, Recuadro = "A", Recuadros = 2 }.Aviso.Contains("2 recuadros"), "avisa si una progresiva tiene dos recuadros");
         // dibujos de una serie: el alias no puede confundirlos
-        var ps = new Proyecto(); var f1 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-16_MTR.dwg"); var f2 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-1_MTR.dwg");
-        Ok(ps.FuentesDwg.Count == 2 && f1.Alias != f2.Alias && ps.Fuente(f1.Alias) == f1 && ps.Fuente(f2.Alias) == f2, "alias distinto para cada dibujo de una serie");
-        f1.Alias = f2.Alias = "Secciones Transversales_CORR";
-        bool ambiguo = false; try { ps.Fuente(f1.Alias); } catch (InvalidOperationException) { ambiguo = true; }
-        Ok(ambiguo && ps.Fuente(f2.Nombre) == f2 && ps.Fuente(ps.ClaveFuente(f2)) == f2, "un alias repetido de un libro anterior da error y no mide en el primero");
+        var ps = new Proyecto(); var fs1 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-16_MTR.dwg"); var fs2 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-1_MTR.dwg");
+        Ok(ps.FuentesDwg.Count == 2 && fs1.Alias != fs2.Alias && ps.Fuente(fs1.Alias) == fs1 && ps.Fuente(fs2.Alias) == fs2, "alias distinto para cada dibujo de una serie");
+        fs1.Alias = fs2.Alias = "Secciones Transversales_CORR";
+        bool ambiguo = false; try { ps.Fuente(fs1.Alias); } catch (InvalidOperationException) { ambiguo = true; }
+        Ok(ambiguo && ps.Fuente(fs2.Nombre) == fs2 && ps.Fuente(ps.ClaveFuente(fs2)) == fs2, "un alias repetido de un libro anterior da error y no mide en el primero");
         // copias del mismo dibujo en carpetas distintas
         string Falla(Func<string> f) { try { return f() ?? "null"; } catch (InvalidOperationException) { return "error"; } }
         var ab = new[] { @"C:\v\C1.dwg", @"C:\v\C2.dwg" }; var dos2 = new[] { @"C:\v\C1.dwg", @"C:\ant\C1.dwg" };
