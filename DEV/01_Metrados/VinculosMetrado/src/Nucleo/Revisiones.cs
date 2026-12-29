@@ -117,6 +117,7 @@ namespace VinculosMetrado
         public double? Longitud { get; set; }           // suma de trazos (solo rutinas que miden longitudes)
         public string Recuadro { get; set; } = "";      // handle
         public double X0, Y0, X1, Y1;
+        public int Recuadros;                           // con esa progresiva en la misma partida: debería haber uno
         public MarcaSeccion Marca;
 
         public string Calculado => Marca != null && Marca.Calculado.Length > 0 ? Marca.Calculado : Estado;
@@ -130,6 +131,7 @@ namespace VinculosMetrado
             get
             {
                 if (Recuadro.Length == 0) return "La marca no tiene recuadro en el dibujo";
+                if (Recuadros > 1 && Rutina.De(App).MideLongitud) return "Hay " + Recuadros + " recuadros con esta progresiva: el estado se aplica a todos";
                 if (Estado.Length == 0) return "El recuadro no está en una capa de estado";
                 if (Rotulo.Length > 0 && Rotulo != Estado) return "La capa dice " + Estado + " y el rótulo " + Rotulo;
                 if (Marca != null && Marca.Estado.Length > 0 && Marca.Estado != Estado) return "El usuario marcó " + Marca.Estado + " y el recuadro dice " + Estado;

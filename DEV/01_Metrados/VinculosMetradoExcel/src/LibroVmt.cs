@@ -430,7 +430,7 @@ namespace VinculosMetradoExcel
             if (!Cad.Conectado) throw new InvalidOperationException("No hay conexión con AutoCAD / Civil 3D. Pulsa Conectar en la cinta.");
             var lista = datos.Select(d => (d, c: Celda(d))).Where(x => x.c != null).ToList();
             if (lista.Count == 0) return 0;
-            if (detalle) await Cad.Vivo();          // dibujo activo al día antes de guardar fichas
+            await Cad.Vivo();          // dibujo activo al día: decide si es el del libro
             var dwgActivo = Path.GetFileName(Cad.Dibujo ?? "");
             var abiertos = await Cad.Dibujos();
 
@@ -454,9 +454,9 @@ namespace VinculosMetradoExcel
                 if (string.IsNullOrEmpty(dwgGrupo))
                 {
                     mismo = DwgCoincide;
-                    // con el activo también puede ser una copia de otra carpeta con el mismo nombre
-                    if (mismo && dwgActivo.Length > 0 && abiertos.Count > 0 && AbiertoDelLibro(abiertos, dwgActivo) is DibujoAbierto a && !string.Equals(a.Ruta, Cad.Dibujo, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("El dibujo activo es " + Cad.Dibujo + ", pero el libro usa " + a.Ruta + ". Activa ese dibujo en AutoCAD y repite.");
+                    ComprobarActivo(abiertos);
+                    if (abiertos.Count > 0 && Cad.Dibujo.Length > 0) paramDibujo = Cad.Dibujo;   // aunque el usuario cambie de dibujo mientras se mide
+                    if (detalle && mismo) cambio |= RecordarRuta(dwgActivo);
                     dwgParaFicha = dwgActivo;
                 }
                 else
@@ -468,11 +468,7 @@ namespace VinculosMetradoExcel
                     dwgParaFicha = abierto.Nombre;
                 }
 
-                // Factor de unidades específico de la fuente si fue configurado
-                var cfgEval = Cfg;
-                var fFuente = !string.IsNullOrEmpty(dwgGrupo) ? Proyecto.Fuente(dwgGrupo) : null;
-                if (fFuente != null && fFuente.Factor > 0 && Math.Abs(fFuente.Factor - Cfg.Factor) > 1e-9)
-                    cfgEval = new Config { Factor = fFuente.Factor, TolAbs = Cfg.TolAbs, TolRel = Cfg.TolRel, RadioTextos = Cfg.RadioTextos, TolPosicion = Cfg.TolPosicion };
+                var cfgEval = CfgDe(dwgGrupo);
 
                 var res = await Cad.Evaluar(g.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), cfgEval, detalle, segundos, paramDibujo);
                 total += res.Count;
@@ -488,6 +484,41 @@ namespace VinculosMetradoExcel
             }
             if (cambio) { try { Guardar(); } catch (Exception ex) { Registro.Log("guardar fichas: " + ex.Message); } }
             return total;
+        }
+
+        /// <summary>Factor de unidades propio de la fuente, si se configuró.</summary>
+        Config CfgDe(string dwg)
+        {
+            var f = string.IsNullOrEmpty(dwg) ? null : Proyecto.Fuente(dwg);
+            return f == null || f.Factor <= 0 || Math.Abs(f.Factor - Cfg.Factor) <= 1e-9 ? Cfg
+                : new Config { Factor = f.Factor, TolAbs = Cfg.TolAbs, TolRel = Cfg.TolRel, RadioTextos = Cfg.RadioTextos, TolPosicion = Cfg.TolPosicion };
+        }
+
+        /// <summary>Error si el dibujo activo se llama como el del libro pero es una copia de otra carpeta, o si hay varios abiertos con ese nombre.</summary>
+        void ComprobarActivo(List<DibujoAbierto> abiertos)
+        {
+            var activo = Path.GetFileName(Cad.Dibujo ?? "");
+            if (activo.Length > 0 && DwgCoincide && AbiertoDelLibro(abiertos, activo) is DibujoAbierto a && !string.Equals(a.Ruta, Cad.Dibujo, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El dibujo activo es " + Cad.Dibujo + ", pero el libro usa " + a.Ruta + ". Activa ese dibujo en AutoCAD y repite.");
+        }
+
+        /// <summary>Guarda de qué carpeta es el dibujo del libro la primera vez que se mide, para distinguirlo después de sus copias.</summary>
+        bool RecordarRuta(string dwg)
+        {
+            if (string.IsNullOrEmpty(Proyecto.Dwg) || !Path.IsPathRooted(Cad.Dibujo) || !File.Exists(Cad.Dibujo) || !string.IsNullOrWhiteSpace(Proyecto.Fuente(dwg)?.Ruta)) return false;
+            Proyecto.RegistrarFuente(Cad.Dibujo);
+            return true;
+        }
+
+        /// <summary>Dibujo donde se miden los objetos de una celda (el de su regla o el activo; c null = el activo), ya comprobado, y su configuración.</summary>
+        public async Task<(string dibujo, Config cfg)> OrigenDe(CeldaProyecto c)
+        {
+            await Cad.Vivo();
+            var abiertos = await Cad.Dibujos();
+            if (string.IsNullOrWhiteSpace(c?.Regla?.Dwg)) { ComprobarActivo(abiertos); return (Cad.Dibujo, Cfg); }
+            var dwg = Proyecto.DwgEfectivo(c);
+            var a = AbiertoDelLibro(abiertos, dwg) ?? throw new InvalidOperationException("El dibujo «" + dwg + "» de la celda no está abierto en AutoCAD.");
+            return (a.Ruta, CfgDe(dwg));
         }
 
         /// <summary>El dibujo abierto que corresponde a una fuente del libro. Error si solo hay una copia de otra carpeta o varias con ese nombre; null si no está abierto.</summary>

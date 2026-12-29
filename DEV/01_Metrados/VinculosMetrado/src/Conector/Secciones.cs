@@ -87,6 +87,7 @@ namespace VinculosMetrado
                     var s = De(o.App, o.Seccion);
                     if (o.Tipo == "ESTADO")
                     {
+                        s.Recuadros++;
                         s.Recuadro = o.Id.Handle.ToString(); s.Estado = EstadoSeccion.DeCapa(o.Capa);
                         if (o.Ext is Extents3d x) { s.X0 = x.MinPoint.X; s.Y0 = x.MinPoint.Y; s.X1 = x.MaxPoint.X; s.Y1 = x.MaxPoint.Y; }
                     }

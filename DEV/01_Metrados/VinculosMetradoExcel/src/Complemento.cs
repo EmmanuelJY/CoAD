@@ -449,6 +449,7 @@ namespace VinculosMetradoExcel
             if (lv != null)
             {
                 ctx.Cfg = lv.Cfg;
+                ctx.OrigenActivo = () => lv.OrigenDe(null);
                 ctx.UsarMedida = (m, prop, hs) => Vmx.EnUiResultado(async () =>
                 {
                     var pedidos = new HashSet<string>(hs, StringComparer.OrdinalIgnoreCase);
@@ -551,6 +552,13 @@ namespace VinculosMetradoExcel
                     return hs;
                 }
                 f.Handles = Handles().ToList();
+                f.Origen = () =>
+                {
+                    var celdas = datos.Select(lv.Celda).Where(x => x != null).ToList();
+                    if (celdas.Select(x => string.IsNullOrWhiteSpace(x.Regla?.Dwg) ? "" : lv.Proyecto.DwgEfectivo(x)).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+                        throw new InvalidOperationException("Los números de esta celda salen de dibujos distintos: revísalos uno por uno en el panel.");
+                    return lv.OrigenDe(celdas.FirstOrDefault());
+                };
                 var sinMedir = datos.Where(d => lv.Celda(d) != null && !lv.Resultados.ContainsKey(d.Clave)).ToList();
                 if (sinMedir.Count > 0)
                     f.Medir = () => Vmx.EnUiResultado(async () =>

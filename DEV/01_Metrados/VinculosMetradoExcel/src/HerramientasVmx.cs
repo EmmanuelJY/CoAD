@@ -307,8 +307,9 @@ namespace VinculosMetradoExcel
                         var d = ds[0];
                         var r = rj.Deserialize<Regla>(ClienteCad.Json);
                         if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
-                        var res = (await LibroVmt.Cad.Evaluar(new[] { (d.Clave, r, d.MedidaSugerida) }, lv.Cfg, B(a, "detalle"))).FirstOrDefault();
-                        return new { celda = d.Etiqueta, excel = d.Valor, medido = res?.Valor, objetos = res?.Objetos, avisos = res?.Avisos, capas = res?.Capas, detalle = res?.Detalle, estado = Comparar.Texto(Comparar.Estado(d.Valor, res?.Valor, r, lv.Cfg)) };
+                        var (dib, cfg) = await lv.OrigenDe(new CeldaProyecto { Regla = r });
+                        var res = (await LibroVmt.Cad.Evaluar(new[] { (d.Clave, r, d.MedidaSugerida) }, cfg, B(a, "detalle"), dibujo: dib)).FirstOrDefault();
+                        return new { celda = d.Etiqueta, dibujo = dib, excel = d.Valor, medido = res?.Valor, objetos = res?.Objetos, avisos = res?.Avisos, capas = res?.Capas, detalle = res?.Detalle, estado = Comparar.Texto(Comparar.Estado(d.Valor, res?.Valor, r, lv.Cfg)) };
                     }
                     lv.RefrescarValores(ds);
                     await lv.Evaluar(ds, B(a, "detalle"));
@@ -474,9 +475,11 @@ namespace VinculosMetradoExcel
                     var lv = Libro();
                     var hs = L(a, "handles");
                     var k = S(a, "celda");
+                    CeldaProyecto cp = null;
                     if (k != null)
                     {
                         var d = lv.DatoPorClave(k, false) ?? throw new ArgumentException("Celda no válida.");
+                        cp = lv.Celda(d);
                         await Vmx.EnMacro(() => Vmx.IrACelda(lv, d.Fila, d.Col));
                         if (B(a, "objetos") && hs.Count == 0 && lv.Celda(d) != null)
                         {
@@ -486,7 +489,7 @@ namespace VinculosMetradoExcel
                     }
                     if (hs.Count == 0) return k != null ? "Celda seleccionada." : "Sin celda ni objetos.";
                     await LibroConCad();
-                    return await LibroVmt.Cad.Ir(hs, false);
+                    return await LibroVmt.Cad.Ir(hs, false, (await lv.OrigenDe(cp)).dibujo);
                 },
             },
             new HerramientaVmx

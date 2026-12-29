@@ -527,6 +527,7 @@ static class Program
         var prMulti2 = Proyecto.DeJson(prMulti.AJson());
         Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
 
+        Ok(new SeccionLeida { App = "MPF", Id = "1+000.00", Estado = "CONFORME", Longitud = 5, Recuadro = "A", Recuadros = 2 }.Aviso.Contains("2 recuadros"), "avisa si una progresiva tiene dos recuadros");
         // copias del mismo dibujo en carpetas distintas
         string Falla(Func<string> f) { try { return f() ?? "null"; } catch (InvalidOperationException) { return "error"; } }
         var ab = new[] { @"C:\v\C1.dwg", @"C:\v\C2.dwg" }; var dos2 = new[] { @"C:\v\C1.dwg", @"C:\ant\C1.dwg" };
