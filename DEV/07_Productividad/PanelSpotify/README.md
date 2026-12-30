@@ -10,10 +10,14 @@ Añade una pestaña **Spotify** a la cinta y un panel acoplable. La música suen
 - Para compilar: SDK de .NET 10 (compila también la versión 2026 en .NET 8).
 
 ## Instalación
-1. `Compilar.ps1` arma `PanelSpotify.bundle` y pasa las pruebas.
-2. `Instalar.bat` lo copia a `%APPDATA%\Autodesk\ApplicationPlugins`. Sirve también para actualizar.
-3. Reinicia AutoCAD. Si sale el aviso de archivo sin firmar, elige **Cargar siempre**.
-4. `Desinstalar.bat` lo quita.
+**Con el instalador (recomendado):** abre `PanelSpotify-Setup.exe` y pulsa **Instalar**. Es un solo archivo, no pide permisos de administrador y sirve también para actualizar o desinstalar. Reinicia AutoCAD después; si sale el aviso de archivo sin firmar, elige **Cargar siempre**.
+
+- Sin ventana: `PanelSpotify-Setup.exe /S` instala y `PanelSpotify-Setup.exe /S /uninstall` quita.
+- El `.exe` no está firmado: si se descarga de internet, Windows puede avisar (**Más información** → **Ejecutar de todas formas**).
+
+**Desde el código:**
+1. `Compilar.ps1` arma `PanelSpotify.bundle`, pasa las pruebas y genera `PanelSpotify-Setup.exe` (no se guarda en el repositorio; se publica como *Release*).
+2. `Instalar.bat` y `Desinstalar.bat` copian o quitan el bundle sin usar el instalador.
 
 ## Conectar la cuenta (una sola vez)
 1. En el panel de desarrolladores pulsa **Create app**.
@@ -41,6 +45,7 @@ Con un apóstrofo delante (`'SPOTIFYPLAY`) funcionan dentro de otro comando.
 | Caso | Qué hace |
 |---|---|
 | Escribir en el panel | El teclado se queda en el campo; tras cualquier otro clic vuelve al dibujo. |
+| Actualizar con AutoCAD abierto | El instalador aparta la DLL en uso (`.viejo`) y la versión nueva se carga al reiniciar. Para desinstalar sí hay que cerrar AutoCAD. |
 | AutoCAD y Civil 3D abiertos a la vez | Comparten la sesión; un archivo de bloqueo evita que la renueven dos veces. |
 | Puerto 8765 ocupado al conectar | Usa otro puerto libre (Spotify lo admite con PKCE). |
 | Lista ajena que Spotify no deja leer | Se avisa y se puede reproducir completa. |
@@ -56,7 +61,8 @@ Con un apóstrofo delante (`'SPOTIFYPLAY`) funcionan dentro de otro comando.
 - 2026-12-29, AutoCAD 2027 (v1.0): carga, panel acoplado, listas, reproducción, búsqueda, cola, avance, botones de la cinta y `SPOTIFYSIG`, con una cuenta Premium y un dibujo nuevo.
 - `tests/Pruebas`: inicio de sesión contra un servidor simulado, y clics y dibujo del minirreproductor.
 - 2026-12-29, AutoCAD 2027 (v1.1): minirreproductor en la cinta con música real: portada que abre y oculta el panel, avance, volumen, pausa, repetir y siguiente.
-- **Sin probar**: Civil 3D 2026 y la compilación de 2026 en .NET 8 con los paquetes de NuGet (se validó en .NET 10).
+- 2026-12-29, instalador: instalar, actualizar, paquete dañado y desinstalar, fuera de Windows (Mono). La versión 2026 se compiló en .NET 8 con los paquetes oficiales de AutoCAD.
+- **Sin probar**: Civil 3D 2026 y el instalador en Windows con AutoCAD abierto.
 
 ## Limitaciones
 - No funciona sin Premium ni sin internet.
@@ -72,8 +78,9 @@ Con un apóstrofo delante (`'SPOTIFYPLAY`) funcionan dentro de otro comando.
 | `src/PanelSpotify/MiniPlayer.cs` | Minirreproductor de la cinta. |
 | `src/PanelSpotify/PlayerControl.cs` | WebView2 y mensajes con la interfaz. |
 | `src/PanelSpotify/SpotifyAuth.cs` | Inicio de sesión y renovación. |
+| `installer/` | Instalador `PanelSpotify-Setup.exe` (.NET Framework 4.8, incluido en Windows). |
 | `src/PanelSpotify/web/` | Interfaz del panel (HTML, CSS, JS). |
 
 ## Historial
-- 1.1.0 (2026-12-29): minirreproductor en la cinta con estilo de AutoCAD; `SPOTIFYAYUDA`.
+- 1.1.0 (2026-12-29): minirreproductor en la cinta con estilo de AutoCAD; `SPOTIFYAYUDA`; instalador `PanelSpotify-Setup.exe`.
 - 1.0.0 (2026-12-25): panel, inicio de sesión y comandos.

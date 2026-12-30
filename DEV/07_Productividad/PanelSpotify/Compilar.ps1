@@ -1,4 +1,5 @@
-# Compila PanelSpotify para AutoCAD / Civil 3D 2026 y 2027, arma PanelSpotify.bundle y pasa las pruebas
+# Compila PanelSpotify para AutoCAD / Civil 3D 2026 y 2027, arma PanelSpotify.bundle, pasa las pruebas
+# y genera el instalador PanelSpotify-Setup.exe
 $ErrorActionPreference = 'Stop'
 $raiz = $PSScriptRoot
 $proj = Join-Path $raiz 'src/PanelSpotify/PanelSpotify.csproj'
@@ -24,3 +25,13 @@ Copy-Item (Join-Path $raiz 'packaging/PackageContents.xml') $bundle -Force
 dotnet run --project (Join-Path $raiz 'tests/Pruebas')
 if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas' }
 Write-Host "Bundle listo: $bundle"
+
+# Instalador: un solo .exe con el bundle dentro
+$zip = Join-Path $raiz 'build/bundle.zip'
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($bundle, $zip)
+dotnet build (Join-Path $raiz 'installer/Setup.csproj') -c Release --nologo -v minimal
+if ($LASTEXITCODE -ne 0) { throw 'Fallo la compilacion del instalador' }
+Copy-Item (Join-Path $raiz 'build/bin/setup/PanelSpotify-Setup.exe') $raiz -Force
+Write-Host "Instalador listo: $(Join-Path $raiz 'PanelSpotify-Setup.exe')"

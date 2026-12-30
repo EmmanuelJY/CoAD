@@ -1078,7 +1078,8 @@
         "src/PanelSpotify/MiniPlayer.cs",
         "src/PanelSpotify/PlayerControl.cs",
         "src/PanelSpotify/SpotifyAuth.cs",
-        "src/PanelSpotify/web/app.js"
+        "src/PanelSpotify/web/app.js",
+        "installer/Installer.cs"
       ],
       "requiere": [
         "Spotify Premium",
