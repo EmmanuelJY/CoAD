@@ -44,10 +44,11 @@ El archivo de imagen ya está guardado. Corrige lo que indica el aviso, elige la
 
 ## Historial
 
-- **1.0.1 (2026-12-30):** corrige «No se puede llamar a un método en una expresión con valor NULL» al enviar a Excel. PowerShell ocultaba el error de Excel ocupado y no se reintentaba. Un reintento ya no puede duplicar la imagen.
+- **1.0.2 (2026-12-30):** corrige el envío de la 1.0.1, que fallaba en hojas sin imágenes o con imágenes ya insertadas.
+- **1.0.1 (2026-12-30, no usar):** corrige «No se puede llamar a un método en una expresión con valor NULL» al enviar a Excel. PowerShell ocultaba el error de Excel ocupado y no se reintentaba. Un reintento ya no puede duplicar la imagen.
 - **1.0.0:** primera versión.
 
 ## Estado de pruebas
 
-- 1.0.1: envío probado con objetos simulados (libre, ocupado, sin libro, hoja de gráfico y otros errores). Falta probarlo con Excel real.
+- 1.0.2: envío probado con objetos simulados (hoja con 0, 1 y 3 imágenes, ocupado, sin libro, hoja de gráfico y otros errores). Falta probar el paquete definitivo con Excel real y el recorrido completo desde AutoCAD.
 - 2024 y 2025: compilan sin errores ni advertencias (net48 y net8.0-windows, 2026-12-14). Falta probarlos dentro de AutoCAD / Civil 3D 2024 y 2025.

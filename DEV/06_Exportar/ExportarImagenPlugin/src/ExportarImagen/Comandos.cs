@@ -21,7 +21,7 @@ namespace ExportarImagen
 {
     public sealed class Plugin : IExtensionApplication
     {
-        public const string Version = "1.0.1";
+        public const string Version = "1.0.2";
         public void Initialize()
         {
             try

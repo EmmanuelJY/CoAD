@@ -538,8 +538,10 @@ function Con-Navegador {
 
 # Lee una propiedad COM dejando pasar el error. Con la sintaxis normal ($xl.ActiveSheet)
 # PowerShell oculta el fallo y devuelve $null, y "Excel ocupado" no se podia detectar.
+# La coma evita que PowerShell despliegue las colecciones al devolverlas: sin ella, Shapes
+# llega como $null en una hoja sin imagenes, o como la lista de imagenes si ya tiene.
 function Leer-Prop($obj, [string]$nombre) {
-    return $obj.GetType().InvokeMember($nombre, [Reflection.BindingFlags]::GetProperty, $null, $obj, $null)
+    return , $obj.GetType().InvokeMember($nombre, [Reflection.BindingFlags]::GetProperty, $null, $obj, $null)
 }
 
 # Excel ocupado: editando una celda, cuadro abierto u otra macro en curso
