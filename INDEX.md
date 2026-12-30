@@ -76,6 +76,7 @@ Actualizado: 2026-12-29.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
+| [Civil3D-MCP](DEV/08_IA/Civil3D-MCP) | Plugin .NET | 1.0.0 | beta | `C3M` | `C3MSTART`, `C3MSTOP`, `C3MSTATUS`, `C3MLOG`… | Servidor MCP dentro de Civil 3D (localhost:7786/mcp en 2026) para que un agente de IA consulte, cree y edite puntos, superficies, ejes, perfiles, corredores, secciones, volumenes y redes, y llame al resto de la API. |
 | [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | Plugin .NET | 1.2.0 | estable | `MCP` | `MCPSTART`, `MCPSTOP`, `MCPSTATUS`, `MCPLOG` | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
 
 Las versiones históricas anteriores de rutinas LISP se conservan en el tag de Git `archivo-versiones-lisp` (ver [Documentation/GUIA_REPOSITORIO.md](Documentation/GUIA_REPOSITORIO.md)).
@@ -94,4 +95,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `SPOTIFY` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `SPOTIFY` `C3M` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

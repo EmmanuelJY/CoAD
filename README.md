@@ -65,6 +65,7 @@ Las versiones históricas antiguas de rutinas LISP se conservan en el tag de Git
 | 07_Productividad | [GRAB](DEV/07_Productividad/GRAB) | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
 | 07_Productividad | [Observacion](DEV/07_Productividad/Observacion) | `OBS` | Bloque de observacion con codigo, estado y nombre, vinculado a un objeto y senalado con flecha. |
 | 07_Productividad | [PanelSpotify](DEV/07_Productividad/PanelSpotify) | `SPOTIFY`, `SPOTIFYPLAY`… | Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola. |
+| 08_IA | [Civil3D-MCP](DEV/08_IA/Civil3D-MCP) | `C3MSTART`, `C3MSTOP`… | Servidor MCP dentro de Civil 3D (localhost:7786/mcp en 2026) para que un agente de IA consulte, cree y edite puntos, superficies, ejes, perfiles, corredores, secciones, volumenes y redes, y llame al resto de la API. |
 | 08_IA | [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | `MCPSTART`, `MCPSTOP`… | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
 <!-- FIN_TABLA_HERRAMIENTAS -->
 
