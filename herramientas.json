@@ -653,7 +653,7 @@
       "id": "ExportarImagenPlugin",
       "tipo": "plugin-net",
       "ruta": "DEV/06_Exportar/ExportarImagenPlugin",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "estado": "beta",
       "prefijo": "EXPIMG",
       "comandos": [

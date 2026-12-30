@@ -536,35 +536,51 @@ function Con-Navegador {
     $bmp.Dispose()
 }
 
+# Lee una propiedad COM dejando pasar el error. Con la sintaxis normal ($xl.ActiveSheet)
+# PowerShell oculta el fallo y devuelve $null, y "Excel ocupado" no se podia detectar.
+function Leer-Prop($obj, [string]$nombre) {
+    return $obj.GetType().InvokeMember($nombre, [Reflection.BindingFlags]::GetProperty, $null, $obj, $null)
+}
+
+# Excel ocupado: editando una celda, cuadro abierto u otra macro en curso
+function Es-Ocupado($err) {
+    $hr = $err.Exception.GetBaseException().HResult
+    return ($hr -eq -2147418111 -or $hr -eq -2147417846 -or $hr -eq -2146777998)
+}
+
 # Envia la imagen al Excel abierto. Reintenta unos segundos si Excel esta ocupado.
 function Enviar-Excel {
     try { $xl = [Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Application') }
     catch { return 'Excel: no esta abierto; la imagen solo se guardo como archivo.' }
-    try {
-        for ($i = 0; $i -lt 40; $i++) {
-            try {
-                if ($excel -eq 'Macro') {
-                    $r = $xl.Run($macro, $out, [double]$w, [double]$h, $dwg)
-                    if ($r) { return "Excel: macro ${macro}: $r" } else { return "Excel: macro $macro ejecutada" }
-                } else {
-                    $hoja = $xl.ActiveSheet; $c = $xl.ActiveCell
-                    $s = $hoja.Shapes.AddPicture($out, 0, -1, $c.Left, $c.Top, -1, -1)
-                    try { $s.Name = [IO.Path]::GetFileNameWithoutExtension($out) } catch {}
-                    return ('Excel: imagen insertada en ' + $hoja.Name + ' > ' + ($c.Address() -replace '\$', ''))
-                }
-            } catch [Runtime.InteropServices.COMException] {
-                # ocupado: editando una celda, cuadro abierto u otra macro en curso
-                $hr = $_.Exception.HResult
-                if ($hr -eq -2147418111 -or $hr -eq -2147417846 -or $hr -eq -2146777998) {
-                    Start-Sleep -Milliseconds 250; continue
-                }
-                throw
+    try { return (Insertar-EnExcel $xl) }
+    finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }
+}
+
+function Insertar-EnExcel($xl, [int]$intentos = 40) {
+    for ($i = 0; $i -lt $intentos; $i++) {
+        try {
+            if ($excel -eq 'Macro') {
+                $r = $xl.Run($macro, $out, [double]$w, [double]$h, $dwg)
+                if ($r) { return "Excel: macro ${macro}: $r" } else { return "Excel: macro $macro ejecutada" }
             }
+            # todo lo que puede fallar por "ocupado" se lee antes de insertar: asi un
+            # reintento nunca duplica la imagen
+            $hoja = Leer-Prop $xl 'ActiveSheet'
+            if ($null -eq $hoja) { throw 'no hay un libro editable activo (Excel sin libros o en Vista protegida). Abra el libro, elija la celda y use EXPIMGEXCEL en AutoCAD' }
+            $c = Leer-Prop $xl 'ActiveCell'
+            if ($null -eq $c) { throw 'la hoja activa no tiene celdas (es un grafico). Elija una hoja normal y use EXPIMGEXCEL en AutoCAD' }
+            $formas = Leer-Prop $hoja 'Shapes'
+            $izq = Leer-Prop $c 'Left'; $sup = Leer-Prop $c 'Top'
+            $destino = "$(Leer-Prop $hoja 'Name') > " + ($c.Address() -replace '\$', '')
+            $s = $formas.AddPicture($out, 0, -1, $izq, $sup, -1, -1)
+        } catch {
+            if (Es-Ocupado $_) { Start-Sleep -Milliseconds 250; continue }
+            throw
         }
-        throw 'Excel esta ocupado (pulse Esc en Excel y use EXPIMGEXCEL)'
-    } finally {
-        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
+        try { $s.Name = [IO.Path]::GetFileNameWithoutExtension($out) } catch {}
+        return "Excel: imagen insertada en $destino"
     }
+    throw 'Excel esta ocupado (celda en edicion o cuadro abierto). Pulse Esc en Excel y use EXPIMGEXCEL en AutoCAD'
 }
 
 $codigo = 0
@@ -601,14 +617,15 @@ try {
 if ($codigo -eq 0 -and $excel -ne 'No') {
     $t = $reloj.Elapsed.TotalSeconds
     try { $msgs.Add((Enviar-Excel)) }
-    catch { $codigo = 5; $msgs.Add("ERROR Excel: $($_.Exception.Message)") }
+    catch { $codigo = 5; $msgs.Add("ERROR Excel: $($_.Exception.GetBaseException().Message)") }
     $msgs.Add(("Excel: {0:0.0} s" -f ($reloj.Elapsed.TotalSeconds - $t)))
 }
 try { $msgs | Set-Content -Path $estado -Encoding UTF8 } catch {}
 if ($codigo -ne 0 -and $aviso -eq 1) {
     try {
         $txt = ($msgs | Where-Object { $_ -like 'ERROR*' }) -join "`r`n"
-        [void](New-Object -ComObject WScript.Shell).Popup("No se completo la exportacion:`r`n`r`n$txt`r`n`r`n$out", 15, 'ExportarImagen', 48)
+        $tit = if ($codigo -eq 5) { 'La imagen se guardo, pero no se pudo enviar a Excel:' } else { 'No se completo la exportacion:' }
+        [void](New-Object -ComObject WScript.Shell).Popup("$tit`r`n`r`n$txt`r`n`r`n$out", 15, 'ExportarImagen', 48)
     } catch {}
 }
 exit $codigo

@@ -9,7 +9,7 @@ Versión en plugin .NET de la exportación de imágenes de [ExportarSVG](../Expo
 | `EXPIMG` | Exporta la selección a imagen. |
 | `EXPIMGMARCO` | Exporta el área de un marco. |
 | `EXPIMGCFG` / `-EXPIMGCFG` | Configuración (diálogo / línea de comandos). |
-| `EXPIMGEXCEL` | Exporta e inserta la imagen en Excel. |
+| `EXPIMGEXCEL` | Vuelve a enviar a Excel la última imagen exportada en esta sesión, sin exportarla de nuevo. |
 | `EXPIMGDIAG` | Diagnóstico. |
 | `EXPIMGPRUEBA` | Prueba interna. |
 
@@ -32,6 +32,22 @@ Un solo `ExportarImagen.bundle` sirve para las cuatro: AutoCAD lee `PackageConte
    - Las referencias de AutoCAD vienen del paquete NuGet `AutoCAD.NET` (24.3.0, 25.0.1, 25.1.0, 26.0.0); no hace falta AutoCAD instalado para compilar.
 2. `Instalar.bat` copia el bundle a `%APPDATA%\Autodesk\ApplicationPlugins` y muestra qué versiones trae; avisa si falta alguna DLL.
 
+## Si la imagen no llega a Excel
+
+El archivo de imagen ya está guardado. Corrige lo que indica el aviso, elige la celda de destino y ejecuta `EXPIMGEXCEL`.
+
+| Aviso | Qué hacer |
+|---|---|
+| Excel está ocupado | Pulsa Esc o Enter para salir de la celda, o cierra el cuadro abierto. El plugin reintenta unos 10 segundos antes de avisar. |
+| No hay un libro editable activo | Abre el libro o pulsa «Habilitar edición» si está en Vista protegida. |
+| La hoja activa no tiene celdas | Elige una hoja normal en lugar de una hoja de gráfico. |
+
+## Historial
+
+- **1.0.1 (2026-12-30):** corrige «No se puede llamar a un método en una expresión con valor NULL» al enviar a Excel. PowerShell ocultaba el error de Excel ocupado y no se reintentaba. Un reintento ya no puede duplicar la imagen.
+- **1.0.0:** primera versión.
+
 ## Estado de pruebas
 
+- 1.0.1: envío probado con objetos simulados (libre, ocupado, sin libro, hoja de gráfico y otros errores). Falta probarlo con Excel real.
 - 2024 y 2025: compilan sin errores ni advertencias (net48 y net8.0-windows, 2026-12-14). Falta probarlos dentro de AutoCAD / Civil 3D 2024 y 2025.
