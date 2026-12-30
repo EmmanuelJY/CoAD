@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-24.
+Actualizado: 2026-12-30.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -26,6 +26,7 @@ Actualizado: 2026-12-24.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
+| [LayoutPlotStyle](DEV/03_Layouts/LayoutPlotStyle) | LISP | 1.0 | sin-probar | `LPS` | `LPS`, `-LPS`, `LPSHELP` | Cambia la tabla de estilos de trazado (CTB/STB) de varios layouts a la vez y guarda perfiles reutilizables. |
 | [LayoutsTramo](DEV/03_Layouts/LayoutsTramo) | LISP | — | sin-probar | — | `LPT` | Genera las laminas de perfil de un tramo alineando los viewports con los puntos COGO creados por PCT. |
 | [PuntosLayouts](DEV/03_Layouts/PuntosLayouts) | LISP | — | sin-probar | — | `PCL` | Crea puntos COGO en las progresivas limite de los viewports de cada lamina sobre una polilinea del tramo. |
 | [PuntosTramos](DEV/03_Layouts/PuntosTramos) | LISP | — | sin-probar | — | `PCT` | Lee la tabla TRAMO \| INICIO \| FINAL \| DESCRIPTION y crea los puntos COGO limite de viewports de todas las laminas. |
@@ -93,4 +94,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `LPS` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-24",
+  "_actualizado": "2026-12-30",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -331,6 +331,33 @@
         "Documentation/datos/leyendas_geologia_codigos.csv"
       ],
       "area": "02_Geologia"
+    },
+    {
+      "id": "LayoutPlotStyle",
+      "tipo": "lisp",
+      "area": "03_Layouts",
+      "ruta": "DEV/03_Layouts/LayoutPlotStyle",
+      "version": "1.0 2026-12-30",
+      "estado": "sin-probar",
+      "prefijo": "LPS",
+      "comandos": [
+        "LPS",
+        "-LPS",
+        "LPSHELP"
+      ],
+      "proposito": "Cambia la tabla de estilos de trazado (CTB/STB) de varios layouts a la vez y guarda perfiles reutilizables.",
+      "archivos": [
+        "LayoutPlotStyle.lsp"
+      ],
+      "requiere": [],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "sin probar",
+      "docs": [],
+      "versiones_anteriores": null
     },
     {
       "id": "LayoutsTramo",
