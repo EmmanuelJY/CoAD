@@ -11,9 +11,14 @@ Añade una pestaña **Música** con un minirreproductor que controla lo que suen
 - Para compilar: SDK de .NET 10.
 
 ## Instalación
-1. `Compilar.ps1` compila, pasa las pruebas y arma `MediaRibbon.bundle`.
-2. `Instalar.bat` lo copia para el usuario actual, sin permisos de administrador. `Desinstalar.bat` lo quita.
-3. Reinicia AutoCAD. Si sale el aviso de archivo sin firmar, elige **Cargar siempre**.
+**Con el instalador (recomendado):** abre `MediaRibbon-Setup.exe` y pulsa **Instalar**. Es un solo archivo, no pide permisos de administrador y sirve también para actualizar o desinstalar. Reinicia AutoCAD después; si sale el aviso de archivo sin firmar, elige **Cargar siempre**.
+
+- Sin ventana: `MediaRibbon-Setup.exe /S` instala y `MediaRibbon-Setup.exe /S /uninstall` quita.
+- El `.exe` no está firmado: si se descarga de internet, Windows puede avisar (**Más información** → **Ejecutar de todas formas**).
+
+**Desde el código:**
+1. `Compilar.ps1` arma `MediaRibbon.bundle`, pasa las pruebas y genera `MediaRibbon-Setup.exe` (no se guarda en el repositorio; se publica como *Release*).
+2. `Instalar.bat` y `Desinstalar.bat` copian o quitan el bundle sin usar el instalador.
 
 ## Uso
 1. Abre la pestaña **Música** y pulsa **YouTube Music**: se abre en tu navegador.
@@ -48,6 +53,7 @@ No tiene. El programa elegido con **Fuente** se olvida al cerrar AutoCAD.
 | `MEDIAPREV` a mitad de canción | YouTube Music vuelve al inicio de la canción; un segundo clic pasa a la anterior. |
 | Portada apaisada (videos) | Se recorta al centro. |
 | Directos y emisoras | No muestran barra de avance. |
+| Actualizar con AutoCAD abierto | El instalador aparta los archivos en uso (`.viejo`) y la versión nueva se carga al reiniciar. Para desinstalar sí hay que cerrar AutoCAD. |
 | Falla el puente con Windows | Se reinicia hasta tres veces. Es un proceso aparte, así que no afecta a AutoCAD. |
 | Por qué un proceso aparte | AutoCAD no incluye las bibliotecas para usar los controles multimedia de Windows. |
 
@@ -58,7 +64,8 @@ No tiene. El programa elegido con **Fuente** se olvida al cerrar AutoCAD.
 ## Pruebas
 - 2026-12-30, AutoCAD 2027, YouTube Music en Brave, con un dibujo nuevo: carga, portada, título, artista, tiempo, pausar, reanudar, avanzar, siguiente, volver al inicio, botón YouTube Music, `MEDIA`, `MEDIAPLAY` (también dentro de `LINE`), `MEDIANEXT`, `MEDIAPREV`, `MEDIADIAG`, `MEDIAHELP` y cambio automático al cerrar la pestaña.
 - `tests/Pruebas`: elección del programa, posición, nombres, mensajes, clics y dibujo del minirreproductor.
-- **Sin probar**: AutoCAD y Civil 3D 2026; **Fuente** con dos programas a la vez; Aleatorio y Repetir con un programa que los admita; YouTube Music como app web; otros navegadores; el tema claro dentro de AutoCAD.
+- 2026-12-30, instalador: instalar, actualizar, paquete dañado y desinstalar, con ventana y sin ella, fuera de Windows (Mono).
+- **Sin probar**: el instalador en Windows; AutoCAD y Civil 3D 2026; **Fuente** con dos programas a la vez; Aleatorio y Repetir con un programa que los admita; YouTube Music como app web; otros navegadores; el tema claro dentro de AutoCAD.
 
 ## Limitaciones
 - En Brave, Aleatorio y Repetir salen en gris porque el navegador no los ofrece a Windows.
@@ -76,6 +83,7 @@ No tiene. El programa elegido con **Fuente** se olvida al cerrar AutoCAD.
 | `src/MediaRibbon/Bridge.cs` | Arranque y comunicación con el puente. |
 | `src/MediaRibbon/BridgeMessage.cs` | Lectura de los mensajes del puente. |
 | `src/MediaBridge/` | `MediaBridge.exe`: lee y controla los controles multimedia de Windows. |
+| `installer/` | Instalador `MediaRibbon-Setup.exe` (.NET Framework 4.8, incluido en Windows). |
 
 ## Historial
-- 1.0.0 (2026-12-30): primera versión.
+- 1.0.0 (2026-12-30): primera versión, con instalador `MediaRibbon-Setup.exe`.
