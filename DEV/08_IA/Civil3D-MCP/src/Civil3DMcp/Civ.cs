@@ -38,17 +38,26 @@ namespace Civil3DMcp
     internal static class Civ
     {
         // ------------------------------------------------------------ ejecución
-        public static ToolResult Run(Func<Ctx, object> work, int timeoutMs = 120000) => ToolResult.Data(MainThread.Run(() =>
+        public static ToolResult Run(Func<Ctx, object> work, int timeoutMs = 120000, bool write = false) => ToolResult.Data(MainThread.Run(() =>
         {
             var doc = AcadUtil.Doc();
             using (doc.LockDocument(DocumentLockMode.ProtectedAutoWrite, "C3M", "C3M", false))
-            using (var tr = doc.Database.TransactionManager.StartTransaction())
             {
-                var c = new Ctx { Doc = doc, Db = doc.Database, Civil = CivilApplication.ActiveDocument, Tr = tr };
-                // Todo se convierte a texto antes del Commit: usar la transacción después de cerrarla puede cerrar Civil 3D.
-                string json = AcadMcp.Core.Json.Serialize(work(c));
-                tr.Commit();
-                return json;
+                // Fuera de un comando, AutoCAD junta todos los cambios en un solo grupo: sin esta marca, una U desharía todo lo hecho por el agente.
+                dynamic com = write ? Autodesk.AutoCAD.ApplicationServices.DocumentExtension.GetAcadDocument(doc) : null;
+                if (write) com.StartUndoMark();
+                try
+                {
+                    using (var tr = doc.Database.TransactionManager.StartTransaction())
+                    {
+                        var c = new Ctx { Doc = doc, Db = doc.Database, Civil = CivilApplication.ActiveDocument, Tr = tr };
+                        // Todo se convierte a texto antes del Commit: usar la transacción después de cerrarla puede cerrar Civil 3D.
+                        string json = AcadMcp.Core.Json.Serialize(work(c));
+                        tr.Commit();
+                        return json;
+                    }
+                }
+                finally { if (write) com.EndUndoMark(); }
             }
         }, timeoutMs));
 

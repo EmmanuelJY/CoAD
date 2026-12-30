@@ -3,7 +3,7 @@
 Uso: abrir Civil 3D con una plantilla métrica y ejecutar  python tests/live_test.py [--port 7786]
 Se niega a correr si el dibujo ya tiene objetos de Civil 3D o está guardado en disco.
 """
-import argparse, functools, json, math, os, sys, tempfile, urllib.request
+import argparse, functools, json, math, os, sys, tempfile, time, urllib.request
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=7786)
@@ -189,8 +189,8 @@ def _():
     a = call("create_assembly", name="SEC", position=[-300, 0], subassemblies=[
         {"class": "Subassembly.BasicLane", "side": "Right", "parameters": {"Width": 3.5}, "name": "CARR-D"},
         {"class": "Subassembly.BasicLane", "side": "Left", "parameters": {"Width": 3.5}, "name": "CARR-I"},
-        {"class": "Subassembly.BasicSideSlopeCutDitch", "side": "Right", "attach_to": 0, "attach_point": 2, "name": "TALUD-D"},
-        {"class": "Subassembly.BasicSideSlopeCutDitch", "side": "Left", "attach_to": 1, "attach_point": 2, "name": "TALUD-I"}])
+        {"class": "Subassembly.BasicSideSlopeCutDitch", "side": "Right", "attach_to": 0, "attach_point": 1, "name": "TALUD-D"},
+        {"class": "Subassembly.BasicSideSlopeCutDitch", "side": "Left", "attach_to": 1, "attach_point": 1, "name": "TALUD-I"}])
     subs = [s for g in a["groups"] for s in g["subassemblies"]]
     assert len(subs) == 4, a
     assert {s["side"] for s in subs} == {"Left", "Right"}
@@ -207,6 +207,8 @@ def _():
     etw = [p for p in s["points"] if "ETW" in p["codes"].split(",")]
     assert sorted(round(p["offset"], 3) for p in etw) == [-3.5, 3.5], s["points"]
     assert q["shape_volumes"], q
+    assert all(x["triangles"] for x in k["surfaces"]), k["surfaces"]
+    near(call("query_surface", surface="VIA-TOP", points=[[100, 1]])["points"][0]["elevation"], 103.58, 1e-3, "superficie del corredor")
 
 
 @test("corredor: región nueva y consulta de borde")
@@ -231,8 +233,12 @@ def _():
 def _():
     v = call("section_volumes", group="SL", material_list="MOV", existing="TN", design="VIA-DATUM")
     mats = {m["name"]: m for m in v["materials"]}
+    tot = mats["TOTAL Civil 3D (con factores y correcciones)"]
     assert mats["Relleno"]["total_volume"] > 100, mats
-    near(mats["Relleno"]["total_volume"], mats["TOTAL Civil 3D (con factores y correcciones)"]["cumulative_fill"], 1, "contra Civil 3D")
+    near(mats["Relleno"]["total_volume"], tot["cumulative_fill"], 1, "relleno contra Civil 3D")
+    near(mats["Corte"]["total_volume"], tot["cumulative_cut"], 1, "corte contra Civil 3D")
+    pav = call("section_volumes", group="SL", material_list="PAV", structures=[{"corridor": "VIA", "shape_codes": ["Pave1"]}])["materials"][0]
+    near(pav["total_volume"], 7 * 0.2 * 100, 1e-3, "pavimento de 7.00 x 0.20 en 100 m")
     assert call("section_volumes", group="SL", material_list="MOV")["materials"] == v["materials"]
     fails(lambda: call("section_volumes", group="SL", material_list="MOV", existing="TN", design="VIA-DATUM"), "Ya existe")
 
@@ -348,6 +354,18 @@ def _():
     fails(lambda: call("get_object", target="NO-EXISTE"))
     fails(lambda: call("list_objects", kind="raro"))
     fails(lambda: call("create_surface", name="TN"), "ya existe")
+
+
+@test("deshacer: una U quita solo la última herramienta")
+def _():
+    count = lambda: call("list_objects", kind="alignment")["total"]
+    n = count()
+    call("create_alignment", name="U1", pis=[{"x": 0, "y": 500}, {"x": 100, "y": 500}])
+    call("create_alignment", name="U2", pis=[{"x": 0, "y": 600}, {"x": 100, "y": 600}])
+    assert count() == n + 2
+    call("run_civil_command", command="_.U")
+    time.sleep(2)
+    assert call("list_objects", kind="alignment", filter=["U*"])["objects"][0]["name"] == "U1" and count() == n + 1, count()
 
 
 bad = [r for r in results if not r[1]]

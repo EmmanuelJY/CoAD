@@ -121,7 +121,9 @@ namespace Civil3DMcp
         }
 
         // ------------------------------------------------------------------ corredores
-        private static ToolDef CreateCorridor() => WriteTool("create_corridor", "Crear corredor",
+        private static ToolDef CreateCorridor() => ThenRebuild(CreateCorridorStep(), "name");
+
+        private static ToolDef CreateCorridorStep() => WriteTool("create_corridor", "Crear corredor",
             "Crea un corredor con una línea base (alineamiento + rasante) y una región con su ensamblaje, asigna objetivos y lo construye.", new D
             {
                 ["name"] = Schema.Str("Nombre"), ["alignment"] = Schema.Str("Alineamiento"), ["profile"] = Schema.Str("Rasante"),
@@ -141,6 +143,33 @@ namespace Civil3DMcp
                 AddCorridorSurfaces(c, k, Args.List(a, "surfaces"));
                 return CorridorSummary(c, k);
             }, timeoutMs: 600000);
+
+        /// <summary>
+        /// Las superficies de un corredor creadas en una transacción quedan vacías hasta reconstruir en otra posterior:
+        /// tras el paso principal se reconstruyen el corredor y sus superficies.
+        /// </summary>
+        private static ToolDef ThenRebuild(ToolDef t, string nameArg)
+        {
+            var step = t.Handler;
+            t.Handler = a =>
+            {
+                var first = step(a);
+                if (!Args.Bool(a, "rebuild", true)) return first;
+                try
+                {
+                    return Civ.Run(c =>
+                    {
+                        var k = Civ.Find<Corridor>(c, Args.Str(a, nameArg), "corridor", true);
+                        k.Rebuild();
+                        foreach (var cs in k.CorridorSurfaces)
+                            if (!cs.SurfaceId.IsNull) c.Get<TinSurface>(cs.SurfaceId, true).Rebuild();
+                        return CorridorSummary(c, k);
+                    }, 600000, write: true);
+                }
+                catch (Exception ex) { throw new InvalidOperationException("Los cambios del corredor se guardaron, pero falló su reconstrucción: " + ex.Message, ex); }
+            };
+            return t;
+        }
 
         private static ObjectId ProfileOf(Ctx c, ObjectId alignment, string name)
         {
@@ -206,7 +235,9 @@ namespace Civil3DMcp
             k.Rebuild();
         }
 
-        private static ToolDef EditCorridor() => WriteTool("edit_corridor", "Editar corredor",
+        private static ToolDef EditCorridor() => ThenRebuild(EditCorridorStep(), "corridor");
+
+        private static ToolDef EditCorridorStep() => WriteTool("edit_corridor", "Editar corredor",
             "Añade líneas base, regiones, objetivos o superficies a un corredor, cambia regiones y lo reconstruye.\n" +
             "surface: link_codes (p. ej. Top, Datum), feature_codes, boundary extents|none.", new D
             {
@@ -272,7 +303,7 @@ namespace Civil3DMcp
                     ["sections"] = Civ.Try(() => r.SortedStations().Length), ["frequency_tangents"] = Civ.Try(() => r.AppliedAssemblySetting.FrequencyAlongTangents)
                 }).ToList()
             }).ToList();
-            d["surfaces"] = k.CorridorSurfaces.Select(s => (object)new D { ["name"] = s.Name, ["link_codes"] = s.LinkCodes(), ["feature_codes"] = s.FeatureLineCodes(), ["handle"] = Civ.Try(() => AcadUtil.H(s.SurfaceId)) }).ToList();
+            d["surfaces"] = k.CorridorSurfaces.Select(s => (object)new D { ["name"] = s.Name, ["link_codes"] = s.LinkCodes(), ["feature_codes"] = s.FeatureLineCodes(), ["handle"] = Civ.Try(() => AcadUtil.H(s.SurfaceId)), ["triangles"] = Civ.Try(() => c.Get<TinSurface>(s.SurfaceId).GetTinProperties().NumberOfTriangles) }).ToList();
             d["targets"] = Civ.Try(() => k.GetTargets().Select(t => (object)new D
             {
                 ["subassembly"] = t.SubassemblyName, ["target"] = t.LogicalName, ["type"] = t.TargetType.ToString(),
@@ -437,12 +468,21 @@ namespace Civil3DMcp
         {
             var t = SectionVolumesStep();
             var step = t.Handler;
-            // Civil 3D calcula las secciones de material al cerrar la transacción: se crea la lista en un paso y se lee en otro.
+            // Civil 3D calcula las secciones de material después de cerrar la transacción: se crea la lista y luego se lee hasta que estén.
             t.Handler = a =>
             {
                 if (!Args.Has(a, "existing") && !Args.Has(a, "structures")) return step(a);
                 step(a);
-                return step(new D { ["group"] = a["group"], ["material_list"] = Args.Str(a, "material_list", "Volumenes") });
+                var read = new D { ["group"] = a["group"], ["material_list"] = Args.Str(a, "material_list", "Volumenes") };
+                ToolResult r = null;
+                for (int i = 0; i < 10; i++)
+                {
+                    System.Threading.Thread.Sleep(300);
+                    _pendingMaterials = false;
+                    r = step(read);
+                    if (!_pendingMaterials) break;
+                }
+                return r;
             };
             return t;
         }
@@ -501,6 +541,28 @@ namespace Civil3DMcp
                 return d;
             }, timeoutMs: 600000);
 
+        // El servidor atiende una herramienta a la vez, así que basta un indicador.
+        private static volatile bool _pendingMaterials;
+
+        /// <summary>Suma de las áreas de los polígonos cerrados que forman la sección de material. La propiedad Area de Civil 3D da 0.</summary>
+        private static double MaterialArea(Section s)
+        {
+            double total = 0;
+            var ring = new List<Point3d>();
+            foreach (var sp in s.SectionPoints)
+            {
+                var p = sp.Location;
+                ring.Add(p);
+                if (ring.Count < 3 || Math.Abs(p.X - ring[0].X) > 1e-6 || Math.Abs(p.Y - ring[0].Y) > 1e-6) continue;
+                double a2 = 0;
+                for (int i = 0; i + 1 < ring.Count; i++) a2 += ring[i].X * ring[i + 1].Y - ring[i + 1].X * ring[i].Y;
+                total += Math.Abs(a2) / 2;
+                ring.Clear();
+            }
+            if (ring.Count > 0) throw new InvalidOperationException("la sección " + s.Name + " no forma polígonos cerrados");
+            return total;
+        }
+
         private static List<object> Volumes(SampleLineGroup g, QTOMaterialList ml)
         {
             var list = new List<object>();
@@ -519,14 +581,14 @@ namespace Civil3DMcp
                     foreach (var sl in g.GetSampleLineIds().Cast<ObjectId>().Select(i => (SampleLine)tr.GetObject(i, OpenMode.ForRead)).OrderBy(s => s.Station))
                     {
                         var sid = sl.GetMaterialSectionId(totalId, m.Guid);
-                        double area = sid.IsNull ? 0 : ((MaterialSection)tr.GetObject(sid, OpenMode.ForRead)).Area;
+                        double area = sid.IsNull ? 0 : MaterialArea((Section)tr.GetObject(sid, OpenMode.ForRead));
                         if (!sid.IsNull) found++;
                         if (!double.IsNaN(prevS)) cum += (area + prevA) / 2 * (sl.Station - prevS);
                         rows.Add(new D { ["station"] = sl.Station, ["area"] = area, ["cumulative_volume"] = cum });
                         prevA = area; prevS = sl.Station;
                     }
                     // Sin secciones de material, un volumen 0 sería un dato falso.
-                    if (found == 0) throw new InvalidOperationException("Civil 3D no calculó las secciones de este material; no hay volumen que informar.");
+                    if (found == 0) { _pendingMaterials = true; throw new InvalidOperationException("Civil 3D no calculó las secciones de este material; no hay volumen que informar."); }
                     d["sections_with_material"] = found; d["total_volume"] = cum; d["rows"] = rows;
                 }
                 catch (Exception ex) { d["error"] = ex.Message; }
@@ -538,7 +600,16 @@ namespace Civil3DMcp
                 if (res.Length > 0)
                 {
                     var v = res[res.Length - 1].VolumeResult;
-                    list.Add(new D { ["name"] = "TOTAL Civil 3D (con factores y correcciones)", ["cumulative_cut"] = v.CumulativeCutVolume, ["cumulative_fill"] = v.CumulativeFillVolume, ["cumulative_usable"] = v.CumulativeUsableVolume });
+                    list.Add(new D
+                    {
+                        ["name"] = "TOTAL Civil 3D (con factores y correcciones)",
+                        ["cumulative_cut"] = v.CumulativeCutVolume, ["cumulative_fill"] = v.CumulativeFillVolume, ["cumulative_usable"] = v.CumulativeUsableVolume,
+                        ["rows"] = res.Select(x => (object)new D
+                        {
+                            ["station"] = x.Station, ["cut_area"] = x.AreaResult.CutArea, ["fill_area"] = x.AreaResult.FillArea,
+                            ["cumulative_cut"] = x.VolumeResult.CumulativeCutVolume, ["cumulative_fill"] = x.VolumeResult.CumulativeFillVolume
+                        }).ToList()
+                    });
                 }
             }
             catch (Exception ex) { list.Add(new D { ["name"] = "TOTAL Civil 3D", ["error"] = ex.Message }); }

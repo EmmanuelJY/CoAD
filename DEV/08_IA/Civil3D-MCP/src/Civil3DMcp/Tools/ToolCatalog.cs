@@ -42,7 +42,7 @@ namespace Civil3DMcp
             new ToolDef
             {
                 Name = name, Title = title, Description = desc, Destructive = destructive, InputSchema = Schema.Obj(props, req),
-                Handler = a => Civ.Run(c => f(c, a), timeoutMs)
+                Handler = a => Civ.Run(c => f(c, a), timeoutMs, write: true)
             };
 
         private static string[] R(params string[] names) => names;

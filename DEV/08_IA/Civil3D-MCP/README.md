@@ -71,11 +71,12 @@ Variables de entorno, leídas al abrir Civil 3D:
 
 - **Comando o cuadro de diálogo abierto:** la herramienta espera hasta 30 s a que termine. Si no termina, avisa y no ejecuta nada después.
 - **Error a mitad de una herramienta:** no queda ningún cambio de ese paso. La excepción es `section_volumes`, que crea la lista de materiales en un paso y la lee en otro.
+- **Deshacer:** cada herramienta se deshace con una `U`. `create_corridor`, `edit_corridor` y `section_volumes` trabajan en más de un paso y pueden necesitar dos.
 - **`delete_objects`** solo muestra lo que borraría, hasta recibir `confirm=true`.
 - **`get_object`** da las propiedades simples y nombra las colecciones en `_more`; se piden con `properties`.
 - **Contorno exterior de superficie:** sin `non_destructive`, Civil 3D quita los triángulos que cruzan el contorno; con pocos puntos puede quedar vacía.
 - **Cotas de tuberías:** `create_pipe_network` recibe y `query_pipe_network` devuelve cotas de fondo interior, no del eje.
-- **`shape_volumes`** de `query_corridor` usa áreas medias sobre la línea base, sin corrección por curva. Para metrados usa `section_volumes`.
+- **`shape_volumes`** de `query_corridor` usa áreas medias sobre la línea base, sin corrección por curva. Para metrados usa `section_volumes`, que da el área de cada material y los totales propios de Civil 3D.
 
 ## Datos en el DWG
 
@@ -86,7 +87,7 @@ El plugin no guarda datos propios. Solo quedan los objetos de Civil 3D que se pi
 - `dotnet run --project tests\Tests`: progresivas e intervalos, sin Civil 3D.
 - `python tests\live_test.py`: recorrido completo en Civil 3D, en un dibujo **nuevo y vacío**. Se niega a correr si el dibujo está guardado o ya tiene objetos.
 
-Resultado en Civil 3D 2026 (2026-12-30): 28 de 30 comprobaciones correctas. Pendientes: el contorno de superficie (la prueba se corrigió y falta repetirla) y `section_volumes`, que todavía no devuelve volúmenes.
+Resultado en Civil 3D 2026 (2026-12-30): 31 de 31 comprobaciones correctas, con cotas, áreas y volúmenes comparados contra valores calculados a mano o contra los totales de Civil 3D.
 
 ## Limitaciones
 
