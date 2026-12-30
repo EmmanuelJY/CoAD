@@ -337,7 +337,7 @@
       "tipo": "lisp",
       "area": "03_Layouts",
       "ruta": "DEV/03_Layouts/LayoutPlotStyle",
-      "version": "1.0 2026-12-30",
+      "version": "1.1 2026-12-30",
       "estado": "sin-probar",
       "prefijo": "LPS",
       "comandos": [

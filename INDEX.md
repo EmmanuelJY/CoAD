@@ -26,7 +26,7 @@ Actualizado: 2026-12-30.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
-| [LayoutPlotStyle](DEV/03_Layouts/LayoutPlotStyle) | LISP | 1.0 | sin-probar | `LPS` | `LPS`, `-LPS`, `LPSHELP` | Cambia la tabla de estilos de trazado (CTB/STB) de varios layouts a la vez y guarda perfiles reutilizables. |
+| [LayoutPlotStyle](DEV/03_Layouts/LayoutPlotStyle) | LISP | 1.1 | sin-probar | `LPS` | `LPS`, `-LPS`, `LPSHELP` | Cambia la tabla de estilos de trazado (CTB/STB) de varios layouts a la vez y guarda perfiles reutilizables. |
 | [LayoutsTramo](DEV/03_Layouts/LayoutsTramo) | LISP | — | sin-probar | — | `LPT` | Genera las laminas de perfil de un tramo alineando los viewports con los puntos COGO creados por PCT. |
 | [PuntosLayouts](DEV/03_Layouts/PuntosLayouts) | LISP | — | sin-probar | — | `PCL` | Crea puntos COGO en las progresivas limite de los viewports de cada lamina sobre una polilinea del tramo. |
 | [PuntosTramos](DEV/03_Layouts/PuntosTramos) | LISP | — | sin-probar | — | `PCT` | Lee la tabla TRAMO \| INICIO \| FINAL \| DESCRIPTION y crea los puntos COGO limite de viewports de todas las laminas. |

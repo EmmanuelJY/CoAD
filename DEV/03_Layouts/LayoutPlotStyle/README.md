@@ -1,4 +1,4 @@
-# LayoutPlotStyle v1.0: cambia la tabla de estilos de trazado de varios layouts
+# LayoutPlotStyle v1.1: cambia la tabla de estilos de trazado de varios layouts
 
 ## Qué hace
 
@@ -62,3 +62,4 @@ El 2026-12-30 se cargó en **AutoCAD 2026** y se comprobó que define los comand
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-12-30 | Primera versión. |
+| 1.1 | 2026-12-30 | Corrige `bad argument type: fixnump: nil` al abrir `LPS` después de haber aplicado una tabla. |

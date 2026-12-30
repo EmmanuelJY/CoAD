@@ -2,7 +2,7 @@
 ;;; LayoutPlotStyle.lsp  -  Comando: LPS  (otros: -LPS, LPSHELP)
 ;;; ---------------------------------------------------------------------
 ;;; @herramienta LayoutPlotStyle
-;;; @version     1.0 2026-12-30
+;;; @version     1.1 2026-12-30
 ;;; @prefijo     LPS
 ;;; @comandos    LPS, -LPS, LPSHELP
 ;;; @requiere    (nada)
@@ -17,7 +17,7 @@
 ;;; =====================================================================
 
 (vl-load-com)
-(setq *LPS:VERSION* "1.0 2026-12-30")
+(setq *LPS:VERSION* "1.1 2026-12-30")
 
 ;;; ---------------- CONFIGURACION ----------------
 (setq *LPS:DEFAULT* "monochrome")   ; tabla propuesta la primera vez (sin extension)
@@ -105,10 +105,10 @@
     (if (or (= (strcase x) a) (= (strcase x) b)) (setq r x)))
   r)
 
-(defun LPS:default-table (tables / last)
-  (setq last (car (LPS:read-file "last.txt")))
+(defun LPS:default-table (tables / prev)
+  (setq prev (car (LPS:read-file "last.txt")))
   (cond
-    ((and last (LPS:match-table last tables)))
+    ((if prev (LPS:match-table prev tables)))
     ((LPS:match-table *LPS:DEFAULT* tables))
     ((car tables))
     (*LPS:NONE*)))
@@ -379,7 +379,13 @@
       (done_dialog 1))))
 
 ;;; Devuelve (layouts spec) o nil si se cancela
-(defun LPS:dialog (lays tables / file id filter marked visible presets current result status i)
+(defun LPS:dialog (lays tables / *error* file id filter marked visible presets current result status i)
+  (defun *error* (msg)
+    (if id (progn (term_dialog) (unload_dialog id)))
+    (if file (vl-file-delete file))
+    (if (and msg (not (wcmatch (strcase msg) "*CANCEL*,*EXIT*,*QUIT*,*BREAK*,*CANCELAR*")))
+      (princ (strcat "\nError: " msg)))
+    (princ))
   (setq file (LPS:write-dcl) id (load_dialog file) filter "")
   (if (new_dialog "lps" id)
     (progn
