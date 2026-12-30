@@ -55,7 +55,8 @@ Con un apóstrofo delante (`'SPOTIFYPLAY`) funcionan dentro de otro comando.
 ## Pruebas
 - 2026-12-29, AutoCAD 2027 (v1.0): carga, panel acoplado, listas, reproducción, búsqueda, cola, avance, botones de la cinta y `SPOTIFYSIG`, con una cuenta Premium y un dibujo nuevo.
 - `tests/Pruebas`: inicio de sesión contra un servidor simulado, y clics y dibujo del minirreproductor.
-- **Sin probar**: el minirreproductor de la v1.1 dentro de la cinta, Civil 3D 2026 y la compilación de 2026 en .NET 8 con los paquetes de NuGet (se validó en .NET 10).
+- 2026-12-29, AutoCAD 2027 (v1.1): minirreproductor en la cinta con música real: portada que abre y oculta el panel, avance, volumen, pausa, repetir y siguiente.
+- **Sin probar**: Civil 3D 2026 y la compilación de 2026 en .NET 8 con los paquetes de NuGet (se validó en .NET 10).
 
 ## Limitaciones
 - No funciona sin Premium ni sin internet.
