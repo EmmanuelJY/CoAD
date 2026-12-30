@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-24.
+Actualizado: 2026-12-29.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -70,6 +70,7 @@ Actualizado: 2026-12-24.
 | [CopyLayers](DEV/07_Productividad/CopyLayers) | LISP | — | sin-probar | — | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | [GRAB](DEV/07_Productividad/GRAB) | LISP | — | sin-probar | `GRAB` | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
 | [Observacion](DEV/07_Productividad/Observacion) | LISP | — | sin-probar | `OBS` | `OBS` | Bloque de observacion con codigo, estado y nombre, vinculado a un objeto y senalado con flecha. |
+| [PanelSpotify](DEV/07_Productividad/PanelSpotify) | Plugin .NET | 1.1.0 | beta | `SPOTIFY` | `SPOTIFY`, `SPOTIFYPLAY`, `SPOTIFYSIG`, `SPOTIFYANT`… | Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola. |
 
 ### 08 IA: Integracion con agentes de IA (MCP)
 
@@ -93,4 +94,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `SPOTIFY` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

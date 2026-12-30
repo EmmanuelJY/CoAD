@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-24",
+  "_actualizado": "2026-12-29",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -1056,6 +1056,42 @@
       ],
       "probado": "en uso; sin registro de pruebas",
       "docs": []
+    },
+    {
+      "id": "PanelSpotify",
+      "tipo": "plugin-net",
+      "ruta": "DEV/07_Productividad/PanelSpotify",
+      "version": "1.1.0",
+      "estado": "beta",
+      "prefijo": "SPOTIFY",
+      "comandos": [
+        "SPOTIFY",
+        "SPOTIFYPLAY",
+        "SPOTIFYSIG",
+        "SPOTIFYANT",
+        "SPOTIFYSALIR",
+        "SPOTIFYAYUDA"
+      ],
+      "proposito": "Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola.",
+      "archivos": [
+        "src/PanelSpotify/Plugin.cs",
+        "src/PanelSpotify/MiniPlayer.cs",
+        "src/PanelSpotify/PlayerControl.cs",
+        "src/PanelSpotify/SpotifyAuth.cs",
+        "src/PanelSpotify/web/app.js"
+      ],
+      "requiere": [
+        "Spotify Premium",
+        "WebView2 Runtime"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-29, AutoCAD 2027 (v1.0); minirreproductor de la cinta y 2026 sin probar",
+      "docs": [],
+      "area": "07_Productividad"
     },
     {
       "id": "AutoCAD-MCP",
