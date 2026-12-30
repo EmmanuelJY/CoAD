@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-24",
+  "_actualizado": "2026-12-30",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -1065,6 +1065,41 @@
         "2027"
       ],
       "probado": "en uso; sin registro de pruebas",
+      "docs": []
+    },
+    {
+      "id": "LispManager",
+      "tipo": "plugin-net",
+      "area": "07_Productividad",
+      "ruta": "DEV/07_Productividad/LispManager",
+      "version": "1.0.0",
+      "estado": "sin-probar",
+      "prefijo": "LSM",
+      "comandos": [
+        "LSM",
+        "LSMSCAN",
+        "LSMNEWS",
+        "LSMSEEN",
+        "LSMCFG",
+        "LSMHELP"
+      ],
+      "proposito": "Panel acoplable y panel de cinta que listan las rutinas LISP y sus comandos, marcan las nuevas y actualizadas y permiten cargarlas y ejecutarlas.",
+      "archivos": [
+        "src/LispManager/Plugin.cs",
+        "src/LispManager/Scanner.cs",
+        "src/LispManager/Data.cs",
+        "src/LispManager/Panel.cs",
+        "src/LispManager/Ribbon.cs",
+        "src/LispManager/Commands.cs"
+      ],
+      "requiere": [],
+      "datos_dwg": null,
+      "acad": [
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "probado": "Compilado 2026/2027 y 15 pruebas fuera de AutoCAD, 2026-12-30; sin probar dentro de AutoCAD",
       "docs": []
     },
     {

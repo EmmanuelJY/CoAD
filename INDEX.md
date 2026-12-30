@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-24.
+Actualizado: 2026-12-30.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -70,6 +70,7 @@ Actualizado: 2026-12-24.
 | [CopyLayers](DEV/07_Productividad/CopyLayers) | LISP | — | sin-probar | — | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | [GRAB](DEV/07_Productividad/GRAB) | LISP | — | sin-probar | `GRAB` | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
 | [Observacion](DEV/07_Productividad/Observacion) | LISP | — | sin-probar | `OBS` | `OBS` | Bloque de observacion con codigo, estado y nombre, vinculado a un objeto y senalado con flecha. |
+| [LispManager](DEV/07_Productividad/LispManager) | Plugin .NET | 1.0.0 | sin-probar | `LSM` | `LSM`, `LSMSCAN`, `LSMNEWS`, `LSMSEEN`… | Panel acoplable y panel de cinta que listan las rutinas LISP y sus comandos, marcan las nuevas y actualizadas y permiten cargarlas y ejecutarlas. |
 
 ### 08 IA: Integracion con agentes de IA (MCP)
 
@@ -93,4 +94,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `LSM` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
