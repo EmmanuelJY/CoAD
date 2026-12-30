@@ -5,15 +5,17 @@ description: Usar al revisar, actualizar o completar el metrado de una partida e
 
 # Desarrollar el metrado de una partida contra los planos
 
-Todo en español. El detalle está en las directivas, que son documentos vivos en `Documentation/metrados/`. Esta skill es el flujo resumido:
+Textos en español y terminología nueva en inglés (ver `AGENTS.md`). El detalle está en las directivas, que son documentos vivos en `Documentation/metrados/`. Esta skill es el flujo resumido:
 
 - `Documentation/metrados/DIRECTIVAS_GENERALES_METRADOS.md`: reglas de cualquier partida. Léela siempre primero.
+- `Documentation/metrados/DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`: carpetas, versiones y `CHANGELOG.xlsx`. También vale para cualquier partida.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_504A_ACERO_DE_REFUERZO_FY4200.md`: acero de refuerzo.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1018A_SUMIDERO_PARA_PUENTE.md`: sumideros.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`: apoyos, baranda, junta, anclajes, placa y prueba de carga.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`: veredas, riego de liga, asfalto MAC, New Jersey y solados.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`: trazo, topografía y replanteo de puentes.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`: corte, relleno y encauzamiento de alcantarillas.
+- `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_613B_EMBOQUILLADO_ALCANTARILLAS.md`: emboquillado de piedra en la entrada y la salida de alcantarillas.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`: perfilado y compactado en zona de corte, desde secciones de corredor.
 - `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`: desbroce y limpieza en zonas no boscosas, desde secciones de corredor.
 - `Documentation/metrados/DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`: excavación, rellenos, excedente y transporte de muros.
@@ -25,7 +27,7 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 - **Obligatorios, sin ellos no se empieza:** partida (código, nombre y unidad), archivo y hoja del Excel, DWG de cada puente, **tipo de proceso**, **modalidad de metrado** (`Tradicional` o `Complementos VM`), carpeta de respaldos, fuente de verdad (el plano) y regla de visibilidad.
 - **Necesarios según la partida:** vista donde se cuenta o mide, dato a verificar, qué manda al medir (por defecto, la acotación), anotaciones que señalan un elemento, convención de lados y estructura del Excel.
 - **Opcionales:** umbral de cambio fuerte, registro en Notion, copias de la directiva.
-- La tabla `CONTROL_METRADOS.xlsx` (hoja `PUENTES`) de la carpeta de los Excel relaciona cada puente con su DWG, su Excel y su modo (`REV`/`ACT`); las hojas `AVANCE` y `LOG` registran el estado por partida y el historial cronológico. Si falta un obligatorio, se pregunta una sola vez.
+- La tabla `CONTROL_METRADOS.xlsx` (hoja `PUENTES`) de la carpeta de los Excel relaciona cada puente con su DWG, su Excel y su modo (`REV`/`ACT`); la hoja `AVANCE` registra el estado por partida. El historial va en `CHANGELOG.xlsx`, o en la hoja `LOG` si la carpeta aún no adoptó la estructura. Si falta un obligatorio, se pregunta una sola vez.
 
 ## 2. Tipo de proceso y modalidad de metrado (secciones 1 y 1.3)
 
@@ -38,7 +40,7 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 
 ## 3. Flujo de trabajo
 
-1. **Respaldo** idéntico `_RESPALDO_NN`, verificado por hash, en una carpeta "_" propia del proceso. Nunca se sobrescribe un respaldo. Si un respaldo queda idéntico al archivo actual, se borra.
+1. **Respaldo** idéntico, con el mismo nombre y verificado por hash, en `90_ARCHIVE\YYYY-MM-DD_reason\`. Nunca se sobrescribe un respaldo. Si un respaldo queda idéntico al archivo actual, se borra.
 2. **Alcance:** solo se edita dentro del **rango de la partida** (fila del título hasta su fila TOTAL). El resumen de metrados (hoja RES) es contexto complementario y solo se toca lo que se pide, como el código. Se comprueba que lo de afuera no cambió.
 3. **Zona `_SUSTENTOS` y extracción del DWG (sección 1.4):**
    - Primero comprobar si los elementos de la partida ya están en un recuadro (`00-RECUADROS`) dentro de **`_SUSTENTOS`** (rotulado por `TEXT`/`MTEXT`; un recuadro puede servir a más de una partida). Si ya están, trabajar **directamente** sobre ese recuadro sin volver a validar vigencia contra layouts hasta nuevo aviso. Si aún no están, identificar el dibujo vigente en layouts (dentro de la ventana y su recorte, capa encendida y no congelada) y copiarlo al recuadro correspondiente.
@@ -68,7 +70,7 @@ Si la partida no tiene directiva propia, se crea una copia de la general con las
 
 1. El Excel con cambios, colores y comentarios.
 2. Un resumen por puente con los cambios, las celdas marcadas y lo que debe revisarse.
-3. Actualizar las hojas `AVANCE` y `LOG` en `CONTROL_METRADOS.xlsx` (en la carpeta del proyecto, nunca en CoAD).
+3. Actualizar `CHANGELOG.xlsx` (`CHANGES`, `FILES`, `PENDING`) y la hoja `AVANCE` de `CONTROL_METRADOS.xlsx` (en la carpeta del proyecto, nunca en CoAD).
 4. En modalidad **Complementos VM**: vínculos guardados en el libro (`urn:coad:vinculosmetrado:1` + `.vmx.json`) y/o `<excel>.vmt.json`, más el informe CSV (`vmt_informe`).
 5. Opcional: una página en la base Observation de Notion.
 6. Registrar lo aprendido en la directiva (historial y lecciones) y sincronizar las copias.

@@ -1,6 +1,8 @@
 # AGENTS.md: guía rápida para trabajar en CoAD
 
-Repositorio de rutinas AutoLISP, plugins .NET (C#) y herramientas para AutoCAD y Civil 3D, orientadas a la asistencia de ingenieros (metrados, leyendas, layouts, exportación, control de avance). Todo se escribe en **español**.
+Repositorio de rutinas AutoLISP, plugins .NET (C#) y herramientas para AutoCAD y Civil 3D, orientadas a la asistencia de ingenieros (metrados, leyendas, layouts, exportación, control de avance).
+
+**Idioma:** los textos (documentos, reportes, mensajes y opciones de los comandos) se escriben en **español**. La **terminología nueva** (nombres de carpetas, archivos, herramientas, hojas, columnas, estados y secciones de plantillas) va en **inglés**, salvo que el usuario indique lo contrario. Lo que ya existe no se renombra, y los códigos y nombres de partida, las capas de la norma y los archivos del usuario no se traducen.
 
 ## Orden de lectura (para empezar rápido)
 
@@ -36,7 +38,7 @@ No leas carpetas enteras de código para orientarte: el manifiesto y los README 
 - LISP: [Documentation/plantillas/LISP](Documentation/plantillas/LISP)
 - Plugin .NET: [Documentation/plantillas/PLUGIN_NET](Documentation/plantillas/PLUGIN_NET)
 - README de herramienta: [Documentation/plantillas/README_HERRAMIENTA.md](Documentation/plantillas/README_HERRAMIENTA.md)
-- Skills: [SKILL/coad-nueva-herramienta/SKILL.md](SKILL/coad-nueva-herramienta/SKILL.md), [SKILL/desarrollar-metrado-partida/SKILL.md](SKILL/desarrollar-metrado-partida/SKILL.md) y [SKILL/aprender-casos-de-dibujo/SKILL.md](SKILL/aprender-casos-de-dibujo/SKILL.md)
+- Skills: [SKILL/coad-nueva-herramienta/SKILL.md](SKILL/coad-nueva-herramienta/SKILL.md), [SKILL/desarrollar-metrado-partida/SKILL.md](SKILL/desarrollar-metrado-partida/SKILL.md), [SKILL/aprender-casos-de-dibujo/SKILL.md](SKILL/aprender-casos-de-dibujo/SKILL.md) y [SKILL/addproposal/SKILL.md](SKILL/addproposal/SKILL.md)
 
 ## Entorno del PC de trabajo y privacidad
 

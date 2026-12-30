@@ -24,7 +24,7 @@ Se rigen por `DIRECTIVAS_GENERALES_METRADOS.md`. Aquí van solo las reglas de co
 | Emboquillado de salida | 06 | 12 | 501.E |
 | Encauzamiento de salida | 07 | – | 208.C |
 
-El relleno va a 502.A. El encauzamiento no lleva relleno.
+El relleno va a 502.A. El encauzamiento no lleva relleno. La piedra del emboquillado (613.B) usa las áreas 14 a 16: ver `DIRECTIVAS_REVISION_METRADOS_613B_EMBOQUILLADO_ALCANTARILLAS.md`.
 
 **Una zona puede tener varios recintos.** Todos llevan el mismo número y el área de la zona es la suma. Pasa cuando el terreno corta el fondo y parte el corte en dos, y en el centro cuando el terreno queda más abajo que el fondo: el relleno bajo la base es un segundo recinto de A10, no un área aparte.
 
@@ -148,9 +148,10 @@ La **pared del lado de la vía** separa el relleno del alero o de la caja del re
 | Aleros inclinados | Promedio de los tres anchos en planta, con 0.45 m de sobreancho por lado |
 | Aleros rectos | Ancho exterior + 2 × 0.45 m |
 | Emboquillado TMC | Ancho del emboquillado + 2 × 0.20 m, igual en entrada y salida |
-| Emboquillado MC | Ancho del emboquillado indicado en el plano |
+| Emboquillado MC | Ancho del emboquillado indicado en el plano. En salidas que terminan en un muro, sin aleros, el medido en la planta: es menor que el de su tipo |
 | Encauzamiento | Ancho del emboquillado contiguo, sin sobreancho en TMC |
 
+- **Corte y relleno usan el mismo ancho de excavación** en cada zona: b08 = b02, b09 = b03, b10 = b04, b11 = b05 y b12 = b06. Al relleno se le descuenta después lo que ocupa la estructura (sección 5).
 - Estos sobreanchos son en transversal: **0.45 m por lado** en centro, cajas y aleros. El de 0.50 m de las guías (sección 3) es solo a lo largo del eje; no se usa en el ancho.
 - Los tres anchos del alero inclinado son el arranque (en el cabezal), el máximo y la punta.
 - Si la planta trae las estructuras como sólidos 3D, los anchos se miden en ellos y no se toman de otro proyecto. Se arma una tabla por tipo y se anota la alcantarilla que sale de ella.
@@ -224,7 +225,9 @@ Cada extremo lleva el código del elemento que tiene dibujado:
 | NP | No presenta | El extremo no tiene ningún elemento |
 
 - Si en un extremo hay dos elementos, van los dos códigos unidos con `+`: `MCA+PD`, `AI+MSR`.
+- En la hoja de cálculo van en cuatro columnas: `Entrada` y `Salida` solo con los elementos propios de la alcantarilla (AR, AI, CR, CI, CT), y `MURO ENTRADA` y `MURO SALIDA` con el muro (MCA, CU, MSR). La poza va con su muro: `MCA+PD`. Si el cuerpo termina directo en el muro, la columna propia lleva `NP`. Sin muro, su columna queda vacía. En el dibujo el rótulo sigue con los códigos unidos.
 - Entrada y salida salen del sentido del agua, no del lado del dibujo.
+- La columna `SENTIDO` dice hacia dónde desciende la alcantarilla en la sección: `I-D` de izquierda a derecha, `D-I` de derecha a izquierda. Sale de la pendiente de la línea de fondo y se comprueba con el lado de los rótulos Ce y Cs. Si no coinciden, se revisa la sección.
 - También se buscan muros dibujados sueltos, fuera de su bloque: no aparecen al leer solo los bloques.
 - Un elemento que no está en la tabla recibe un código nuevo y un modelo en la lámina de inventario.
 
@@ -319,6 +322,9 @@ La lámina de inventario muestra un modelo de cada elemento de entrada y salida,
 
 ## Historial
 
+- 2026-12-28: el ancho de excavación es el mismo para corte y relleno, y en aleros y cajas se descuenta la estructura con su interior. Confirmado por el usuario.
+- 2026-12-28: los muros de entrada y salida van en columnas propias, aparte de los elementos de la alcantarilla. Se agrega el sentido del descenso. Por indicación del usuario.
+- 2026-12-28: en marcos con salida en un muro, el ancho del emboquillado se toma de la planta y no del tipo. Vale también para el encauzamiento contiguo.
 - 2026-12-23: antes de marcar una línea faltante se busca en otras capas (sección 8). El usuario encontró así la losa inferior de una sección marcada con error.
 - 2026-12-23: la falta del número de muro también se puede posponer (sección 8), por indicación del usuario.
 - 2026-12-23: el relleno bajo la base deja de ser el área 13 y pasa a ser parte de A10. Códigos de entrada y salida (sección 6), con PD agregado. Se separan la longitud de la alcantarilla y el tramo que se descuenta en el centro (sección 5), y la longitud se acota en el dibujo. Por indicación del usuario.

@@ -5,7 +5,7 @@ description: Usar cuando un proceso repetido sobre un DWG (cerrar áreas, comple
 
 # Aprender y guardar casos de dibujo
 
-Todo en español. Sirve para procesos con muchas secciones o elementos parecidos, donde unas pocas reglas cubren casi todo y el resto se decide mirando una solución ya hecha.
+Textos en español y terminología nueva en inglés (ver `AGENTS.md`). Sirve para procesos con muchas secciones o elementos parecidos, donde unas pocas reglas cubren casi todo y el resto se decide mirando una solución ya hecha.
 
 ## 1. Parámetros
 
