@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputPath>..\..\build\bin\pruebas\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\MediaBridge\Model.cs" Link="Model.cs" />
+    <Compile Include="..\..\src\MediaRibbon\NowPlaying.cs" Link="NowPlaying.cs" />
+    <Compile Include="..\..\src\MediaRibbon\BridgeMessage.cs" Link="BridgeMessage.cs" />
+    <Compile Include="..\..\src\MediaRibbon\MiniPlayer.cs" Link="MiniPlayer.cs" />
+  </ItemGroup>
+</Project>

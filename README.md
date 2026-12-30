@@ -64,6 +64,7 @@ Las versiones históricas antiguas de rutinas LISP se conservan en el tag de Git
 | 07_Productividad | [CopyLayers](DEV/07_Productividad/CopyLayers) | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | 07_Productividad | [GRAB](DEV/07_Productividad/GRAB) | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
 | 07_Productividad | [Observacion](DEV/07_Productividad/Observacion) | `OBS` | Bloque de observacion con codigo, estado y nombre, vinculado a un objeto y senalado con flecha. |
+| 07_Productividad | [MediaRibbon](DEV/07_Productividad/MediaRibbon) | `MEDIA`, `MEDIAOPEN`… | Controla desde la cinta la musica que suena en Windows (YouTube Music en el navegador y otros programas). |
 | 07_Productividad | [PanelSpotify](DEV/07_Productividad/PanelSpotify) | `SPOTIFY`, `SPOTIFYPLAY`… | Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola. |
 | 08_IA | [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | `MCPSTART`, `MCPSTOP`… | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
 <!-- FIN_TABLA_HERRAMIENTAS -->
