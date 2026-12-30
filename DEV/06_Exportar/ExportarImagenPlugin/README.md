@@ -50,5 +50,5 @@ El archivo de imagen ya está guardado. Corrige lo que indica el aviso, elige la
 
 ## Estado de pruebas
 
-- 1.0.2: envío probado con objetos simulados (hoja con 0, 1 y 3 imágenes, ocupado, sin libro, hoja de gráfico y otros errores). Falta probar el paquete definitivo con Excel real y el recorrido completo desde AutoCAD.
+- 1.0.2: envío probado con objetos simulados (hoja con 0, 1 y 3 imágenes, ocupado, sin libro, hoja de gráfico y otros errores). Con Excel real y PowerShell 5.1 (2026-12-30) pasó con celda libre, hoja con imágenes, celda en edición, sin libros y modo Macro; en esa prueba se sustituyó la línea que busca el Excel abierto. Falta el recorrido completo desde AutoCAD.
 - 2024 y 2025: compilan sin errores ni advertencias (net48 y net8.0-windows, 2026-12-14). Falta probarlos dentro de AutoCAD / Civil 3D 2024 y 2025.
