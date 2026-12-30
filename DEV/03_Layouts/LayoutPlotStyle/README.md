@@ -50,7 +50,7 @@ Ninguno propio. Solo cambia la configuración de trazado de cada layout.
 
 ## Pruebas
 
-Sin probar en AutoCAD (2026-12-30). Solo se revisó el código y el balance de paréntesis.
+El 2026-12-30 se cargó en **AutoCAD 2026** y se comprobó que define los comandos, lee los layouts y encuentra `monochrome.ctb`. No probado todavía: el diálogo, los perfiles, aplicar el cambio y deshacerlo, dibujos STB y AutoCAD 2027.
 
 ## Limitaciones
 
