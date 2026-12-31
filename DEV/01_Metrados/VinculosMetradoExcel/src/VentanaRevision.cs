@@ -1,4 +1,4 @@
-// Ventana de seguimiento de revisión celda por celda en Excel (VMX 0.6.0), homóloga a la paleta VMTSEC / VMTREV de AutoCAD.
+﻿// Ventana de seguimiento de revisión celda por celda en Excel (VMX 0.6.0), homóloga a la paleta VMTSEC / VMTREV de AutoCAD.
 // Funciona de forma 100% independiente de AutoCAD (sin errores ni bloqueos si AutoCAD está cerrado) y guarda los Grupos de
 // Revisión dentro del libro (DatosInternos.GruposRevision -> urn:coad:vinculosmetrado:1 + .vmx.json).
 // Al marcar un estado, aplica el color oficial de la paleta de metrados a la celda en Excel y permite restaurar con "Quitar marca".
@@ -86,7 +86,13 @@ namespace VinculosMetradoExcel
         readonly TextBlock tResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 2) };
         readonly ProgressBar barra = new ProgressBar { Height = 6, Maximum = 1, Margin = new Thickness(0, 2, 0, 6) };
         readonly ComboBox cbVista = new ComboBox { Width = 122 };
-        readonly TextBox edBuscar = new TextBox { ToolTip = "Buscar por celda, elemento, columna, valor o comentario" };
+        readonly ComboBox cbCampo = new ComboBox { Width = 104, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Dónde buscar el texto" };
+        readonly ComboBox cbComentario = new ComboBox { Width = 158, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Mostrar según tengan o no comentario" };
+        readonly ComboBox cbOrden = new ComboBox { Width = 158, ToolTip = "Orden de la lista: lo siguen Anterior, Siguiente y el paso automático" };
+        readonly Button bSentido = new Button { Width = 30, Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(0, 3, 0, 3), ToolTip = "Invertir el orden" };
+        readonly TextBox edBuscar = new TextBox();
+        readonly CheckBox ckAvanzar = new CheckBox { Content = "Pasar a la siguiente al marcar", Margin = new Thickness(0, 4, 12, 0), ToolTip = "Al poner un estado, elige la celda siguiente de la lista (según el filtro y el orden)" };
+        readonly CheckBox ckGuia = new CheckBox { Content = "Resaltar celda y fila", Margin = new Thickness(0, 4, 12, 0), ToolTip = "Mantiene resaltadas en Excel la fila y la columna de la celda activa, sin cambiar sus colores (es la misma «Guía fila/col» de la cinta)" };
         readonly ListBox lista = new ListBox { SelectionMode = SelectionMode.Extended, Margin = new Thickness(0, 4, 0, 4) };
         readonly Border bAvisoOcultos = new Border { Margin = new Thickness(0, 2, 0, 4), Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06)), Visibility = Visibility.Collapsed };
         readonly TextBlock tAvisoOcultos = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
@@ -107,12 +113,14 @@ namespace VinculosMetradoExcel
         GrupoRevision grupo;
         bool cargando, comentarioEditado, editandoNota;
         string comentarioAntes = "";
+        bool marcando;
+        DateTime avanzo;            // un doble clic en un estado marcaría también la siguiente, sin haberla visto
         int hueco;
 
         VentanaRevision()
         {
             Title = "Revisión de metrados por grupos — MLINK";
-            Width = 520; Height = 700; MinWidth = 420; MinHeight = 520;
+            Width = 540; Height = Math.Min(790, SystemParameters.WorkArea.Height);  MinWidth = 420; MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = true;
             Tema.Llenar(Resources);
@@ -174,16 +182,41 @@ namespace VinculosMetradoExcel
             cbVista.SelectedIndex = 0;
             cbVista.SelectionChanged += (s, e) => { Listar(); hueco = 0; };
             edBuscar.TextChanged += (s, e) => { Listar(); hueco = 0; };
-            var filt = new Grid();
-            filt.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(126) });
-            filt.ColumnDefinitions.Add(new ColumnDefinition());
-            Grid.SetColumn(edBuscar, 1);
-            var hBuscar = VistaNotas.ConHint(edBuscar, "Buscar celda, elemento o comentario…");
+            foreach (var v in MotorRevision.Campos) cbCampo.Items.Add(v);
+            foreach (var v in MotorRevision.FiltrosComentario) cbComentario.Items.Add(v);
+            foreach (var v in MotorRevision.Ordenes) cbOrden.Items.Add(v);
+            cbComentario.SelectedIndex = 0;
+            cbOrden.SelectedItem = MotorRevision.Ordenes.Contains(Vmx.Pref.OrdenRevision) ? Vmx.Pref.OrdenRevision : MotorRevision.OrdenGrupo;
+            bSentido.Content = Vmx.Pref.OrdenRevisionAlReves ? "↓" : "↑";
+            var hBuscar = VistaNotas.ConHint(edBuscar, "");
+            var pista = (TextBlock)((Grid)hBuscar).Children[1];
+            cbCampo.SelectionChanged += (s, e) =>
+            {
+                var c = cbCampo.SelectedItem as string;
+                pista.Text = c == MotorRevision.EnCelda ? "F350, F350:L360, F, 350…" : c == MotorRevision.EnElemento ? "Buscar en el elemento…"
+                           : c == MotorRevision.EnComentario ? "Buscar en el comentario…" : "Buscar en todo…";
+                edBuscar.ToolTip = c == MotorRevision.EnCelda ? "Celda (F350), columna (F), fila (350) o rango (F350:L360, F:H, 350:360). Varias: sepáralas con coma o espacio."
+                           : c == MotorRevision.EnTodo ? "Busca en celda, elemento, columna, valor, estado y comentario" : pista.Text;
+                if (edBuscar.Text.Length > 0) Listar();
+                hueco = 0;
+            };
+            cbCampo.SelectedIndex = 0;
+            cbComentario.SelectionChanged += (s, e) => { Listar(); hueco = 0; };
+            cbOrden.SelectionChanged += (s, e) => { Vmx.Pref.OrdenRevision = cbOrden.SelectedItem as string ?? MotorRevision.OrdenGrupo; Vmx.Pref.Guardar(); Listar(); hueco = 0; };
+            bSentido.Click += (s, e) =>
+            {
+                Vmx.Pref.OrdenRevisionAlReves = !Vmx.Pref.OrdenRevisionAlReves;
+                bSentido.Content = Vmx.Pref.OrdenRevisionAlReves ? "↓" : "↑";
+                Vmx.Pref.Guardar(); Listar(); hueco = 0;
+            };
+            var filt = new DockPanel();
             hBuscar.Margin = new Thickness(6, 0, 0, 0);
-            Grid.SetColumn(hBuscar, 1);
-            filt.Children.Add(cbVista);
-            filt.Children.Add(hBuscar);
+            DockPanel.SetDock(cbVista, Dock.Left); DockPanel.SetDock(cbCampo, Dock.Left);
+            filt.Children.Add(cbVista); filt.Children.Add(cbCampo); filt.Children.Add(hBuscar);
             top.Children.Add(filt);
+            var filt2 = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            filt2.Children.Add(cbOrden); filt2.Children.Add(bSentido); filt2.Children.Add(cbComentario);
+            top.Children.Add(filt2);
 
             DockPanel.SetDock(top, Dock.Top);
             raiz.Children.Add(top);
@@ -234,7 +267,19 @@ namespace VinculosMetradoExcel
             bot.Children.Add(VistaNotas.ConHint(edComentario, "Doble clic o «✎ Editar nota» para agregar comentario…"));
 
             var opts = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
-            opts.Children.Add(ckPintar); opts.Children.Add(ckNotaVmt); opts.Children.Add(ckCad);
+            ckAvanzar.IsChecked = Vmx.Pref.AvanzarAlMarcar;
+            ckAvanzar.Checked += GuardarAvanzar; ckAvanzar.Unchecked += GuardarAvanzar;
+            void GuardarAvanzar(object s, RoutedEventArgs e) { Vmx.Pref.AvanzarAlMarcar = ckAvanzar.IsChecked == true; Vmx.Pref.Guardar(); }
+            ckGuia.IsChecked = ServicioResaltador.Activo;
+            ckGuia.Checked += CambiarGuia; ckGuia.Unchecked += CambiarGuia;
+            void CambiarGuia(object s, RoutedEventArgs e)
+            {
+                bool si = ckGuia.IsChecked == true;
+                if (si == ServicioResaltador.Activo) return;     // solo se puso al día con la cinta
+                Vmx.EnUi(() => { ServicioResaltador.EstablecerActivo(si, true); return Task.CompletedTask; });
+            }
+            Activated += (s, e) => ckGuia.IsChecked = ServicioResaltador.Activo;     // pudo cambiarse desde la cinta
+            opts.Children.Add(ckAvanzar); opts.Children.Add(ckGuia); opts.Children.Add(ckPintar); opts.Children.Add(ckNotaVmt); opts.Children.Add(ckCad);
             bot.Children.Add(opts);
 
             var estGrid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 2, Columns = 3, Margin = new Thickness(0, 2, 0, 4) };
@@ -360,7 +405,7 @@ namespace VinculosMetradoExcel
                 lista.Items.Clear();
                 if (grupo != null)
                 {
-                    foreach (var it in MotorRevision.Filtrar(grupo.Items, cbVista.SelectedItem as string, edBuscar.Text))
+                    foreach (var it in EnLista())
                     {
                         var sp = new DockPanel();
                         var col = (Color)ColorConverter.ConvertFromString(EstadoRevisionMetrado.HexBoton(it.Estado));
@@ -391,6 +436,30 @@ namespace VinculosMetradoExcel
             }
             finally { cargando = false; }
             Detalle();
+        }
+
+        /// <summary>Celdas del grupo que pasan los filtros, en el orden elegido.</summary>
+        List<ItemRevision> EnLista() => MotorRevision.Ordenar(
+            MotorRevision.Filtrar(grupo.Items, cbVista.SelectedItem as string, cbCampo.SelectedItem as string, edBuscar.Text, cbComentario.SelectedItem as string),
+            cbOrden.SelectedItem as string, Vmx.Pref.OrdenRevisionAlReves);
+
+        /// <summary>Tras poner un estado, elige la celda que venía después (y con eso la muestra en Excel y en AutoCAD).</summary>
+        string Avanzar(List<string> antes, HashSet<string> marcadas)
+        {
+            avanzo = DateTime.UtcNow;
+            var ahora = lista.Items.OfType<ListBoxItem>().ToList();
+            var id = MotorRevision.SiguienteId(antes, marcadas, new HashSet<string>(ahora.Select(x => ((ItemRevision)x.Tag).Id)));
+            cargando = true; lista.SelectedItems.Clear(); cargando = false;
+            if (id == null)
+            {
+                hueco = lista.Items.Count;
+                Detalle();
+                return ahora.Count == 0 ? " No queda ninguna en la lista." : " Era la última de la lista: quedan " + ahora.Count + " antes.";
+            }
+            int i = ahora.FindIndex(x => ((ItemRevision)x.Tag).Id == id);
+            lista.SelectedIndex = i;
+            lista.ScrollIntoView(lista.Items[i]);
+            return " Sigue " + ((ItemRevision)ahora[i].Tag).Etiqueta + ".";
         }
 
         List<ItemRevision> Elegidos() => lista.SelectedItems.OfType<ListBoxItem>().Select(i => (ItemRevision)i.Tag).ToList();
@@ -592,6 +661,15 @@ namespace VinculosMetradoExcel
 
         async Task Marcar(string accion)
         {
+            if (marcando || (DateTime.UtcNow - avanzo).TotalMilliseconds < 500) return;
+            marcando = true;
+            try { await MarcarElegidas(accion); }
+            catch (Exception ex) { Registro.Log("VentanaRevision.Marcar: " + ex); Pie("⚠ No se pudo marcar: " + ex.Message); }
+            finally { marcando = false; }
+        }
+
+        async Task MarcarElegidas(string accion)
+        {
             var l = Elegidos();
             if (lv == null || grupo == null || l.Count == 0) { Pie("Elige una o más celdas de la lista."); return; }
             if (accion == "Solocomentario" && !comentarioEditado) { Pie("Escribe primero el comentario."); return; }
@@ -601,6 +679,7 @@ namespace VinculosMetradoExcel
             var wb = lv.Wb;
             var libro = lv;
             var grp = grupo;
+            var antes = lista.Items.OfType<ListBoxItem>().Select(x => ((ItemRevision)x.Tag).Id).ToList();
 
             await Vmx.EnMacro(() =>
             {
@@ -652,7 +731,9 @@ namespace VinculosMetradoExcel
 
             Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             ActualizarResumenYLista();
-            Pie(l.Count + " celda(s) actualizadas en «" + grupo.Nombre + "».");
+            bool avanzar = ckAvanzar.IsChecked == true && accion != "Solocomentario" && accion != "Quitar" && grupo == grp;
+            var sigue = avanzar ? Avanzar(antes, new HashSet<string>(l.Select(x => x.Id))) : "";
+            Pie((l.Count == 1 ? l[0].Etiqueta + " actualizada" : l.Count + " celdas actualizadas") + " en «" + grp.Nombre + "»." + sigue);
         }
 
         async Task CrearDesdePartida()

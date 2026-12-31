@@ -988,6 +988,8 @@ namespace VinculosMetradoExcel
         public string DifTxt => Difieren == 0 ? "" : Difieren.ToString(CultureInfo.InvariantCulture);
         public string NotasTxt => Notas == 0 ? "" : Notas + (Pendientes > 0 ? " ⚑" + Pendientes : "");
         public bool Alerta => Difieren > 0 || Pendientes > 0;
+        public string AvanceTxt => (Avance == EstadosAvance.Revisada ? "✔✔ " : Avance == EstadosAvance.Completa ? "✔ " : Avance == EstadosAvance.EnProceso ? "◐ " : "") + Avance;
+        public int OrdenAvance => Array.IndexOf(EstadosAvance.Todos, Avance);
     }
 
     public sealed class VistaIndice : UserControl
@@ -1041,10 +1043,10 @@ namespace VinculosMetradoExcel
 
             var gv = new GridView();
             gv.Columns.Add(Col("Partida", "Codigo", "Codigo", 60));
-            gv.Columns.Add(Col("Avance", "Avance", "Avance", 74));
+            gv.Columns.Add(Col("Avance", "AvanceTxt", "OrdenAvance", 108));
             gv.Columns.Add(Col("Vínculos", "Vinculos", "Pct", 60));
-            gv.Columns.Add(Col("Dif.", "DifTxt", "Difieren", 36));
-            gv.Columns.Add(Col("Notas", "NotasTxt", "Notas", 54));
+            gv.Columns.Add(ColAlerta("Dif.", "DifTxt", "Difieren", 36));
+            gv.Columns.Add(ColAlerta("Notas", "NotasTxt", "Notas", 54));
             gv.Columns.Add(Col("Nombre", "Nombre", "Nombre", 240));
             gv.Columns.Add(Col("Und", "Unidad", "Unidad", 40));
             lvIndice.View = gv;
@@ -1054,9 +1056,17 @@ namespace VinculosMetradoExcel
             lvIndice.MouseDoubleClick += (a, b) => Ir();
             lvIndice.KeyDown += (a, b) => { if (b.Key == Key.Enter) Ir(); };
             var est = new Style(typeof(ListViewItem), (Style)Vmx.Recursos[typeof(ListViewItem)]);
-            var tr = new DataTrigger { Binding = new Binding("Alerta"), Value = true };
-            tr.Setters.Add(new Setter(ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06))));
-            est.Triggers.Add(tr);
+            // el color de la fila es el avance; las alertas van aparte, en naranja, en Dif. y Notas
+            void Color_(string avance, byte r, byte g, byte b, bool negrita)
+            {
+                var tr = new DataTrigger { Binding = new Binding("Avance"), Value = avance };
+                tr.Setters.Add(new Setter(ForegroundProperty, new SolidColorBrush(Color.FromRgb(r, g, b))));
+                if (negrita) tr.Setters.Add(new Setter(FontWeightProperty, FontWeights.SemiBold));
+                est.Triggers.Add(tr);
+            }
+            Color_(EstadosAvance.EnProceso, 0x3B, 0x82, 0xF6, false);
+            Color_(EstadosAvance.Completa, 0x2F, 0x9E, 0x5F, false);
+            Color_(EstadosAvance.Revisada, 0x2F, 0x9E, 0x5F, true);
             lvIndice.ItemContainerStyle = est;
             var menu = new ContextMenu();
             foreach (var s in EstadosAvance.Todos)
@@ -1085,6 +1095,23 @@ namespace VinculosMetradoExcel
         {
             var h = new GridViewColumnHeader { Content = titulo, Tag = orden };
             return new GridViewColumn { Header = h, DisplayMemberBinding = new Binding(texto), Width = ancho };
+        }
+
+        /// <summary>Columna de alertas: en naranja cuando la partida tiene diferencias o notas pendientes, sea cual sea su avance.</summary>
+        static GridViewColumn ColAlerta(string titulo, string texto, string orden, double ancho)
+        {
+            var c = Col(titulo, texto, orden, ancho);
+            var t = new FrameworkElementFactory(typeof(TextBlock));
+            t.SetBinding(TextBlock.TextProperty, new Binding(texto));
+            var est = new Style(typeof(TextBlock));
+            var tr = new DataTrigger { Binding = new Binding("Alerta"), Value = true };
+            tr.Setters.Add(new Setter(TextBlock.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06))));
+            tr.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+            est.Triggers.Add(tr);
+            t.SetValue(StyleProperty, est);
+            c.DisplayMemberBinding = null;
+            c.CellTemplate = new DataTemplate { VisualTree = t };
+            return c;
         }
 
         void AlEncabezado(object o, RoutedEventArgs e)

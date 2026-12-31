@@ -550,6 +550,21 @@ static class Program
         var prMulti2 = Proyecto.DeJson(prMulti.AJson());
         Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
 
+        // 0.7.6: buscar por campo, ordenar y pasar a la siguiente
+        ItemRevision Ir(string r, string est, string elem, string com, int dia) => new ItemRevision { Id = "M. PTE 04!" + r, Etiqueta = r, Estado = est, Elemento = elem, Comentario = com, Fecha = dia > 0 ? new DateTime(2026, 12, dia) : (DateTime?)null };
+        var lr = new List<ItemRevision> { Ir("L350", "Directo", "P10", "", 3), Ir("F350", "Supuesto", "P7", "ver F352", 2), Ir("F352", "Aprobada", "P2", "", 1), Ir("AA35", "", "V01", "eje", 0), Ir("F1350", "Alerta", "P2", "", 4) };
+        string Ids(IEnumerable<ItemRevision> x) => string.Join(" ", x.Select(i => i.Etiqueta));
+        string Fil(string campo, string t, string com = null, string vista = "Todas") => Ids(MotorRevision.Filtrar(lr, vista, campo, t, com));
+        Ok(Fil("Celda", "f35") == "F350 F352" && Fil("Celda", "F") == "F350 F352 F1350" && Fil("Celda", "350") == "L350 F350" && Fil("Celda", "$F$350, AA35") == "F350 AA35", "buscar por celda, columna, fila y varias");
+        Ok(Fil("Celda", "F350:L352") == "L350 F350 F352" && Fil("Celda", "l352 : f350") == "L350 F350 F352" && Fil("Celda", "G:AA") == "L350 AA35" && Fil("Celda", "351:2000") == "F352 F1350" && Fil("Celda", "F350:") == "F350" && Fil("Celda", "?") == "", "buscar por rango");
+        Ok(Fil("Comentario", "f352") == "F350" && Fil("Todo", "f352") == "F350 F352" && Fil("Elemento", "p2") == "F352 F1350", "buscar solo en el comentario o en el elemento");
+        Ok(Fil("Todo", "", "Con comentario") == "F350 AA35" && Fil("Celda", "F", "Sin comentario", "Por revisar") == "F1350", "con y sin comentario, junto con los otros filtros");
+        string Ord(string o, bool rev = false) => Ids(MotorRevision.Ordenar(lr, o, rev));
+        Ok(Ord("Por fila") == "AA35 F350 L350 F352 F1350" && Ord("Por fila", true) == "F1350 F352 L350 F350 AA35" && Ord("Por columna") == "F350 F352 F1350 L350 AA35", "orden por fila y por columna");
+        Ok(Ord("Por estado") == "F1350 F350 AA35 L350 F352" && Ord("Por elemento") == "F352 F1350 F350 L350 AA35" && Ord("Por fecha de revisión") == "AA35 F352 F350 L350 F1350" && Ord("Orden del grupo") == Ids(lr) && Ord("otro") == Ids(lr), "orden por estado, elemento y fecha");
+        var an = new[] { "a", "b", "c", "d" };
+        Ok(MotorRevision.SiguienteId(an, new[] { "b" }, new[] { "a", "c", "d" }) == "c" && MotorRevision.SiguienteId(an, new[] { "a", "b" }, new[] { "b", "d", "a" }) == "d" && MotorRevision.SiguienteId(an, new[] { "d" }, new[] { "a" }) == null, "la siguiente sale del orden anterior a la marca");
+
         // 0.7.5: celda con un número de regla con dibujo escrito y un listado de la celda sin él (F350 del puente 04)
         var pr4 = new Proyecto { Dwg = "P04_MTR.dwg" };
         pr4.RegistrarFuente("P04_MTR.dwg", "P04"); pr4.RegistrarFuente("DET.dwg", "DET");

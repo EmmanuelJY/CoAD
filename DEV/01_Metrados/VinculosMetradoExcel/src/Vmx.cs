@@ -43,6 +43,11 @@ namespace VinculosMetradoExcel
         public bool GuiaVisualCelda { get; set; } = false;
         /// <summary>Paleta de color de la guía visual de celda activa: violeta | cian | magenta | esmeralda.</summary>
         public string ColorGuiaVisual { get; set; } = "violeta";
+        /// <summary>Revisión celdas: al poner un estado, elegir la celda siguiente de la lista.</summary>
+        public bool AvanzarAlMarcar { get; set; } = true;
+        /// <summary>Revisión celdas: orden de la lista (MotorRevision.Ordenes) y si va al revés.</summary>
+        public string OrdenRevision { get; set; } = MotorRevision.OrdenGrupo;
+        public bool OrdenRevisionAlReves { get; set; } = false;
 
         /// <summary>Lleva al cliente de AutoCAD las opciones que usa al ir y al traer su ventana.</summary>
         public void AplicarACad()
@@ -84,7 +89,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.7.5";
+        public const string Version = "0.7.6";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();

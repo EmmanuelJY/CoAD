@@ -199,6 +199,135 @@ namespace VinculosMetrado
             "Todas",
         };
 
+        // ------------------------------------------------------------ dónde buscar, comentario y orden (0.7.6)
+
+        public const string EnTodo = "Todo", EnCelda = "Celda", EnElemento = "Elemento", EnComentario = "Comentario";
+        public static readonly string[] Campos = { EnTodo, EnCelda, EnElemento, EnComentario };
+
+        public const string ConComentario = "Con comentario", SinComentario = "Sin comentario";
+        public static readonly string[] FiltrosComentario = { "Con o sin comentario", ConComentario, SinComentario };
+
+        public const string OrdenGrupo = "Orden del grupo", OrdenHoja = "Por fila", OrdenColumna = "Por columna", OrdenEstado = "Por estado",
+                            OrdenElemento = "Por elemento", OrdenFecha = "Por fecha de revisión";
+        public static readonly string[] Ordenes = { OrdenGrupo, OrdenHoja, OrdenColumna, OrdenEstado, OrdenElemento, OrdenFecha };
+
+        /// <summary>Filtra por vista, por texto en un campo y por si tiene comentario. En «Celda» valen F350, F (columna), 350 (fila), F350:L360, F:H, 350:360 y varias con coma o espacio.</summary>
+        public static List<ItemRevision> Filtrar(IEnumerable<ItemRevision> items, string vista, string campo, string texto, string comentario)
+        {
+            var l = Filtrar(items, vista, campo == null || campo == EnTodo ? texto : "");
+            if (comentario == ConComentario) l = l.Where(x => !string.IsNullOrWhiteSpace(x.Comentario)).ToList();
+            else if (comentario == SinComentario) l = l.Where(x => string.IsNullOrWhiteSpace(x.Comentario)).ToList();
+            if (string.IsNullOrWhiteSpace(texto)) return l;
+            if (campo == EnCelda) return l.Where(x => EsCelda(x, texto)).ToList();
+            var q = Analizador.Normal(texto);
+            if (campo == EnElemento) return l.Where(x => Analizador.Normal(x.Elemento + " " + x.Columna).Contains(q)).ToList();
+            if (campo == EnComentario) return l.Where(x => Analizador.Normal(x.Comentario).Contains(q)).ToList();
+            return l;
+        }
+
+        static bool Posicion(ItemRevision it, out string hoja, out int fila, out int col)
+        {
+            var id = it?.Id ?? "";
+            int b = id.LastIndexOf('!');
+            hoja = b > 0 ? id.Substring(0, b) : "";
+            var r = id.Substring(b + 1);
+            int p = r.IndexOf('.');
+            return RefXl.Parse(p > 0 ? r.Substring(0, p) : r, out fila, out col);
+        }
+
+        /// <summary>Extremo de un rango: celda, columna sola (fila 0) o fila sola (columna 0).</summary>
+        static bool Extremo(string s, out int fila, out int col)
+        {
+            fila = col = 0;
+            s = s.Replace("$", "").Trim().ToUpperInvariant();
+            if (s.Length == 0) return false;
+            if (s.All(c => c >= '0' && c <= '9')) return int.TryParse(s, out fila) && fila > 0;
+            if (s.Length <= 3 && s.All(c => c >= 'A' && c <= 'Z')) { foreach (var c in s) col = col * 26 + (c - 'A' + 1); return true; }
+            return RefXl.Parse(s, out fila, out col);
+        }
+
+        static bool EsCelda(ItemRevision it, string texto)
+        {
+            if (!Posicion(it, out _, out int f, out int c)) return Analizador.Normal(it?.Etiqueta).Contains(Analizador.Normal(texto));
+            var limpio = System.Text.RegularExpressions.Regex.Replace(texto, @"\s*:\s*", ":");
+            foreach (var parte in limpio.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int dp = parte.IndexOf(':');
+                if (dp >= 0)
+                {
+                    if (!Extremo(parte.Substring(0, dp), out int f1, out int c1)) continue;
+                    if (!Extremo(parte.Substring(dp + 1), out int f2, out int c2)) { f2 = f1; c2 = c1; }     // «F350:» mientras se escribe
+                    bool filas = f1 == 0 || f2 == 0 || (f >= Math.Min(f1, f2) && f <= Math.Max(f1, f2));
+                    bool cols = c1 == 0 || c2 == 0 || (c >= Math.Min(c1, c2) && c <= Math.Max(c1, c2));
+                    if (filas && cols) return true;
+                    continue;
+                }
+                if (!Extremo(parte, out int fu, out int cu)) continue;
+                // la fila vale por su comienzo, para que la lista se vaya reduciendo mientras se escribe: F35 muestra F35, F350, F351…
+                if ((cu == 0 || cu == c) && (fu == 0 || f.ToString(CultureInfo.InvariantCulture).StartsWith(fu.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Lo que más atención pide va primero; lo cerrado, al final.</summary>
+        static int Urgencia(ItemRevision it)
+        {
+            switch (EstadoRevisionMetrado.Normalizar(it.Estado))
+            {
+                case EstadoRevisionMetrado.Alerta: return 0;
+                case EstadoRevisionMetrado.Revisar: return 1;
+                case EstadoRevisionMetrado.Supuesto: return 2;
+                case "": return 3;
+                case EstadoRevisionMetrado.Directo: return 4;
+                case EstadoRevisionMetrado.NoAplica: return 5;
+                default: return 6;
+            }
+        }
+
+        /// <summary>Lista ordenada (los empates siguen la posición en la hoja). «Orden del grupo» la deja como está; al revés, la invierte.</summary>
+        public static List<ItemRevision> Ordenar(IEnumerable<ItemRevision> items, string orden, bool alReves = false)
+        {
+            var l = (items ?? Enumerable.Empty<ItemRevision>()).ToList();
+            int Hoja(ItemRevision a, ItemRevision b, bool porColumna)
+            {
+                bool pa = Posicion(a, out var ha, out int fa, out int ca), pb = Posicion(b, out var hb, out int fb, out int cb);
+                if (pa != pb) return pa ? -1 : 1;
+                if (!pa) return Revisiones.Comparar(a.Etiqueta, b.Etiqueta);
+                int r = string.Compare(ha, hb, StringComparison.OrdinalIgnoreCase);
+                if (r != 0) return r;
+                return porColumna ? (ca != cb ? ca.CompareTo(cb) : fa.CompareTo(fb)) : (fa != fb ? fa.CompareTo(fb) : ca.CompareTo(cb));
+            }
+            Comparison<ItemRevision> cmp;
+            switch (orden)
+            {
+                case OrdenHoja: cmp = (a, b) => 0; break;
+                case OrdenColumna: cmp = (a, b) => Hoja(a, b, true); break;
+                case OrdenEstado: cmp = (a, b) => Urgencia(a).CompareTo(Urgencia(b)); break;
+                case OrdenElemento: cmp = (a, b) => Revisiones.Comparar(a.Elemento, b.Elemento); break;
+                case OrdenFecha: cmp = (a, b) => (a.Fecha ?? DateTime.MinValue).CompareTo(b.Fecha ?? DateTime.MinValue); break;
+                default: if (alReves) l.Reverse(); return l;
+            }
+            int s = alReves ? -1 : 1;
+            bool invertirEmpate = orden == OrdenHoja && alReves;
+            return l.OrderBy(x => x, Comparer<ItemRevision>.Create((a, b) =>
+            {
+                int r = s * cmp(a, b);
+                return r != 0 ? r : invertirEmpate ? -Hoja(a, b, false) : Hoja(a, b, false);
+            })).ToList();
+        }
+
+        /// <summary>
+        /// Celda que sigue después de marcar: la primera que venía detrás de la última marcada y continúa en la lista. null si no hay más.
+        /// Se toma el orden de antes de marcar, porque la marca puede sacar la celda del filtro o moverla.
+        /// </summary>
+        public static string SiguienteId(IList<string> antes, ICollection<string> marcadas, ICollection<string> ahora)
+        {
+            int u = -1;
+            for (int i = 0; i < antes.Count; i++) if (marcadas.Contains(antes[i])) u = i;
+            for (int i = u + 1; i < antes.Count; i++) if (ahora.Contains(antes[i])) return antes[i];
+            return null;
+        }
+
         public static List<ItemRevision> Filtrar(IEnumerable<ItemRevision> items, string vista, string texto)
         {
             var q = Analizador.Normal(texto);
