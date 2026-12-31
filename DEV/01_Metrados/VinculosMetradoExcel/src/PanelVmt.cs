@@ -1395,14 +1395,16 @@ namespace VinculosMetradoExcel
         async Task EscribirCelda()
         {
             if (dato == null) return;
-            if (!lv.Resultados.ContainsKey(dato.Clave)) await MedirCelda(true);
+            if (LibroVmt.Cad.Conectado) await MedirCelda(true);      // el dibujo pudo cambiar desde la última lectura
+            if (dato == null) return;
             if (!lv.Resultados.TryGetValue(dato.Clave, out var r) || r.Valor == null) { Estado("No hay valor medido para esta celda."); return; }
             var res = System.Windows.MessageBox.Show("Escribir en " + dato.Etiqueta + ":\n\n" + dato.Valor.ToString("0.###") + "  →  " + r.Valor.Value.ToString("0.###") +
                 "\n\nAntes de la primera escritura se hace un respaldo del archivo.", "Vínculos de metrado", MessageBoxButton.OKCancel, MessageBoxImage.Question);
             if (res != MessageBoxResult.OK) return;
             int n = 0;
-            await Vmx.EnMacro(() => n = lv.EscribirMedidos(new[] { dato }, false, Vmx.Pref.PintarAzul));
-            Estado(n > 0 ? "Escrito en " + dato.Etiqueta + ". Guarda el libro cuando lo revises." : "El valor ya era el medido.");
+            var d = dato; var libro = lv;
+            await Vmx.EnMacro(() => n = libro.EscribirMedidos(new[] { d }, false, Vmx.Pref.PintarAzul));
+            Estado(n > 0 ? "Escrito en " + d.Etiqueta + ". Guarda el libro cuando lo revises." : "El valor ya era el medido.");
             Mostrar();
         }
 

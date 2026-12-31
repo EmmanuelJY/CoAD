@@ -530,6 +530,25 @@ namespace VinculosMetrado
             return formula.Substring(0, ini) + Math.Abs(valor).ToString("0.####", CultureInfo.InvariantCulture) + formula.Substring(ini + largo);
         }
 
+        /// <summary>
+        /// ¿Se puede escribir el valor medido en la celda? null si sí; si no, por qué. Compara la celda con lo que se analizó: si alguien
+        /// cambió la fórmula, el n.º de orden del número puede ser ya de otro.
+        /// </summary>
+        public static string MotivoNoEscribir(int sub, double esperado, string formulaAnalizada, string formulaActual, double? valorActual)
+        {
+            bool esF = !string.IsNullOrEmpty(formulaActual) && formulaActual.StartsWith("=");
+            if (sub > 0)
+            {
+                var lits = esF ? Literales(formulaActual, true) : null;
+                if (lits == null || sub > lits.Count) return "su fórmula cambió";
+                var antes = string.IsNullOrEmpty(formulaAnalizada) ? null : Literales(formulaAnalizada, true);
+                if (antes != null && antes.Count != lits.Count) return "su fórmula cambió";
+                return Math.Abs(lits[sub - 1] - esperado) > 1e-9 ? "su número " + sub + " cambió" : null;
+            }
+            if (esF && Literales(formulaActual) == null) return "es un cálculo con referencias a otras celdas";
+            return valorActual != null && Math.Abs(valorActual.Value - esperado) > 1e-9 ? "su valor cambió" : null;
+        }
+
         /// <summary>El "-" antes de la posición i es un signo (no una resta).</summary>
         static bool NegativoUnario(string s, int i)
         {

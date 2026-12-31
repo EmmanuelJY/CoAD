@@ -53,9 +53,24 @@ namespace VinculosMetradoExcel
             var tmp = Path.Combine(Path.GetTempPath(), "VMX_" + Guid.NewGuid().ToString("N") + Extension());
             try
             {
+                bool delDisco = false;
                 Copiando = true;
-                try { if (!CopiarDelDisco(tmp)) Wb.SaveCopyAs(tmp); } finally { Copiando = false; }
-                Libro = LibroXl.Leer(tmp);
+                try { if (!(delDisco = CopiarDelDisco(tmp))) Wb.SaveCopyAs(tmp); } finally { Copiando = false; }
+                try
+                {
+                    Libro = LibroXl.Leer(tmp);
+                    // Excel da por guardado un libro escrito por otro programa sin los valores de sus fórmulas: en el disco no están
+                    if (delDisco && new[] { hoja, Proyecto.Hoja, ((dynamic)Wb.ActiveSheet).Name as string }.Any(x => x != null && Libro.NombresHojas.Contains(x) && Libro.Hoja(x).SinValor > 0))
+                        throw new InvalidDataException("hay fórmulas sin su valor guardado");
+                }
+                catch (Exception ex) when (delDisco)
+                {
+                    Registro.Log("copia del disco no usada: " + ex.Message);
+                    File.Delete(tmp);
+                    Copiando = true;
+                    try { Wb.SaveCopyAs(tmp); } finally { Copiando = false; }
+                    Libro = LibroXl.Leer(tmp);
+                }
             }
             finally { try { File.Delete(tmp); } catch { } }
 
@@ -119,7 +134,7 @@ namespace VinculosMetradoExcel
         /// <summary>Lee las anclas y mueve claves si Excel movió celdas. Si algo cambió, vuelve a analizar la hoja.</summary>
         public int Reanclar()
         {
-            if (Internos.Anclas.Count == 0) return 0;
+            if (!Internos.HayAnclas) return 0;
             var perdidos = new List<string>();
             int n = Anclas.Reanclar(this, perdidos);
             if (n == 0 && perdidos.Count == 0) return 0;
@@ -486,14 +501,20 @@ namespace VinculosMetradoExcel
 
                 var cfgEval = CfgDe(dwgGrupo);
 
+                var claves = g.Select(x => (x.d.Clave, x.c)).ToList();
                 var res = await Cad.Evaluar(g.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), cfgEval, detalle, segundos, paramDibujo);
                 total += res.Count;
                 if (detalle) await LeerPropios(res, cfgEval, segundos, paramDibujo);
+                // por la celda que se pidió, no por su clave: mientras AutoCAD medía pudieron insertarse filas y la clave ser ya de otra
+                var pedidas = new Dictionary<string, CeldaProyecto>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (clave, x) in claves) pedidas[clave] = x;
                 foreach (var r in res)
                 {
+                    if (!pedidas.TryGetValue(r.Clave, out var c) || !Proyecto.Celdas.Contains(c)) continue;
+                    r.Clave = c.Clave;
+                    r.OtroDibujo = !mismo;
                     Resultados[r.Clave] = r;
-                    var c = Proyecto.Celda(r.Clave);
-                    if (c == null || !mismo) continue;
+                    if (!mismo) continue;
                     c.UltimoValor = r.Valor;
                     if (r.Detalle != null)
                     {
@@ -805,8 +826,20 @@ namespace VinculosMetradoExcel
                 plan.Add((d, r.Valor.Value, r));
             }
             if (plan.Count == 0) return 0;
-            if (Respaldo == null && File.Exists(Ruta)) Respaldo = Respaldar(Ruta);
+            // se comprueba todo antes de escribir nada
             var ws = (Excel.Worksheet)Wb.Worksheets[Hoja];
+            var no = new List<string>();
+            foreach (var (d, _, r) in plan)
+            {
+                var celda = (Excel.Range)ws.Cells[d.Fila, d.Col];
+                var motivo = r.OtroDibujo ? "se midió en un dibujo que no es el del libro"
+                           : Analizador.MotivoNoEscribir(d.Sub, d.Valor, d.Formula, (bool)celda.HasFormula ? celda.Formula as string : null, celda.Value2 as double?);
+                if (motivo != null) no.Add(d.Etiqueta + ": " + motivo);
+            }
+            if (no.Count > 0)
+                throw new InvalidOperationException("No se escribió nada. " + string.Join("; ", no.Take(8)) + (no.Count > 8 ? "…" : "") +
+                                                    ". Activa el dibujo del libro o pulsa Analizar hoja, según el caso, y vuelve a medir.");
+            if (Respaldo == null && File.Exists(Ruta)) Respaldo = Respaldar(Ruta);
             foreach (var (d, v, r) in plan)
             {
                 var celda = (Excel.Range)ws.Cells[d.Fila, d.Col];

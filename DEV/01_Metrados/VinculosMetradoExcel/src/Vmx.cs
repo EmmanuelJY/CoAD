@@ -89,7 +89,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.7.8";
+        public const string Version = "0.7.9";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -122,8 +122,8 @@ namespace VinculosMetradoExcel
         public static LibroVmt Libro(Excel.Workbook wb)
         {
             if (wb == null) return null;
-            var k = Clave(wb);
-            if (!libros.TryGetValue(k, out var lv) || !EsMismo(lv.Wb, wb)) { lv = new LibroVmt(wb); libros[k] = lv; }
+            var lv = Existente(wb);
+            if (lv == null) { lv = new LibroVmt(wb); libros[Clave(wb)] = lv; }
             return lv;
         }
 
@@ -131,7 +131,12 @@ namespace VinculosMetradoExcel
         public static LibroVmt Existente(Excel.Workbook wb)
         {
             if (wb == null) return null;
-            return libros.TryGetValue(Clave(wb), out var lv) && EsMismo(lv.Wb, wb) ? lv : null;
+            var k = Clave(wb);
+            if (libros.TryGetValue(k, out var lv) && EsMismo(lv.Wb, wb)) return lv;
+            // «Guardar como» cambia el nombre: sigue siendo el mismo estado. Con dos, el más viejo pisaría al otro al guardar.
+            foreach (var kv in libros.ToList())
+                if (EsMismo(kv.Value.Wb, wb)) { libros.Remove(kv.Key); libros[k] = kv.Value; return kv.Value; }
+            return null;
         }
 
         /// <summary>Corre una función en el hilo de Excel (contexto WPF) y devuelve su resultado.</summary>
@@ -145,7 +150,18 @@ namespace VinculosMetradoExcel
 
         public static LibroVmt Actual { get { try { return Libro(App.ActiveWorkbook); } catch { return null; } } }
 
-        public static void Olvidar(Excel.Workbook wb) { try { libros.Remove(Clave(wb)); } catch { } }
+        /// <summary>Suelta los libros que ya se cerraron. No al empezar a cerrar: Excel todavía puede preguntar si guarda, o el usuario cancelar.</summary>
+        public static void OlvidarCerrados()
+        {
+            foreach (var kv in libros.ToList())
+                try { _ = kv.Value.Wb.FullName; }
+                catch (COMException ex) when (Ocupado(ex)) { }
+                catch { libros.Remove(kv.Key); }
+        }
+
+        /// <summary>Excel no atendió la llamada por estar ocupado (editando una celda, con un cuadro abierto): el objeto sí existe.</summary>
+        public static bool Ocupado(COMException ex) =>
+            ex.HResult == unchecked((int)0x80010001) || ex.HResult == unchecked((int)0x8001010A) || ex.HResult == unchecked((int)0x800AC472);
 
         // ------------------------------------------------------------ paneles (uno por ventana de Excel)
 

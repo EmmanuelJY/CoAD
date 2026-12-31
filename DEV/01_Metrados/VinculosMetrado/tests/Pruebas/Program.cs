@@ -585,6 +585,26 @@ static class Program
         Ok(c42.QuitarManuales(new[] { "117c16", "9F" }) == 1 && c42.Regla.Handles.Count == 0 && c42.Objetos.Count == 1 && c42.Objetos[0].Handle == "9F" && c40.QuitarManuales(new[] { "117C16" }) == 0 && c40.Regla.Handles.Count == 1,
            "quitar un objeto a mano lo saca de su regla y no toca los del criterio ni los de otro número");
 
+        // 0.7.9: una fórmula sin <v> no tiene valor guardado; con <v></v> su valor es un texto vacío
+        using (var ms = new MemoryStream())
+        {
+            using (var z = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+            {
+                void P(string n, string x) { using (var w = new StreamWriter(z.CreateEntry(n).Open())) w.Write(x); }
+                P("xl/_rels/workbook.xml.rels", "<Relationships><Relationship Id='r1' Target='worksheets/s.xml'/></Relationships>");
+                P("xl/workbook.xml", "<workbook xmlns:r='r'><sheets><sheet name='H' r:id='r1'/></sheets></workbook>");
+                P("xl/worksheets/s.xml", "<worksheet><sheetData><row r='1'><c r='A1'><f>1+1</f></c><c r='B1'><f>1+1</f><v>2</v></c><c r='C1' t='str'><f>B1</f><v></v></c><c r='D1'><v>3</v></c></row></sheetData></worksheet>");
+            }
+            Ok(LibroXl.Desde(ms.ToArray()).Hoja("H").SinValor == 1, "fórmulas sin valor guardado");
+        }
+        // 0.7.9: las revisiones siguen a su celda; no se escribe en una celda que cambió; origen local exacto
+        var g79 = new GrupoRevision { Items = { new ItemRevision { Id = "M. PTE 04!F350", Etiqueta = "F350" }, new ItemRevision { Id = "M. PTE 04!F351", Etiqueta = "F351" }, new ItemRevision { Id = "M. PTE 04!F352", Etiqueta = "F352" } } };
+        int n79 = MotorRevision.Mover(new[] { g79 }, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["m. pte 04!F351"] = "M. PTE 04!F350", ["M. PTE 04!F352"] = "M. PTE 04!F351" }, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "M. PTE 04!F350" });
+        Ok(n79 == 3 && g79.Items[0].Id == "M. PTE 04!#BORRADA:F350" && g79.Items[0].Etiqueta == "F350 (borrada)" && g79.Items[1].Id == "M. PTE 04!F350" && g79.Items[2].Etiqueta == "F351", "las celdas en revisión siguen a su fila");
+        Ok(Analizador.MotivoNoEscribir(2, 21.52, "0.15+21.52+0.15-0.1", "=0.15+21.52+0.15-0.1", 21.72) == null && Analizador.MotivoNoEscribir(0, 7.36, null, null, 7.36) == null && Analizador.MotivoNoEscribir(0, 7.36, "7.36", "=7.36", 7.36) == null, "se escribe si la celda sigue igual");
+        Ok(Analizador.MotivoNoEscribir(2, 21.52, "0.15+21.52+0.15-0.1", "=1+0.15+21.52+0.15-0.1", 22.72) != null && Analizador.MotivoNoEscribir(2, 21.52, "0.15+21.52", "=0.15+20", 20.15) != null && Analizador.MotivoNoEscribir(1, 2, "2+3", null, 5) != null
+           && Analizador.MotivoNoEscribir(0, 7.36, null, null, 8) != null && Analizador.MotivoNoEscribir(0, 7.36, null, "=B2*2", 7.36) != null, "no se escribe si la celda cambió o es un cálculo");
+
         Ok(new SeccionLeida { App = "MPF", Id = "1+000.00", Estado = "CONFORME", Longitud = 5, Recuadro = "A", Recuadros = 2 }.Aviso.Contains("2 recuadros"), "avisa si una progresiva tiene dos recuadros");
         // dibujos de una serie: el alias no puede confundirlos
         var ps = new Proyecto(); var fs1 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-16_MTR.dwg"); var fs2 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-1_MTR.dwg");

@@ -51,7 +51,7 @@ namespace VinculosMetradoExcel
             {
                 var req = ctx.Request;
                 var origen = req.Headers["Origin"];
-                if (!string.IsNullOrEmpty(origen) && !(origen.StartsWith("http://localhost") || origen.StartsWith("http://127.0.0.1")))
+                if (!string.IsNullOrEmpty(origen) && !ClienteCad.OrigenLocal(origen))
                 { Responder(ctx, 403, "Origen no permitido"); return; }
                 if (req.HttpMethod == "GET")
                 {

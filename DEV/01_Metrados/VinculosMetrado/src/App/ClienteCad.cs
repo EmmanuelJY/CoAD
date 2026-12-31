@@ -22,6 +22,8 @@ namespace VinculosMetrado
         public List<string> Handles { get; set; } = new List<string>();
         public List<string> Capas { get; set; } = new List<string>();
         public List<JsonElement> Detalle { get; set; }
+        /// <summary>Se midió en un dibujo que no es el del libro: sirve para verlo, no para escribirlo en la celda.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public bool OtroDibujo { get; set; }
         /// <summary>Lectura propia de los objetos a los que la medida de la regla no da valor (handle → valor). No interviene en Valor.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public Dictionary<string, double> Lecturas { get; set; }
     }
@@ -116,6 +118,10 @@ namespace VinculosMetrado
 
     public sealed class ClienteCad
     {
+        /// <summary>La cabecera Origin es de esta máquina. Se compara el nombre completo: «http://localhost.otro.com» no lo es.</summary>
+        public static bool OrigenLocal(string o) =>
+            Uri.TryCreate(o, UriKind.Absolute, out var u) && (u.Host == "localhost" || u.Host == "127.0.0.1" || u.Host == "[::1]");
+
         public static readonly int[] Puertos = { 7797, 7796, 7795, 7794 };
         public static readonly JsonSerializerOptions Json = new JsonSerializerOptions
         {

@@ -27,6 +27,8 @@ namespace VinculosMetrado
     {
         public string Nombre;
         public int MaxFila, MaxCol;
+        /// <summary>Fórmulas sin valor guardado: el archivo lo escribió otro programa y Excel aún no lo ha guardado calculado.</summary>
+        public int SinValor;
         public readonly Dictionary<long, CeldaXl> Celdas = new Dictionary<long, CeldaXl>();
         // formato de la hoja: anchos de columna (caracteres), alto de fila (pt), ocultas y celdas combinadas
         public readonly Dictionary<int, double> AnchoCol = new Dictionary<int, double>();
@@ -187,6 +189,7 @@ namespace VinculosMetrado
             {
                 CeldaXl c = null;
                 string tipo = null, v = null;
+                bool hayV = false;
                 StringBuilder inl = null;
                 int filaActual = 0, colAuto = 0;
                 // Ojo: ReadElementContentAsString deja el lector en el nodo siguiente, por eso se usa "continue".
@@ -240,7 +243,7 @@ namespace VinculosMetrado
                                     if (rf != null && RefXl.Parse(rf, out int f, out int col)) { nueva.Fila = f; nueva.Col = col; colAuto = col; }
                                     else { nueva.Fila = filaActual; nueva.Col = ++colAuto; }
                                     tipo = r.GetAttribute("t");
-                                    v = null; inl = null;
+                                    v = null; inl = null; hayV = false;
                                     if (int.TryParse(r.GetAttribute("s"), out int st)) nueva.Estilo = st;
                                     if (r.IsEmptyElement) { if (nueva.Estilo != 0) h.Poner(nueva); c = null; }   // celda vacía con formato
                                     else c = nueva;
@@ -263,6 +266,7 @@ namespace VinculosMetrado
                                 }
                                 break;
                             case "v":
+                                hayV = true;
                                 if (c != null && !r.IsEmptyElement) { v = r.ReadElementContentAsString(); continue; }
                                 break;
                             case "is":
@@ -276,6 +280,7 @@ namespace VinculosMetrado
                     else if (r.NodeType == XmlNodeType.EndElement && r.LocalName == "c" && c != null)
                     {
                         Completar(c, tipo, v, inl, sst);
+                        if (c.EsFormula && !hayV) h.SinValor++;
                         h.Poner(c);
                         c = null;
                     }

@@ -191,6 +191,25 @@ namespace VinculosMetrado
 
     public static class MotorRevision
     {
+        /// <summary>
+        /// Las celdas de los grupos siguen a su celda de Excel (filas insertadas, borradas o movidas). movidas: clave anterior → nueva;
+        /// borradas: claves cuya celda ya no existe (quedan en el grupo como registro, sin apuntar a la celda que ocupó su lugar).
+        /// </summary>
+        public static int Mover(IEnumerable<GrupoRevision> grupos, IDictionary<string, string> movidas, ICollection<string> borradas)
+        {
+            int n = 0;
+            foreach (var g in grupos ?? Enumerable.Empty<GrupoRevision>())
+                foreach (var it in g.Items ?? new List<ItemRevision>())
+                {
+                    var id = it.Id ?? "";
+                    int i = id.LastIndexOf('!');
+                    if (i < 0) continue;
+                    if (movidas.TryGetValue(id, out var nueva)) { it.Id = nueva; it.Etiqueta = nueva.Substring(nueva.LastIndexOf('!') + 1); n++; }
+                    else if (borradas.Contains(id)) { it.Id = id.Substring(0, i + 1) + "#BORRADA:" + id.Substring(i + 1); it.Etiqueta = id.Substring(i + 1) + " (borrada)"; n++; }
+                }
+            return n;
+        }
+
         public static readonly string[] Vistas =
         {
             "Por revisar", "Sin marca", "Marcados",

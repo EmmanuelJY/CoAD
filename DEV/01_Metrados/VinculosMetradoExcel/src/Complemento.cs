@@ -28,7 +28,7 @@ namespace VinculosMetradoExcel
                 app.WindowActivate += (wb, w) => { try { Vmx.HwndExcel = w.Hwnd; } catch { } Vmx.Cinta?.Invalidar(); ServicioResaltador.NotificarCeldaActiva(true); };
                 Vmx.RecordarVentana();
                 Vmx.Pref.AplicarACad();
-                app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => { Vmx.Olvidar(wb); try { if (app.Workbooks.Count <= 1) ServicioResaltador.OcultarTemporal(); } catch { } };
+                app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => { _ = Task.Delay(3000).ContinueWith(_ => Vmx.EnMacro(Vmx.OlvidarCerrados)); try { if (app.Workbooks.Count <= 1) ServicioResaltador.OcultarTemporal(); } catch { } };
                 app.WorkbookOpen += AlAbrirLibro;
                 app.SheetChange += AlCambiarHoja;
                 app.SheetActivate += hoja => { try { VentanaRevision.CeldaCambiada(Vmx.App.ActiveCell); } catch { } RevisarNombreHoja(hoja as Excel.Worksheet); ServicioResaltador.NotificarCeldaActiva(true); };
@@ -118,8 +118,7 @@ namespace VinculosMetradoExcel
         }
 
         static System.Threading.Timer reloj;
-        static LibroVmt pendiente;
-        static bool pendienteEstructura;
+        static readonly Dictionary<LibroVmt, bool> pendientes = new Dictionary<LibroVmt, bool>();   // libro → ¿filas o columnas enteras?
 
         /// <summary>Cualquier cambio en una hoja de un libro analizado: poco después se leen las anclas (Excel las movió si
         /// se insertaron, borraron o movieron filas, columnas o celdas). Si cambió algo, se vuelve a analizar.</summary>
@@ -141,9 +140,8 @@ namespace VinculosMetradoExcel
                 bool estructura = false;
                 if (string.Equals(ws.Name, lv.Hoja, StringComparison.OrdinalIgnoreCase))
                     estructura = rango.Rows.Count == ws.Rows.Count || rango.Columns.Count == ws.Columns.Count;   // filas o columnas enteras
-                if (!estructura && lv.Internos.Anclas.Count == 0) return;
-                pendiente = lv;
-                pendienteEstructura |= estructura;
+                if (!estructura && !lv.Internos.HayAnclas) return;
+                pendientes[lv] = estructura || (pendientes.TryGetValue(lv, out var ya) && ya);
                 reloj?.Dispose();
                 reloj = new System.Threading.Timer(_ => Vmx.EnMacro(RevisarPendiente), null, 1200, System.Threading.Timeout.Infinite);
             }
@@ -152,13 +150,17 @@ namespace VinculosMetradoExcel
 
         static void RevisarPendiente()
         {
-            var lv = pendiente; bool estructura = pendienteEstructura;
-            pendiente = null; pendienteEstructura = false;
-            if (lv == null) return;
+            var l = pendientes.ToList();
+            pendientes.Clear();
+            foreach (var kv in l) Revisar(kv.Key, kv.Value);
+        }
+
+        static void Revisar(LibroVmt lv, bool estructura)
+        {
             try
             {
                 int n = lv.Reanclar();    // reanaliza si algo se movió
-                if (n > 0) { RefrescarPanel(lv); Estado(n + " vínculo(s), nota(s) o avance(s) siguieron a su celda."); }
+                if (n > 0) { RefrescarPanel(lv); VentanaRevision.RefrescarSiAbierta(); Estado(n + " vínculo(s), nota(s), avance(s) o revisiones siguieron a su celda."); }
                 else if (estructura) AnalizarSolo(lv, "por filas o columnas insertadas o borradas");
             }
             catch (Exception ex) { Registro.Log("revisar anclas: " + ex.Message); }
@@ -201,7 +203,8 @@ namespace VinculosMetradoExcel
                 if (!TieneDatos(lv) || guardando || lv.Copiando) return;
                 guardando = true;
                 // sin reanalizar aquí (el análisis hace SaveCopyAs): solo claves al día; el análisis queda para después
-                int n = Anclas.Reanclar(lv);
+                int n = 0;
+                try { n = Anclas.Reanclar(lv); } catch (Exception ex) { Registro.Log("reanclar al guardar: " + ex.Message); }   // los datos se escriben igual
                 lv.Guardar();
                 if (n > 0 && lv.Analizado) _ = Task.Delay(500).ContinueWith(_ => Vmx.EnMacro(() => AnalizarSolo(lv, "después de guardar")));
             }
@@ -342,6 +345,7 @@ namespace VinculosMetradoExcel
             var p = PartidaActual(lv) ?? throw new InvalidOperationException("Coloca el cursor dentro de una partida.");
             await AsegurarCad();
             var ds = lv.DatosDe(p).Where(d => lv.Celda(d)?.Regla.Estado == EstadoRegla.Confirmada).ToList();
+            lv.RefrescarValores(ds);      // la lista de cambios muestra lo que hay ahora en la celda
             await lv.Evaluar(ds, false);
             var cambian = ds.Where(d => lv.Resultados.TryGetValue(d.Clave, out var r) && r.Valor != null && Math.Abs(r.Valor.Value - d.Valor) > 1e-9).ToList();
             if (cambian.Count == 0) { Estado("Nada que escribir en " + p.Codigo + ": las confirmadas ya coinciden con el dibujo."); return; }
@@ -390,7 +394,7 @@ namespace VinculosMetradoExcel
             }
             hs = hs.Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (hs.Count == 0) { Estado("La celda no tiene objetos en el dibujo."); return; }
-            var dwg = lv.Proyecto.DwgEfectivo(celdasP[0]);
+            var dwg = lv.Proyecto.DwgEfectivo(lv.Proyecto.CeldaDelDibujo(celdasP, LibroVmt.Cad.Dibujo) ?? celdasP[0]);
             await Bloqueado.Pedir(async () =>
             {
                 var res = await lv.IrAObjetosMultiDwg(hs, dwg, true, false);
@@ -673,7 +677,12 @@ namespace VinculosMetradoExcel
                 // conectado, pero AutoCAD pudo cerrarse después: se comprueba antes de usar la conexión
                 if (cad.Conectado && await cad.Vivo()) return;
                 var l = await ClienteCad.Buscar();
-                if (l.Count > 0) await cad.Conectar(l[0].puerto);
+                if (l.Count == 0) return;
+                // con varios AutoCAD abiertos, el que tiene el dibujo del libro
+                string dwg = null;
+                try { dwg = Vmx.Existente(Vmx.App.ActiveWorkbook)?.Proyecto.Dwg; } catch { }
+                int i = string.IsNullOrEmpty(dwg) ? -1 : l.FindIndex(x => string.Equals(Path.GetFileName(x.dibujo), dwg, StringComparison.OrdinalIgnoreCase));
+                await cad.Conectar(l[Math.Max(0, i)].puerto);
             }
             catch { }
         }

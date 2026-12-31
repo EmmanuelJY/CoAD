@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.8: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.9: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.9:** correcciones de una inspección del código. Las celdas de **Revisión celdas** siguen a su fila al insertar, borrar o mover filas; si se borra la suya quedan como «(borrada)». No se escribe un valor medido en otro dibujo, ni en una celda que cambió desde que se analizó, ni sobre un cálculo con referencias. Cerrar guardando y **Guardar como** conservan lo último leído. Si los datos del libro no se pueden leer, se guarda una copia en `%APPDATA%\VinculosMetrado\rescatados`. Con varios AutoCAD abiertos se conecta al que tiene el dibujo del libro. No cambia el conector de AutoCAD (0.7.4).
 
 > **0.7.8:** abre y recorre celdas más rápido. Al abrir un libro sin cambios se analiza el archivo del disco, sin `SaveCopyAs`. Al entrar en una celda se leen sus objetos y se muestran; lo leído se escribe en el libro al guardarlo, no en cada celda, y recorrer celdas ya no deja el libro como modificado. Un objeto sin valor posible queda en blanco.
 
@@ -348,6 +350,7 @@ No probado todavía:
 | `src/VentanaRevision.cs` | Ventana independiente de seguimiento de revisión celda por celda por Grupos de Revisión, con paleta oficial de 6 estados y cambio de color en Excel. |
 | `tools/VmxLote/Program.cs` | Utilidad CLI (`VmxLote`) para validar, extraer e inyectar por lotes `urn:coad:vinculosmetrado:1` y `.vmx.json` en archivos `.xlsx` sin abrir Excel COM. |
 | `tests/Probar-Secciones.ps1` | Prueba del reporte por secciones en un Excel aparte, con AutoCAD simulado. |
+| `tests/Probar-Datos.ps1` | Prueba de los datos guardados en el libro (filas insertadas o borradas, cerrar guardando, Guardar como) sobre una copia, en un Excel aparte. |
 | `Compilar.ps1`, `Instalar.bat`, `Desinstalar.bat` | Compilación e instalación por usuario. |
 
 El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCad.cs` y `Tema.cs` de la aplicación VMT, sin copiar código.
