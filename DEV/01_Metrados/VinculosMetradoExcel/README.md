@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.4: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.5: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.5:** en **Toda la celda** se puede quitar cualquier objeto elegido a mano, también los de un número (`.1`, `.2`…); la fórmula de Excel no cambia. **Procesar** ya no da por distintos los dibujos cuando un número tiene el DWG escrito en su regla y el listado de la celda no: solo se detiene si los objetos son de dibujos diferentes, y los nombra. No cambia el conector de AutoCAD, que sigue en 0.7.4.
 
 > **0.7.4:** el reporte por secciones reconoce 202 y 205.A por el título de su columna de área, y no pide longitud a las partidas que no la miden.
 

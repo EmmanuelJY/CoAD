@@ -32,6 +32,16 @@ namespace VinculosMetrado
             return f;
         }
 
+        /// <summary>Quita objetos elegidos a mano de la regla, con sus fichas. Los que salen del criterio no se tocan. Devuelve cuántos quitó.</summary>
+        public int QuitarManuales(ICollection<string> handles)
+        {
+            if (Regla?.Handles == null || handles == null) return 0;
+            var quitar = new HashSet<string>(Regla.Handles.Where(h => handles.Contains(h, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+            Regla.Handles.RemoveAll(quitar.Contains);
+            Objetos?.RemoveAll(o => quitar.Contains(o.Handle ?? ""));
+            return quitar.Count;
+        }
+
         /// <summary>
         /// Pone al día las fichas con lo leído en vivo del dibujo, sin tocar el valor extraído ni el comentario.
         /// vigentes: todos los objetos que hoy son de la celda (null = no quitar ninguno); las fichas de los demás se quitan.
@@ -301,6 +311,27 @@ namespace VinculosMetrado
             var fDwg = c?.Objetos?.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o.Dwg))?.Dwg;
             if (!string.IsNullOrWhiteSpace(fDwg)) return Path.GetFileName(fDwg.Trim());
             return Dwg ?? "";
+        }
+
+        /// <summary>
+        /// Celda que indica en qué dibujo leer juntos los objetos de varias (los números de una misma celda de Excel).
+        /// Una regla sin dibujo escrito se compara por el de sus fichas o, si no tiene, por el activo, que es donde se mide:
+        /// dejarlo en blanco no la hace de otro dibujo. Error si de verdad son dibujos distintos; null si ninguna lo escribe.
+        /// </summary>
+        public CeldaProyecto CeldaDelDibujo(IEnumerable<CeldaProyecto> celdas, string activo)
+        {
+            var lista = (celdas ?? Enumerable.Empty<CeldaProyecto>()).Where(c => c != null).ToList();
+            var con = lista.Where(c => !string.IsNullOrWhiteSpace(c.Regla?.Dwg)).ToList();
+            if (con.Count == 0) return null;
+            string De(CeldaProyecto c)
+            {
+                bool propio = !string.IsNullOrWhiteSpace(c.Regla?.Dwg) || (c.Objetos?.Any(o => !string.IsNullOrWhiteSpace(o.Dwg)) ?? false);
+                return propio || string.IsNullOrWhiteSpace(activo) ? DwgEfectivo(c) : Path.GetFileName(activo.Trim());
+            }
+            var dibujos = lista.Select(De).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (dibujos.Count > 1)
+                throw new InvalidOperationException("Los números de esta celda salen de dibujos distintos (" + string.Join(", ", dibujos) + "): revísalos uno por uno en el panel.");
+            return con[0];
         }
 
         /// <summary>Ruta completa (si está registrada) o nombre de archivo efectivo de una celda para abrir/resolver en AutoCAD.</summary>

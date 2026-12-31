@@ -550,6 +550,21 @@ static class Program
         var prMulti2 = Proyecto.DeJson(prMulti.AJson());
         Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
 
+        // 0.7.5: celda con un número de regla con dibujo escrito y un listado de la celda sin él (F350 del puente 04)
+        var pr4 = new Proyecto { Dwg = "P04_MTR.dwg" };
+        pr4.RegistrarFuente("P04_MTR.dwg", "P04"); pr4.RegistrarFuente("DET.dwg", "DET");
+        var c42 = new CeldaProyecto { Clave = "M. PTE 04!F350.2", Regla = new Regla { Dwg = "P04", PorCriterio = false, Handles = new List<string> { "117C16" } } };
+        var c40 = new CeldaProyecto { Clave = "M. PTE 04!F350", Regla = new Regla { Handles = new List<string> { "117BE2" } }, Objetos = new List<ObjetoVinculado> { new ObjetoVinculado { Handle = "117BE2", Dwg = "P04_MTR.dwg" } } };
+        var cDet = new CeldaProyecto { Clave = "M. PTE 04!F350.3", Regla = new Regla { Dwg = "DET" } };
+        var cVacia = new CeldaProyecto { Clave = "M. PTE 04!F350.4", Regla = new Regla { Handles = new List<string> { "1A" } } };
+        string Origen(string activo, params CeldaProyecto[] cs) { try { return pr4.CeldaDelDibujo(cs, activo)?.Clave ?? "activo"; } catch (InvalidOperationException) { return "error"; } }
+        Ok(Origen(@"C:\v\P04_MTR.dwg", c40, c42) == c42.Clave && Origen(@"C:\v\OTRO.dwg", c40, c42) == c42.Clave, "una regla sin dibujo escrito no se toma como de otro dibujo");
+        Ok(Origen(@"C:\v\p04_mtr.DWG", c42, cVacia) == c42.Clave && Origen(@"C:\v\OTRO.dwg", c42, cVacia) == "error", "sin dibujo ni fichas, cuenta el dibujo activo");
+        Ok(Origen("", c40, c42, cDet) == "error" && Origen("", c40, cVacia) == "activo" && Origen("") == "activo", "dibujos distintos de verdad siguen dando error");
+        c42.Objetos.Add(new ObjetoVinculado { Handle = "117C16" }); c42.Objetos.Add(new ObjetoVinculado { Handle = "9F" });
+        Ok(c42.QuitarManuales(new[] { "117c16", "9F" }) == 1 && c42.Regla.Handles.Count == 0 && c42.Objetos.Count == 1 && c42.Objetos[0].Handle == "9F" && c40.QuitarManuales(new[] { "117C16" }) == 0 && c40.Regla.Handles.Count == 1,
+           "quitar un objeto a mano lo saca de su regla y no toca los del criterio ni los de otro número");
+
         Ok(new SeccionLeida { App = "MPF", Id = "1+000.00", Estado = "CONFORME", Longitud = 5, Recuadro = "A", Recuadros = 2 }.Aviso.Contains("2 recuadros"), "avisa si una progresiva tiene dos recuadros");
         // dibujos de una serie: el alias no puede confundirlos
         var ps = new Proyecto(); var fs1 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-16_MTR.dwg"); var fs2 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-1_MTR.dwg");

@@ -1039,6 +1039,8 @@ namespace VinculosMetradoExcel
         void ObjetosConsolidados()
         {
             var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // un objeto se puede quitar aquí si algún número lo tiene elegido a mano, no solo el listado de la celda
+            var quitables = new HashSet<string>(DatosVista.SelectMany(d => d == dato ? manuales : lv.Celda(d)?.Regla.Handles ?? new List<string>()), StringComparer.OrdinalIgnoreCase);
             bool faltan = false;
             foreach (var d in DatosVista)
             {
@@ -1052,7 +1054,7 @@ namespace VinculosMetradoExcel
                     {
                         var h = S(o, "Handle");
                         if (!vistos.Add(h)) continue;
-                        var fo = Fila(d, h, o, d == dato && aMano.Contains(h, StringComparer.OrdinalIgnoreCase));
+                        var fo = Fila(d, h, o, quitables.Contains(h));
                         fo.Origen = origen;
                         objetos.Add(fo);
                     }
@@ -1061,12 +1063,12 @@ namespace VinculosMetradoExcel
                 {
                     faltan = true;
                     foreach (var f in c.Objetos ?? new List<ObjetoVinculado>())
-                        if (vistos.Add(f.Handle)) { var fo = Fila(d, f.Handle, null, d == dato && aMano.Contains(f.Handle, StringComparer.OrdinalIgnoreCase)); fo.Origen = origen; objetos.Add(fo); }
+                        if (vistos.Add(f.Handle)) { var fo = Fila(d, f.Handle, null, quitables.Contains(f.Handle)); fo.Origen = origen; objetos.Add(fo); }
                 }
                 foreach (var h in aMano.Where(h => !vistos.Contains(h)).ToList())
                 {
                     vistos.Add(h);
-                    var fo = Fila(d, h, null, d == dato);
+                    var fo = Fila(d, h, null, true);
                     fo.Origen = origen;
                     objetos.Add(fo);
                 }
@@ -1074,6 +1076,7 @@ namespace VinculosMetradoExcel
             int nums = SubCeldas.Count(d => lv.Celda(d) != null);
             tObjetos.Text = objetos.Count == 0
                 ? (nums == 0 && lv.Celda(dato) == null ? "Ningún número de la celda tiene objetos. Designa en AutoCAD los objetos de la celda (quedan como listado) o elige un número arriba."
+                                                       : !faltan ? "La celda no tiene objetos vinculados. Designa los que correspondan en AutoCAD."
                                                        : LibroVmt.Cad.Conectado ? "Midiendo…" : "Conecta AutoCAD para ver los objetos.")
                 : objetos.Count + " objeto(s) de toda la celda (" + nums + " número(s) con regla" + (lv.Celda(dato) != null ? " + listado de la celda" : "") + ")" +
                   (faltan && LibroVmt.Cad.Conectado ? " · midiendo el resto…" : "") + ". Ir a objetos los encuadra todos juntos.";
@@ -1345,12 +1348,28 @@ namespace VinculosMetradoExcel
 
         void QuitarManuales()
         {
-            var sel = lvObjetos.SelectedItems.OfType<FilaObjeto>().Where(o => o.AMano).Select(o => o.Handle).ToList();
+            var elegidos = lvObjetos.SelectedItems.OfType<FilaObjeto>().ToList();
+            if (elegidos.Count == 0) { Estado("Elige uno o más objetos de la lista."); return; }
+            var sel = elegidos.Where(o => o.AMano).Select(o => o.Handle).ToList();
             if (sel.Count == 0) { Estado("Solo se pueden quitar los objetos elegidos a mano; los del criterio se cambian en el criterio."); return; }
-            manuales.RemoveAll(h => sel.Contains(h, StringComparer.OrdinalIgnoreCase));
-            var c = lv.Celda(dato);
-            c?.Objetos?.RemoveAll(o => sel.Contains(o.Handle, StringComparer.OrdinalIgnoreCase));
-            GuardarRegla(c?.Regla.Estado ?? EstadoRegla.Propuesta);
+            Probar(() =>
+            {
+                // en «Toda la celda» el objeto puede ser de cualquiera de sus números: se quita de la regla que lo tiene
+                var de = new List<string>();
+                foreach (var d in DatosVista)
+                {
+                    var c = lv.Celda(d);
+                    if (c == null || c.QuitarManuales(sel) == 0) continue;
+                    lv.Resultados.Remove(d.Clave);
+                    de.Add(d.Sub > 0 ? "." + d.Sub : "la celda");
+                }
+                manuales.RemoveAll(h => sel.Contains(h, StringComparer.OrdinalIgnoreCase));
+                if (de.Count > 0) lv.Guardar();
+                CargarRegla(); MostrarCabecera(); MostrarPartida(); MostrarObjetos();     // sin Mostrar(): sigue elegido el mismo número
+                Estado(sel.Count + " objeto(s) quitados" + (de.Count > 0 ? " de " + string.Join(", ", de) : "") + ". La fórmula de Excel no cambia." +
+                       (elegidos.Count > sel.Count ? " " + (elegidos.Count - sel.Count) + " salen del criterio: se cambian en el criterio." : ""));
+                _ = Accion(() => MedirCelda(true));
+            });
         }
 
         async Task EscribirCelda()
