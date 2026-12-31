@@ -1,6 +1,8 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.6: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.7: el metrado vinculado con AutoCAD desde el propio Excel
 
-> **0.7.6:** en **Revisión celdas**: pasa a la celda siguiente al poner un estado, ordena la lista, busca por celda o rango, elemento o comentario, y tiene la casilla **Resaltar celda y fila**. En el **Índice**, el color de la fila es el avance (verde: completa o revisada; azul: en proceso) y las alertas van aparte, en naranja. No cambia el conector de AutoCAD (0.7.4) ni los datos guardados en el libro.
+> **0.7.7:** en **Revisión celdas** la fila elegida queda resaltada en la lista y se suelta al pasar a otra celda en Excel; se retiró la casilla «Resaltar celda y fila» (la **Guía fila/col** sigue en la cinta). En el panel, los **objetos vinculados** muestran solos su valor (longitud de una cota o línea, área de un sombreado…) aunque la regla sea «Automática», al vincularlos y al abrir Excel. Es informativo: no cambia el valor medido de la celda. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.7.6:** en **Revisión celdas**: pasa a la celda siguiente al poner un estado, ordena la lista y busca por celda o rango, elemento o comentario. En el **Índice**, el color de la fila es el avance (verde: completa o revisada; azul: en proceso) y las alertas van aparte, en naranja. No cambia el conector de AutoCAD (0.7.4) ni los datos guardados en el libro.
 
 > **0.7.5:** en **Toda la celda** se puede quitar cualquier objeto elegido a mano, también los de un número (`.1`, `.2`…); la fórmula de Excel no cambia. **Procesar** ya no da por distintos los dibujos cuando un número tiene el DWG escrito en su regla y el listado de la celda no: solo se detiene si los objetos son de dibujos diferentes, y los nombra. No cambia el conector de AutoCAD, que sigue en 0.7.4.
 
@@ -81,6 +83,8 @@ Cada celda tiene un **historial de notas**: una entrada por cada revisión o act
 - Una nota antigua de un solo texto pasa sola a ser la primera entrada del historial. `=VMT.NOTA(celda)` devuelve el texto de la entrada más reciente.
 - La lista dibuja solo lo que se ve: con 18 000 entradas abre en menos de 0,1 s y se puede saltar a cualquiera.
 
+- **Valor propio de los objetos:** cuando la regla no les da medida, se muestra lo que marca el objeto: longitud de cotas y líneas, área de sombreados, volumen de sólidos. Un texto o directriz solo da valor si tiene un único número. Se guarda en el libro (`Lectura`) para verlo sin AutoCAD y no se suma a la celda. Si la celda tiene objetos pero su regla no los mide, la etiqueta dice **Sin medida**.
+
 #### Pestaña Índice
 
 Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cuántos datos tienen regla confirmada, cuántos difieren del dibujo y cuántos pendientes de nota hay.
@@ -97,7 +101,8 @@ Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cu
 - **Orden:** del grupo, por fila, por columna, por estado (Alerta, Revisar, Supuesto, sin marca, Directo, No aplica, Aprobada), por elemento o por fecha de revisión; **↑/↓** lo invierte. No cambia el orden guardado del grupo.
 - **Buscar en:** Todo, Celda, Elemento o Comentario. En Celda valen `F350`, `F` (columna), `350` (fila), `F350:L360`, `F:H`, `350:360` y varias separadas por coma o espacio.
 - **Con comentario / Sin comentario** se suma a los demás filtros.
-- **Resaltar celda y fila** es la misma **Guía fila/col** de la cinta. Esta casilla, la de avanzar y el orden se recuerdan entre sesiones.
+- **Fila actual:** la fila elegida queda resaltada, también cuando la ventana pierde el foco. Si pasas a otra celda u otra hoja en Excel, se suelta, y **Siguiente ▶** continúa desde donde estabas. Con una nota a medio escribir la fila se conserva.
+- La casilla de avanzar y el orden se recuerdan entre sesiones.
 
 ### Ventana Procesar objetos
 

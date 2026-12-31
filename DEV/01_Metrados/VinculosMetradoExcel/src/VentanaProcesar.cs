@@ -597,18 +597,12 @@ namespace VinculosMetradoExcel
         /// <summary>Medida por defecto según la clase DXF (conector 0.2.1+) o el tipo general (conectores anteriores).</summary>
         GrupoProc NuevoGrupo(string clase)
         {
-            var c = (clase ?? "").ToUpperInvariant();
             var nombre = ClasesCad.Nombre(clase);
             if (string.IsNullOrEmpty(nombre) || nombre == clase) nombre = Tipos_.Nombre(clase);
             var g = new GrupoProc { Clase = clase, Nombre = nombre };
-            bool Es(params string[] xs) => xs.Any(x => c == x || (x.EndsWith("*") && c.StartsWith(x.TrimEnd('*'))));
-            if (Es("*DIMENSION*", "DIMENSION", "COTA") || c.Contains("DIMENSION")) { g.Medida = Medida.Valor; g.Dim = 1; g.Origen = UnidadDibujo(); }
-            else if (Es("MULTILEADER", "MLEADER", "TEXT", "MTEXT", "ATTRIB", "TEXTO", "DIRECTRIZ")) { g.Medida = Medida.Valor; g.Dim = 0; g.Origen = "-"; }
-            else if (Es("HATCH", "REGION") || c.Contains("SURFACE")) { g.Medida = Medida.Area; }
-            else if (Es("3DSOLID", "SOLIDO3D")) { g.Medida = Medida.Volumen; }
-            else if (Es("INSERT", "BLOQUE", "POINT", "PUNTO")) { g.Medida = Medida.Conteo; }
-            else if (c.Contains("LINE") || c.Contains("LINEA") || Es("ARC", "ARCO", "CIRCLE", "CIRCULO", "SPLINE", "ELLIPSE", "ELIPSE", "CIVIL") || c.Contains("ALIGNMENT") || c.Contains("FEATURE")) { g.Medida = Medida.Longitud; }
-            else { g.Medida = Medida.Valor; g.Dim = 0; g.Origen = "-"; }
+            g.Medida = LecturaPropia.MedidaDe(clase);
+            if (LecturaPropia.EsCota(clase)) { g.Dim = 1; g.Origen = UnidadDibujo(); }
+            else if (g.Medida == Medida.Valor) { g.Dim = 0; g.Origen = "-"; }
             AjustarPorMedida(g, false);
             return g;
         }

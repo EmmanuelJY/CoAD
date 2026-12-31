@@ -472,6 +472,7 @@ namespace VinculosMetradoExcel
 
                 var res = await Cad.Evaluar(g.Select(x => (x.d.Clave, x.c.Regla, x.d.MedidaSugerida)), cfgEval, detalle, segundos, paramDibujo);
                 total += res.Count;
+                if (detalle) await LeerPropios(res, cfgEval, segundos, paramDibujo);
                 foreach (var r in res)
                 {
                     Resultados[r.Clave] = r;
@@ -479,11 +480,65 @@ namespace VinculosMetradoExcel
                     if (c == null || !mismo) continue;
                     c.UltimoValor = r.Valor;
                     if (r.Detalle != null)
+                    {
                         cambio |= c.ActualizarFichas(r.Detalle.Select(FichaDe), r.Handles.Concat(c.Regla.Handles ?? new List<string>()).ToList(), dwgParaFicha);
+                        if (r.Lecturas != null)
+                            foreach (var o in r.Detalle.Select(FichaDe))
+                            {
+                                var f = c.Ficha(o.Handle);
+                                double? v = r.Lecturas.TryGetValue(o.Handle, out var x) ? x : (double?)null;
+                                if (f == null || ObjetoVinculado.Igual(f.Lectura, v)) continue;
+                                f.Lectura = v; cambio = true;
+                            }
+                    }
                 }
             }
             if (cambio) { try { Guardar(); } catch (Exception ex) { Registro.Log("guardar fichas: " + ex.Message); } }
             return total;
+        }
+
+        /// <summary>
+        /// Objetos a los que la medida de la regla no les da valor (una cota en una celda «Automática» de longitud, por ejemplo): se lee su valor propio
+        /// para mostrarlo en el panel. No cambia el valor medido de la celda. Si falla, la medición sigue igual.
+        /// </summary>
+        async Task LeerPropios(List<ResultadoEval> res, Config cfg, int segundos, string dibujo)
+        {
+            try
+            {
+                var faltan = new Dictionary<string, (string clase, string texto)>(StringComparer.OrdinalIgnoreCase);
+                foreach (var r in res)
+                {
+                    if (r.Detalle == null) continue;
+                    r.Lecturas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var o in r.Detalle)
+                    {
+                        var f = FichaDe(o);
+                        if (f.Medida != null || f.Handle.Length == 0) continue;
+                        var clase = o.TryGetProperty("Clase", out var jc) && jc.ValueKind == JsonValueKind.String && jc.GetString().Length > 0 ? jc.GetString()
+                                  : o.TryGetProperty("Tipo", out var jt) && jt.ValueKind == JsonValueKind.String ? jt.GetString() : "";
+                        faltan[f.Handle] = (clase, f.Texto);
+                    }
+                }
+                var pedidos = new List<(string, Regla, Medida)>();
+                foreach (var g in faltan.GroupBy(x => LecturaPropia.MedidaDe(x.Value.clase)).Where(g => g.Key != Medida.Conteo))
+                {
+                    var hs = g.Select(x => x.Key).ToList();
+                    for (int i = 0; i < hs.Count; i += 200)      // el conector detalla hasta 200 objetos por regla
+                        pedidos.Add(("lectura:" + g.Key + ":" + i, new Regla { Handles = hs.Skip(i).Take(200).ToList(), Medida = g.Key, SoloVisibles = false }, g.Key));
+                }
+                if (pedidos.Count == 0) return;
+                var leidos = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var r in await Cad.Evaluar(pedidos, cfg, true, segundos, dibujo))
+                    foreach (var o in r.Detalle ?? new List<JsonElement>())
+                    {
+                        var f = FichaDe(o);
+                        if (faltan.TryGetValue(f.Handle, out var q) && LecturaPropia.Valor(q.clase, q.texto, f.Medida, cfg.Factor) is double v) leidos[f.Handle] = v;
+                    }
+                foreach (var r in res)
+                    if (r.Detalle != null)
+                        foreach (var h in r.Detalle.Select(o => FichaDe(o)).Where(f => f.Medida == null && leidos.ContainsKey(f.Handle)).Select(f => f.Handle)) r.Lecturas[h] = leidos[h];
+            }
+            catch (Exception ex) { Registro.Log("lectura de objetos: " + ex.Message); }
         }
 
         /// <summary>Factor de unidades propio de la fuente, si se configuró.</summary>

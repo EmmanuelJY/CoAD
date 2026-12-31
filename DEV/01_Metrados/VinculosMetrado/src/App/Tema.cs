@@ -331,6 +331,7 @@ namespace VinculosMetrado
         <Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='6,3'><ContentPresenter/></Border>
         <ControlTemplate.Triggers>
           <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Hover}'/></Trigger>
+          <Trigger Property='IsSelected' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Seleccion}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
   </Style>

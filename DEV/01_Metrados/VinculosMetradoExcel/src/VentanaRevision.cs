@@ -92,7 +92,6 @@ namespace VinculosMetradoExcel
         readonly Button bSentido = new Button { Width = 30, Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(0, 3, 0, 3), ToolTip = "Invertir el orden" };
         readonly TextBox edBuscar = new TextBox();
         readonly CheckBox ckAvanzar = new CheckBox { Content = "Pasar a la siguiente al marcar", Margin = new Thickness(0, 4, 12, 0), ToolTip = "Al poner un estado, elige la celda siguiente de la lista (según el filtro y el orden)" };
-        readonly CheckBox ckGuia = new CheckBox { Content = "Resaltar celda y fila", Margin = new Thickness(0, 4, 12, 0), ToolTip = "Mantiene resaltadas en Excel la fila y la columna de la celda activa, sin cambiar sus colores (es la misma «Guía fila/col» de la cinta)" };
         readonly ListBox lista = new ListBox { SelectionMode = SelectionMode.Extended, Margin = new Thickness(0, 4, 0, 4) };
         readonly Border bAvisoOcultos = new Border { Margin = new Thickness(0, 2, 0, 4), Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x7A, 0x06)), Visibility = Visibility.Collapsed };
         readonly TextBlock tAvisoOcultos = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
@@ -270,16 +269,7 @@ namespace VinculosMetradoExcel
             ckAvanzar.IsChecked = Vmx.Pref.AvanzarAlMarcar;
             ckAvanzar.Checked += GuardarAvanzar; ckAvanzar.Unchecked += GuardarAvanzar;
             void GuardarAvanzar(object s, RoutedEventArgs e) { Vmx.Pref.AvanzarAlMarcar = ckAvanzar.IsChecked == true; Vmx.Pref.Guardar(); }
-            ckGuia.IsChecked = ServicioResaltador.Activo;
-            ckGuia.Checked += CambiarGuia; ckGuia.Unchecked += CambiarGuia;
-            void CambiarGuia(object s, RoutedEventArgs e)
-            {
-                bool si = ckGuia.IsChecked == true;
-                if (si == ServicioResaltador.Activo) return;     // solo se puso al día con la cinta
-                Vmx.EnUi(() => { ServicioResaltador.EstablecerActivo(si, true); return Task.CompletedTask; });
-            }
-            Activated += (s, e) => ckGuia.IsChecked = ServicioResaltador.Activo;     // pudo cambiarse desde la cinta
-            opts.Children.Add(ckAvanzar); opts.Children.Add(ckGuia); opts.Children.Add(ckPintar); opts.Children.Add(ckNotaVmt); opts.Children.Add(ckCad);
+            opts.Children.Add(ckAvanzar); opts.Children.Add(ckPintar); opts.Children.Add(ckNotaVmt); opts.Children.Add(ckCad);
             bot.Children.Add(opts);
 
             var estGrid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 2, Columns = 3, Margin = new Thickness(0, 2, 0, 4) };
@@ -462,6 +452,32 @@ namespace VinculosMetradoExcel
             return " Sigue " + ((ItemRevision)ahora[i].Tag).Etiqueta + ".";
         }
 
+        static bool yendo;      // solo en el hilo de Excel: el cambio de celda lo hace esta ventana
+
+        /// <summary>Lo llama Excel al cambiar de celda: si el usuario pasó a una que no es la elegida en la lista, la lista deja de marcarla.</summary>
+        public static void CeldaCambiada(Excel.Range rango)
+        {
+            var w = instancia;
+            if (w == null || yendo || rango == null) return;
+            try
+            {
+                var clave = ((Excel.Worksheet)rango.Worksheet).Name + "!" + RefXl.Ref(rango.Row, rango.Column);
+                w.Dispatcher.InvokeAsync(() => w.SoltarSiNoEs(clave));
+            }
+            catch (Exception ex) { Registro.Log("VentanaRevision.CeldaCambiada: " + ex.Message); }
+        }
+
+        void SoltarSiNoEs(string clave)
+        {
+            if (marcando || comentarioEditado || lista.SelectedItems.Count == 0) return;      // con una nota a medio escribir se conserva la fila
+            if (Elegidos().Any(x => string.Equals(ClaveBase(x.Id), clave, StringComparison.OrdinalIgnoreCase))) return;
+            hueco = lista.SelectedIndex + 1;       // «Siguiente» continúa desde donde estaba
+            cargando = true; lista.SelectedItems.Clear(); cargando = false;
+            OcultarAvisoOcultos();
+            Detalle();
+            Pie("");
+        }
+
         List<ItemRevision> Elegidos() => lista.SelectedItems.OfType<ListBoxItem>().Select(i => (ItemRevision)i.Tag).ToList();
 
         void Detalle()
@@ -593,7 +609,8 @@ namespace VinculosMetradoExcel
                 {
                     try
                     {
-                        Vmx.IrACelda(lv, f, c, hoja);
+                        yendo = true;
+                        try { Vmx.IrACelda(lv, f, c, hoja); } finally { yendo = false; }
                         if (ServicioResaltador.Activo) ServicioResaltador.NotificarCeldaActiva(true);
                     }
                     catch { }

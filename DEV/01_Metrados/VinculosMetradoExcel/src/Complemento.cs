@@ -31,7 +31,7 @@ namespace VinculosMetradoExcel
                 app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => { Vmx.Olvidar(wb); try { if (app.Workbooks.Count <= 1) ServicioResaltador.OcultarTemporal(); } catch { } };
                 app.WorkbookOpen += AlAbrirLibro;
                 app.SheetChange += AlCambiarHoja;
-                app.SheetActivate += hoja => { RevisarNombreHoja(hoja as Excel.Worksheet); ServicioResaltador.NotificarCeldaActiva(true); };
+                app.SheetActivate += hoja => { try { VentanaRevision.CeldaCambiada(Vmx.App.ActiveCell); } catch { } RevisarNombreHoja(hoja as Excel.Worksheet); ServicioResaltador.NotificarCeldaActiva(true); };
                 app.WorkbookBeforeSave += (Excel.Workbook wb, bool comoUi, ref bool cancelar) => AntesDeGuardar(wb);
                 app.WorkbookAfterSave += (wb, ok) => { if (ok) DespuesDeGuardar(wb); };
                 // libros que ya estaban abiertos cuando cargó el complemento (Excel abierto con doble clic en el archivo)
@@ -39,7 +39,7 @@ namespace VinculosMetradoExcel
                 try { escucha = new Escucha(); escucha.Iniciar(Vmx.Pref.Puerto); }
                 catch (Exception ex) { Registro.Log("no se pudo abrir el puerto " + Vmx.Pref.Puerto + ": " + ex.Message); escucha = null; }
                 if (Vmx.Pref.GuiaVisualCelda) ServicioResaltador.EstablecerActivo(true, false);
-                _ = LibroVmt.Cad.Buscar_YConectar();
+                Vmx.EnUi(async () => { await LibroVmt.Cad.Buscar_YConectar(); if (LibroVmt.Cad.Conectado) Vmx.Panel?.TrasConectar(); });
             }
             catch (Exception ex) { Registro.Log("AutoOpen: " + ex); }
         }
@@ -50,6 +50,7 @@ namespace VinculosMetradoExcel
         {
             // Guía visual primero (t = 0 ms) antes de actualizar el panel lateral
             ServicioResaltador.NotificarDesdeRango(rango);
+            VentanaRevision.CeldaCambiada(rango);
             if (VentanaProcesar.Capturando)
             {   // la fórmula de Procesar toma la referencia; el panel se queda en su celda
                 try { VentanaProcesar.Referencia(RefDe(rango, VentanaProcesar.HojaCaptura, VentanaProcesar.SepCaptura)); }

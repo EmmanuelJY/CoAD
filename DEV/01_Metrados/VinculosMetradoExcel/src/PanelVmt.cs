@@ -771,9 +771,9 @@ namespace VinculosMetradoExcel
 
         void MostrarDato()
         {
-            MostrarCabecera();
             MostrarPartida();
-            CargarRegla();
+            CargarRegla();            // antes que la cabecera, que cuenta los objetos elegidos de esta celda
+            MostrarCabecera();
             MostrarObjetos();
             bool tieneRegla = dato != null && DatosVista.Any(d => lv.Celda(d) != null);
             if (tieneRegla && LibroVmt.Cad.Conectado)
@@ -781,6 +781,7 @@ namespace VinculosMetradoExcel
                 if (Vmx.Pref.MedirAlSeleccionar) _ = Accion(() => MedirCelda(false));
                 else
                 {
+                    if (objetos.Any(o => o.Valor.Length == 0)) _ = Accion(() => MedirSiFalta());
                     if (Vmx.Pref.ResaltarEnCad) _ = Accion(() => ResaltarActual(HandlesVista()));
                     if (Vmx.Pref.IrAlSeleccionar) _ = Accion(() => IrA(null, false));
                 }
@@ -807,7 +808,7 @@ namespace VinculosMetradoExcel
             var est = lv.Estado(dato);
             badge.Visibility = Visibility.Visible;
             badge.Background = est == EstadoDato.SinRegla ? Tema.B("Hover") : Pincel(est);
-            tBadge.Text = Comparar.Texto(est).Substring(2);
+            tBadge.Text = est == EstadoDato.SinObjetos && TieneObjetos(dato) ? "Sin medida" : Comparar.Texto(est).Substring(2);
             tBadge.Foreground = est == EstadoDato.SinRegla ? Tema.B("Texto2") : Brushes.Black;
             var s = "Excel " + dato.Valor.ToString("0.###", cul);
             if (lv.Resultados.TryGetValue(dato.Clave, out var r))
@@ -818,6 +819,9 @@ namespace VinculosMetradoExcel
             }
             tValores.Text = s;
         }
+
+        /// <summary>Sus objetos están en el dibujo, aunque la regla no les saque una medida.</summary>
+        bool TieneObjetos(DatoXl d) => lv.Resultados.TryGetValue(d.Clave, out var r) && r.Objetos > 0;
 
         /// <summary>Toda la celda: cuántos números tienen objetos, total de objetos y el peor estado de sus sub-celdas.</summary>
         void CabeceraConsolidada()
@@ -834,7 +838,7 @@ namespace VinculosMetradoExcel
                      : estados.Contains(EstadoDato.Propuesta) ? EstadoDato.Propuesta : EstadoDato.Ok;
             badge.Visibility = Visibility.Visible;
             badge.Background = peor == EstadoDato.SinRegla ? Tema.B("Hover") : Pincel(peor);
-            tBadge.Text = Comparar.Texto(peor).Substring(2);
+            tBadge.Text = peor == EstadoDato.SinObjetos && DatosVista.Where(d => lv.Celda(d) != null && lv.Estado(d) == EstadoDato.SinObjetos).All(TieneObjetos) ? "Sin medida" : Comparar.Texto(peor).Substring(2);
             tBadge.Foreground = peor == EstadoDato.SinRegla ? Tema.B("Texto2") : Brushes.Black;
             int objs = HandlesVista().Count;
             tValores.Text = "Excel " + dato.Valor.ToString("0.###", cul) + "   ·   " + conRegla + " de " + subs.Count + " números con regla" +
@@ -1102,7 +1106,13 @@ namespace VinculosMetradoExcel
                 fo.Clase = ficha.Clase; fo.Capa = ficha.Capa; fo.MedidaNum = ficha.Medida; fo.TextoLeido = ficha.Texto; fo.Guardado = true;
             }
             else fo.Clase = "(sin medir)";
-            fo.Medida = fo.MedidaNum?.ToString("0.###", cul) ?? "";
+            double? propia = null;      // la regla no le da medida: se muestra lo que marca el propio objeto; se puede escribir otro valor
+            if (fo.MedidaNum == null)
+            {
+                if (vivo == null || !lv.Resultados.TryGetValue(d.Clave, out var rv) || rv.Lecturas == null) { propia = ficha?.Lectura; if (propia != null) fo.Guardado = true; }
+                else if (rv.Lecturas.TryGetValue(h, out var lp)) propia = lp;
+            }
+            fo.Medida = (fo.MedidaNum ?? propia)?.ToString("0.###", cul) ?? "";
             var probe = new ObjetoVinculado { Clase = fo.Clase, Texto = fo.TextoLeido };
             fo.EsTextual = probe.EsTextualOCompuesto() || (ficha != null && ficha.EsTextualOCompuesto());
             fo.Cargar(ficha?.ValorExtraido, ficha?.ValorTexto, ficha?.Comentario);
@@ -1115,6 +1125,7 @@ namespace VinculosMetradoExcel
                 info.Add("Valor recortado para la celda: " + fo.ValorExtraido +
                          (fo.MedidaNum != null && !fo.EsTextual ? " · medida: " + fo.Medida : "") +
                          ". Bórralo (vacío + Enter) para volver a la medida.");
+            if (propia != null) info.Add("Valor propio del objeto: " + fo.Medida + ". Es solo informativo: la regla de la celda no lo suma.");
             if (!string.IsNullOrEmpty(ficha?.EstadoRevision))
                 info.Add(Revision.Texto(ficha));
             if (fo.Guardado) info.Add("Guardado en el libro" + (ficha.Leido != null ? " el " + ficha.Leido.Value.ToString("g", cul) : "") + (ficha.Dwg.Length > 0 ? " desde " + ficha.Dwg : "") + "; se actualiza al medir con el dibujo abierto.");
@@ -1194,6 +1205,15 @@ namespace VinculosMetradoExcel
                      : vTxt != null ? " (valor \"" + vTxt + "\")"
                      : fo.Medida.Length > 0 ? " (el valor sigue la medida)" : "") + ".");
             });
+        }
+
+        /// <summary>AutoCAD quedó conectado con la celda ya a la vista (al iniciar Excel): lee sus objetos sin mover la vista del dibujo.</summary>
+        public void TrasConectar() { ActualizarConexion(); _ = Accion(() => MedirSiFalta()); }
+
+        async Task MedirSiFalta()
+        {
+            if (lv == null || dato == null || !LibroVmt.Cad.Conectado) return;
+            if (DatosVista.Any(d => lv.Celda(d) != null && !(lv.Resultados.TryGetValue(d.Clave, out var r) && r.Detalle != null))) await MedirCelda(true);
         }
 
         async Task MedirCelda(bool forzar)
@@ -1399,7 +1419,7 @@ namespace VinculosMetradoExcel
             cargando = false;
             if (lista.Count == 0) { ActualizarConexion(); Estado("No se encontró AutoCAD / Civil 3D con el conector (instala VinculosMetrado y abre AutoCAD)."); return; }
             var idx = lista.FindIndex(x => x.puerto == LibroVmt.Cad.Puerto);
-            if (idx >= 0) { cargando = true; cbCad.SelectedIndex = idx; cargando = false; ActualizarConexion(); }
+            if (idx >= 0) { cargando = true; cbCad.SelectedIndex = idx; cargando = false; ActualizarConexion(); await MedirSiFalta(); }
             else cbCad.SelectedIndex = 0;
         }
 

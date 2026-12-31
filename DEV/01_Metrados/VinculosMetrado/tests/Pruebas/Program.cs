@@ -550,6 +550,11 @@ static class Program
         var prMulti2 = Proyecto.DeJson(prMulti.AJson());
         Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
 
+        // 0.7.7: valor propio de un objeto que la regla no mide
+        Ok(LecturaPropia.Valor("DIMENSION", "", 21.5226, 1) == 21.5226 && LecturaPropia.Valor("DIMENSION", "", 2000, 0.001) == 2 && LecturaPropia.Valor("DIMENSION", "L=3.50", 3.5, 0.001) == 3.5, "cota: su longitud en metros; con texto propio, lo escrito");
+        Ok(LecturaPropia.Valor("MULTILEADER", "5 Ø1/2\" @ 0.20", 5, 1) == null && LecturaPropia.Valor("MTEXT", "e = 0.25 m", 0.25, 1) == 0.25 && LecturaPropia.Valor("TEXT", "", 1, 1) == null && LecturaPropia.Valor("DIMENSION", "", null, 1) == null, "texto: solo si tiene un único número");
+        Ok(LecturaPropia.MedidaDe("LWPOLYLINE") == Medida.Longitud && LecturaPropia.MedidaDe("HATCH") == Medida.Area && LecturaPropia.MedidaDe("3DSOLID") == Medida.Volumen && LecturaPropia.MedidaDe("INSERT") == Medida.Conteo && LecturaPropia.MedidaDe("ALIGNED_DIMENSION") == Medida.Valor, "medida natural por clase");
+
         // 0.7.6: buscar por campo, ordenar y pasar a la siguiente
         ItemRevision Ir(string r, string est, string elem, string com, int dia) => new ItemRevision { Id = "M. PTE 04!" + r, Etiqueta = r, Estado = est, Elemento = elem, Comentario = com, Fecha = dia > 0 ? new DateTime(2026, 12, dia) : (DateTime?)null };
         var lr = new List<ItemRevision> { Ir("L350", "Directo", "P10", "", 3), Ir("F350", "Supuesto", "P7", "ver F352", 2), Ir("F352", "Aprobada", "P2", "", 1), Ir("AA35", "", "V01", "eje", 0), Ir("F1350", "Alerta", "P2", "", 4) };

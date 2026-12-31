@@ -22,6 +22,8 @@ namespace VinculosMetrado
         public List<string> Handles { get; set; } = new List<string>();
         public List<string> Capas { get; set; } = new List<string>();
         public List<JsonElement> Detalle { get; set; }
+        /// <summary>Lectura propia de los objetos a los que la medida de la regla no da valor (handle → valor). No interviene en Valor.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public Dictionary<string, double> Lecturas { get; set; }
     }
 
     /// <summary>Clase de objeto presente en el dibujo, con sus propiedades (de /api/clases).</summary>

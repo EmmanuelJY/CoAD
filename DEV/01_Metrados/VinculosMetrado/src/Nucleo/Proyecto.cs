@@ -75,6 +75,38 @@ namespace VinculosMetrado
         }
     }
 
+    /// <summary>Valor que un objeto muestra por sí mismo, sin que la regla diga cómo medirlo (0.7.7).</summary>
+    public static class LecturaPropia
+    {
+        /// <summary>Medida natural de una clase DXF: la cota y el texto, su valor; la línea, su longitud; el sombreado, su área…</summary>
+        public static Medida MedidaDe(string clase)
+        {
+            var c = (clase ?? "").ToUpperInvariant();
+            bool Es(params string[] xs) => xs.Contains(c);
+            if (EsCota(c)) return Medida.Valor;
+            if (Es("MULTILEADER", "MLEADER", "TEXT", "MTEXT", "ATTRIB", "TEXTO", "DIRECTRIZ")) return Medida.Valor;
+            if (Es("HATCH", "REGION") || c.Contains("SURFACE")) return Medida.Area;
+            if (Es("3DSOLID", "SOLIDO3D")) return Medida.Volumen;
+            if (Es("INSERT", "BLOQUE", "POINT", "PUNTO")) return Medida.Conteo;
+            if (c.Contains("LINE") || c.Contains("LINEA") || Es("ARC", "ARCO", "CIRCLE", "CIRCULO", "SPLINE", "ELLIPSE", "ELIPSE", "CIVIL") || c.Contains("ALIGNMENT") || c.Contains("FEATURE")) return Medida.Longitud;
+            return Medida.Valor;
+        }
+
+        public static bool EsCota(string clase) { var c = (clase ?? "").ToUpperInvariant(); return c == "COTA" || c.Contains("DIMENSION"); }
+
+        /// <summary>
+        /// Valor que se muestra. La cota sin texto propio está en unidades del dibujo y pasa a metros. Un texto solo da valor si tiene un único
+        /// número: en «5 Ø1/2" @ 0.20» no se sabe cuál es, y mostrar uno cualquiera engañaría.
+        /// </summary>
+        public static double? Valor(string clase, string texto, double? leido, double factor)
+        {
+            if (leido == null) return null;
+            if (MedidaDe(clase) != Medida.Valor) return leido;
+            if (string.IsNullOrWhiteSpace(texto)) return EsCota(clase) ? leido * (factor > 0 ? factor : 1) : (double?)null;
+            return System.Text.RegularExpressions.Regex.Matches(texto, @"\d+(?:[.,]\d+)*").Count == 1 ? leido : (double?)null;
+        }
+    }
+
     /// <summary>Lo que se sabe de un objeto vinculado a una celda, guardado en el libro (VMX-06).</summary>
     public sealed class ObjetoVinculado
     {
@@ -82,6 +114,7 @@ namespace VinculosMetrado
         public string Clase { get; set; } = "";        // nombre legible (Cota alineada, Polilínea…)
         public string Capa { get; set; } = "";
         public double? Medida { get; set; }            // medida leída con la regla de la celda
+        public double? Lectura { get; set; }           // sin medida de la regla: valor propio del objeto (longitud de una cota…), solo para mostrarlo
         public string Texto { get; set; } = "";        // texto visible (cota reemplazada, MText…), corto
         public double? ValorExtraido { get; set; }     // valor numérico recortado que va a la celda (p. ej. 0.15 de "Acero Z1: 1/2\" @ 0.15" o 3.15 de "VAR 1.3-5")
         public string ValorTexto { get; set; }         // valor textual recortado si la celda no es numérica (p. ej. "1/2\"" de "Acero Z1: 1/2\" @ 0.15")
