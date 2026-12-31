@@ -5,7 +5,7 @@ description: Usar al crear o modificar una rutina AutoLISP, un plugin .NET (C#) 
 
 # Crear o modificar una herramienta CoAD
 
-Todo en español. Las reglas completas están en `Documentation/DIRECTIVAS.md` del repositorio CoAD; esta skill es el flujo resumido.
+Textos en español y terminología nueva en inglés (ver `AGENTS.md`). Las reglas completas están en `Documentation/DIRECTIVAS.md` del repositorio CoAD; esta skill es el flujo resumido.
 
 ## 1. Antes de escribir código
 

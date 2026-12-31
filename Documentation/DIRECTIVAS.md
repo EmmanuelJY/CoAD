@@ -5,7 +5,7 @@ Reglas para crear y modificar rutinas LISP, plugins .NET y otras herramientas de
 - **Obligatorio** = se cumple siempre. **Preferido** = se cumple salvo que haya una razón, y la razón se anota en el README.
 - Si una regla choca con lo que pide el usuario en la conversación, manda el usuario; luego se evalúa si la regla debe cambiar.
 
-Versión de este documento: 1.0 (2026-12-11).
+Versión de este documento: 1.1 (2026-12-29).
 
 ---
 
@@ -65,10 +65,10 @@ Una herramienta que no está en el manifiesto no existe para el siguiente que tr
 
 | Elemento | Regla | Ejemplo |
 |---|---|---|
-| Carpeta y archivo principal | PascalCase en español, descriptivo | `EditarHatch`, `LeyendaGGCOD` |
+| Carpeta y archivo principal | PascalCase en inglés para las nuevas, descriptivo; las existentes conservan su nombre | `SyncLayers` |
 | Prefijo de la herramienta | 2 a 5 letras, único en el manifiesto | `EDH`, `LG`, `SP`, `EST` |
 | Comando principal | Corto, fácil de teclear, en mayúsculas | `EDH`, `LEYGG`, `SPL`, `FSEL` |
-| Comandos secundarios | Prefijo + sufijo en español | `EDHC`, `SPLCAJA`, `ESTAISLAR` |
+| Comandos secundarios | Prefijo + sufijo en inglés para las nuevas; las existentes conservan sus comandos | `PFXCFG`, `PFXHELP` |
 | Versión de línea de comandos | Guion delante, sin diálogos | `-EXPIMGCFG` |
 | Funciones LISP internas | `PFX:nombre` | `EDH:cortar`, `LG:Get` |
 | Variables globales LISP | `*PFX:NOMBRE*` | `*EDH:BORRAR-TRAZO*`, `*SP:VERSION*` |
@@ -318,3 +318,4 @@ Una entrada por herramienta. Campos:
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-12-11 | Primera versión, deducida del repositorio. |
+| 1.1 | 2026-12-29 | Terminología nueva en inglés (sección 2); los textos siguen en español. |
