@@ -17,7 +17,7 @@ namespace VinculosMetrado
 
         public int Titulos, Corredor, Seccion, Estado, Longitud, Area, Calculado, Comentario, Fecha, Atendido;
         public int Ultima;   // última columna con título
-        public string App = "";   // rutina de la partida que nombra el título de la longitud (210.A, 201.B); "" = no dice
+        public string App = "";   // rutina de la partida que nombra el título de la longitud o, si no hay, el del área; "" = no dice
 
         /// <summary>Busca los títulos en las primeras filas. null = la hoja no es un reporte de secciones.</summary>
         public static ColumnasSecciones Buscar(Func<int, int, object> celda, int filas, int columnas)
@@ -35,6 +35,7 @@ namespace VinculosMetrado
                     else if (c.Estado == 0 && t == "estado") c.Estado = k;
                     else if (c.Longitud == 0 && t.StartsWith("longitud")) { c.Longitud = k; c.App = Rutina.EnTexto(t); }
                     else if (c.Area == 0 && t.StartsWith("area del tramo")) c.Area = k;
+                    else if (c.Longitud == 0 && c.App.Length == 0 && t.StartsWith("area")) c.App = Rutina.EnTexto(t);   // 202 y 205.A se miden por área
                     else if (t == Analizador.Normal(TCalculado)) c.Calculado = k;
                     else if (t == Analizador.Normal(TComentario)) c.Comentario = k;
                     else if (t == Analizador.Normal(TFecha)) c.Fecha = k;
@@ -273,7 +274,7 @@ namespace VinculosMetrado
         static void Medida(CambioSeccion c, FilaSeccion f, bool trazo)
         {
             string m = trazo ? "El trazo mide " + Num(c.LongitudDibujo) + " m y el reporte dice " + Num(f.Longitud) + " m"
-                     : c.Despues == EstadoSeccion.Conforme && f.SinMedida ? "CONFORME sin longitud en el reporte"
+                     : c.Despues == EstadoSeccion.Conforme && f.SinMedida && Rutina.De(c.App).MideLongitud ? "CONFORME sin longitud en el reporte"
                      : c.Despues == EstadoSeccion.NoAplica && (f.Longitud ?? 0) > 1e-6 ? "NO APLICA con longitud en el reporte: hay que quitarla y rehacer el promedio del tramo siguiente"
                      : null;
             if (m == null) return;

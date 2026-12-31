@@ -307,7 +307,7 @@ namespace VinculosMetrado
             if (res.OcultosHide.Count > 0)
                 partesAviso.Add(res.OcultosHide.Count + " objeto(s) oculto(s) mediante HIDEOBJECTS/ISOLATEOBJECTS (" + string.Join(", ", res.OcultosHide.Take(5)) + (res.OcultosHide.Count > 5 ? "…" : "") + ")");
             if (res.OtraPartida.Count > 0)
-                partesAviso.Add(res.OtraPartida.Count + " objeto(s) de otra partida: oculto(s) por «Ver solo " + Rutina.De(PaletaSecciones.Partida).Partida + "» (" + string.Join(", ", res.OtraPartida.Take(5)) + (res.OtraPartida.Count > 5 ? "…" : "") + ")");
+                partesAviso.Add(res.OtraPartida.Count + " objeto(s) de otra revisión: oculto(s) por «Ver solo " + Rutina.De(PaletaSecciones.Partida).Titulo + "» (" + string.Join(", ", res.OtraPartida.Take(5)) + (res.OtraPartida.Count > 5 ? "…" : "") + ")");
             if (res.CapasApagadas.Count > 0)
                 partesAviso.Add("capa(s) apagada(s): " + string.Join(", ", res.CapasApagadas));
             if (res.CapasInutilizadas.Count > 0)

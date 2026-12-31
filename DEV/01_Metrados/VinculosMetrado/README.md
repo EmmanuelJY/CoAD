@@ -1,4 +1,6 @@
-# MLINK CAD (VinculosMetrado) 0.7.3: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+# MLINK CAD (VinculosMetrado) 0.7.4: celdas del metrado vinculadas a sus objetos en AutoCAD / Civil 3D
+
+> **0.7.4:** la paleta de secciones muestra siempre qué revisión se recorre, por su nombre y con la partida si la tiene. Reconoce revisiones de otras rutinas, declaradas en el DWG (diccionario `VMT_REVISIONES`), sin cambiar el plugin.
 
 > **0.7.2:** avisa si una progresiva tiene más de un recuadro en la misma partida.
 
@@ -159,18 +161,18 @@ Si hay objetos seleccionados antes de pulsar, se usan esos. El pedido va primero
 
 ### Marcas de revisión por sección (0.3.0)
 
-Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`), el metrado de desbroce 201.B (XDATA `MDB`, capas `95-EMET-…-201B`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`). No necesita Excel ni la aplicación.
+Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dibujan [MetradoPerfilado](../MetradoPerfilado/README.md) (XDATA `MPF`), el metrado de desbroce 201.B (XDATA `MDB`, capas `95-EMET-…-201B`) y [PrepMetradoAlc](../../04_Obras_de_arte/PrepMetradoAlc/README.md) (XDATA `PMA`), los de 202 Corte (XDATA `MEX`) y 205.A Terraplén (XDATA `MTE`), y los de cualquier otra rutina que siga el formato de **Agregar una revisión**. No necesita Excel ni la aplicación.
 
 | Comando | Qué hace |
 |---|---|
-| `VMTSEC` | Abre la paleta: filtro por estado o por marca, buscador, anterior y siguiente, comentario y botones de estado. Elegir una sección la encuadra. **Ver solo 210.A en el dibujo** (o la partida elegida) oculta los recuadros y objetos de las otras partidas sin modificarlos y activa las capas de la que se revisa; al quitarla o cerrar la paleta todo vuelve a como estaba. Si guardas el DWG con la opción puesta, esas capas quedan activas. **Pasar a la siguiente al marcar** encuadra la sección que sigue a la marcada, con cualquier estado. Las dos opciones son independientes y se recuerdan. |
+| `VMTSEC` | Abre la paleta: filtro por estado o por marca, buscador, anterior y siguiente, comentario y botones de estado. Elegir una sección la encuadra. La lista de arriba dice qué revisión se recorre. **Ver solo Perfilado · 210.A en el dibujo** (o la revisión elegida) oculta los recuadros y objetos de las otras revisiones sin modificarlos y activa las capas de la que se revisa; al quitarla o cerrar la paleta todo vuelve a como estaba. Si guardas el DWG con la opción puesta, esas capas quedan activas. **Pasar a la siguiente al marcar** encuadra la sección que sigue a la marcada, con cualquier estado. Las dos opciones son independientes y se recuerdan. |
 | `VMTSECMARCAR` | Lo mismo sin paleta: clic dentro de la sección, o selección de varias, estado y comentario. |
 | `VMTSECIR` | Encuadra una sección por su nombre. |
 | `VMTSECEXCEL` | Va a la fila de la sección en el reporte abierto en Excel (botón **Ver en Excel** de la paleta). Necesita VinculosMetradoExcel 0.5.0. |
 | `VMTSECEXPORTAR` | Guarda las marcas en `<dibujo>_REVISION.csv`, junto al DWG. |
 
 - **El estado del usuario manda.** Cambia la capa del recuadro y el estado del rótulo principal. El estado que dieron los controles se guarda al lado. **Quitar marca** lo restituye. El motivo y los rótulos por partida no cambian.
-- **Varias partidas en el mismo dibujo (0.4.1):** la misma progresiva puede tener un recuadro en 210.A y otro en 201.B. La paleta muestra arriba la partida y se revisa una a la vez; cada una guarda sus marcas. Los comandos sin paleta preguntan la partida.
+- **Varias revisiones en el mismo dibujo:** la misma progresiva puede tener un recuadro en 210.A y otro en 201.B. Se recorre una a la vez y cada una guarda sus marcas. Los comandos sin paleta preguntan la revisión.
 - El buscador filtra también por el motivo: con la 201.B, `via existente` deja las secciones en que falta aprobar el descuento de la vía. **Conforme** lo aprueba, aunque la sección tenga otra observación en su motivo. Para rechazarlo o dar otro ancho, **Revisar** con un comentario (`No descontar`, `Descontar 5.20 m`): queda pendiente hasta volver a medir.
 - `NO APLICA` (capa `95-EMET-NA`) es para secciones que no llevan la partida: no quedan por revisar. Con longitud medida dan un aviso.
 - Cada marca queda **pendiente** hasta que su cambio se pasa al reporte. Si se vuelve a marcar después de leer la lista, sigue pendiente.
@@ -178,6 +180,17 @@ Trabaja sobre los recuadros `CONFORME`, `REVISAR`, `ERROR` y `NO APLICA` que dib
 - `MPFCAMBIA` y `PMACAMBIA` no tocan una sección con marca pendiente y, si ya está atendida, la dibujan con el estado del usuario.
 
 **Dónde se guarda:** diccionario `VMT_REVISION` del DWG, un Xrecord por sección: 1 rutina, 2 sección, 3 estado del usuario, 4 estado calculado, 300 comentario, 301 respuesta, 70 pendiente (1) o atendida (0), 40 fecha, 41 fecha de atención. El XDATA de las rutinas no cambia.
+
+**Agregar una revisión (0.7.4).** La rutina que dibuja los recuadros graba en el DWG:
+
+1. En el diccionario `VMT_REVISIONES`, un Xrecord cuya clave es su aplicación de XDATA: 1 aplicación, 2 nombre, 3 partida (vacía si no corresponde), 4 sufijo de sus capas de estado (`-MURSEC`), 70 = 1 si sus trazos miden longitud. No uses `MPF`, `MDB`, `PMA`, `MEX` ni `MTE`.
+2. En cada objeto, XDATA de esa aplicación con dos textos (código 1000): la sección y `ESTADO`, `ROTULO`, `MOTIVO` o `TRAZO`.
+   - `ESTADO`: polilínea del modelo, una por sección, en `95-EMET-CONF`, `-REV`, `-ERR` o `-NA` más el sufijo.
+   - `ROTULO`: texto que empieza por la sección y el estado (`MU01 180+370.00 REVISAR`).
+   - `MOTIVO`: uno o varios textos con la observación.
+   - `TRAZO`: polilínea que da la longitud, solo si la revisión la mide.
+
+Si falta el paso 1, la revisión aparece como «Sin nombre» con el código de la aplicación. El reporte de Excel solo distingue por partida la 201.B, 202, 205.A y 210.A, por el título de la longitud o del área.
 
 **Vínculo con el Excel (0.4.0):** el complemento [VinculosMetradoExcel](../VinculosMetradoExcel/README.md) 0.5.0 une cada fila del reporte por secciones con su recuadro, salta en los dos sentidos y pasa las marcas a la hoja. Sus herramientas MCP `vmt_secciones_…` son las que usa Claude para «revisa los cambios».
 

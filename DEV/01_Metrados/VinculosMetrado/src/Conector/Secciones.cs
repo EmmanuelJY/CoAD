@@ -2,6 +2,9 @@
 // cambia su estado (capa y rótulo juntos) y guarda la marca del usuario en el DWG, aparte del recuadro:
 //   diccionario VMT_REVISION, un Xrecord por sección:
 //   (1 rutina)(2 sección)(3 estado del usuario)(4 estado calculado)(300 comentario)(301 respuesta)(70 1 = pendiente, 0 = atendida)(40 fecha)(41 fecha de atención)
+// Otras rutinas pueden usar el mismo panel: declaran su revisión en el diccionario VMT_REVISIONES, un Xrecord por rutina:
+//   (1 rutina)(2 nombre)(3 partida o "")(4 sufijo de sus capas de estado)(70 1 = sus objetos TRAZO miden longitud)
+// Una que no se declare se reconoce por sus recuadros (polilínea en 95-EMET-… con XDATA: sección, ESTADO) y sale como «Sin nombre».
 // MPFCAMBIA y PMACAMBIA leen ese diccionario para no pisar lo que decidió el usuario.
 using System;
 using System.Collections.Generic;
@@ -24,11 +27,68 @@ namespace VinculosMetrado
     public static class Secciones
     {
         public const string Dicc = "VMT_REVISION";
-        static readonly string[] Apps = Rutina.Todas.Select(r => r.App).ToArray();
+        public const string DiccRevisiones = "VMT_REVISIONES";
+        internal const string SinRecuadros = "\nEste dibujo no tiene recuadros de estado de ninguna revisión.\n";
 
         sealed class Objeto { public ObjectId Id; public string App, Seccion, Tipo, Texto = ""; public Extents3d? Ext; public double Largo; public string Capa; }
 
         // ------------------------------------------------------------------ lectura
+
+        /// <summary>Revisiones que declara el dibujo.</summary>
+        static List<Rutina> Declaradas(Database db, Transaction tr)
+        {
+            var res = new List<Rutina>();
+            var nod = (DBDictionary)tr.GetObject(db.NamedObjectsDictionaryId, OpenMode.ForRead);
+            if (!nod.Contains(DiccRevisiones) || !(tr.GetObject(nod.GetAt(DiccRevisiones), OpenMode.ForRead) is DBDictionary d)) return res;
+            foreach (DBDictionaryEntry en in d)
+            {
+                if (!(tr.GetObject(en.Value, OpenMode.ForRead) is Xrecord xr)) continue;
+                using (var rb = xr.Data)
+                {
+                    if (rb == null) continue;
+                    var r = new Rutina { App = en.Key };
+                    foreach (var v in rb.AsArray())
+                        switch (v.TypeCode)
+                        {
+                            case 1: if (v.Value is string a && a.Trim().Length > 0) r.App = a.Trim(); break;
+                            case 2: r.Nombre = MarcaSeccion.Limpio(v.Value as string); break;
+                            case 3: r.Partida = MarcaSeccion.Limpio(v.Value as string); break;
+                            case 4: r.Sufijo = (v.Value as string ?? "").Trim(); break;
+                            case 70: r.MideLongitud = Convert.ToInt32(v.Value) != 0; break;
+                        }
+                    res.Add(r);
+                }
+            }
+            return res;
+        }
+
+        /// <summary>Pone al día las revisiones conocidas con las de este dibujo: las que declara y las que se reconocen por sus recuadros.</summary>
+        static void Reconocer(Database db, Transaction tr, Dictionary<ObjectId, string> capas)
+        {
+            var l = Declaradas(db, tr);
+            var vistas = new HashSet<string>(l.Select(r => r.App));
+            var estado = new HashSet<ObjectId>(capas.Where(c => EstadoSeccion.DeCapa(c.Value).Length > 0).Select(c => c.Key));
+            if (estado.Count > 0)
+            {
+                var clase = RXObject.GetClass(typeof(Polyline)).UnmanagedObject;
+                foreach (ObjectId id in (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead))
+                {
+                    if (id.ObjectClass.UnmanagedObject != clase) continue;
+                    var e = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                    if (!estado.Contains(e.LayerId)) continue;
+                    using (var rb = e.XData)
+                    {
+                        if (rb == null) continue;
+                        string app = ""; int n = 0;
+                        foreach (var v in rb.AsArray())
+                            if (v.TypeCode == (int)DxfCode.ExtendedDataRegAppName) { app = v.Value as string ?? ""; n = 0; }
+                            else if (v.TypeCode == (int)DxfCode.ExtendedDataAsciiString && ++n == 2 && v.Value as string == "ESTADO" && !Rutina.EsFija(app) && vistas.Add(app))
+                                l.Add(new Rutina { App = app, Sufijo = EstadoSeccion.SufijoDeCapa(capas[e.LayerId]) });
+                    }
+                }
+            }
+            Rutina.Registrar(l);
+        }
 
         static List<Objeto> Objetos(Database db, Transaction tr)
         {
@@ -36,8 +96,9 @@ namespace VinculosMetrado
             var capas = new Dictionary<ObjectId, string>();
             foreach (ObjectId id in (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead))
                 capas[id] = ((LayerTableRecord)tr.GetObject(id, OpenMode.ForRead)).Name;
+            Reconocer(db, tr, capas);
             var rat = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
-            var apps = Apps.Where(rat.Has).ToList();
+            var apps = Rutina.Todas.Select(r => r.App).Where(rat.Has).ToList();
             if (apps.Count == 0) return res;
             var clases = new HashSet<IntPtr>(new[] { typeof(Polyline), typeof(MText), typeof(DBText) }.Select(t => RXObject.GetClass(t).UnmanagedObject));
             var ms = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead);
@@ -62,7 +123,7 @@ namespace VinculosMetrado
             return res;
         }
 
-        /// <summary>Papel del objeto en la sección, igual para las dos rutinas; null = no interesa.</summary>
+        /// <summary>Papel del objeto en la sección, igual para todas las rutinas; null = no interesa.</summary>
         static string Tipo(string app, string etiqueta, Entity e)
         {
             bool linea = e is Polyline;
@@ -268,7 +329,8 @@ namespace VinculosMetrado
                     using (var tr = d.Database.TransactionManager.StartOpenCloseTransaction())
                     {
                         var rat = (RegAppTable)tr.GetObject(d.Database.RegAppTableId, OpenMode.ForRead);
-                        if (Apps.Any(rat.Has)) l.Add(new { dibujo = d.Name, activo = d == activo });
+                        var nod = (DBDictionary)tr.GetObject(d.Database.NamedObjectsDictionaryId, OpenMode.ForRead);
+                        if (nod.Contains(DiccRevisiones) || Rutina.Todas.Any(r => rat.Has(r.App))) l.Add(new { dibujo = d.Name, activo = d == activo });
                         tr.Commit();
                     }
                 }
@@ -395,7 +457,7 @@ namespace VinculosMetrado
             if (doc == null) return;
             var ed = doc.Editor;
             var todas = Secciones.Leer(doc.Database);
-            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado, de desbroce 201.B ni de PrepMetradoAlc.\n"); return; }
+            if (todas.Count == 0) { Plugin.Decir(Secciones.SinRecuadros); return; }
             var l = ped?.Claves != null ? todas.Where(s => ped.Claves.Contains(s.App + "|" + s.Id)).ToList() : Elegir(ed, todas);
             if (l == null || l.Count == 0) { if (l != null) Plugin.Decir("\nNinguna sección en lo designado.\n"); return; }
 
@@ -437,8 +499,8 @@ namespace VinculosMetrado
             var imp = ed.SelectImplied();
             var ids = imp.Status == PromptStatus.OK && imp.Value != null ? imp.Value.GetObjectIds() : new ObjectId[0];
             if (ids.Length > 0) ed.SetImpliedSelection(new ObjectId[0]);
-            // los recuadros de dos partidas se superponen: un clic no dice de cuál es
-            todas = DePartida(ed, todas);
+            // los recuadros de dos revisiones se superponen: un clic no dice de cuál es
+            todas = DeRevision(ed, todas);
             if (todas == null) return null;
             if (ids.Length > 0) return DeObjetos(ids, todas);
             var pp = new PromptPointOptions("\nClic dentro de la sección o [Varias]: ") { AllowNone = true };
@@ -455,21 +517,21 @@ namespace VinculosMetrado
             return una == null ? new List<SeccionLeida>() : new List<SeccionLeida> { una };
         }
 
-        /// <summary>Con varias partidas en el dibujo, las secciones de una: la elegida en la paleta o la que diga el usuario. null = cancelado.</summary>
-        static List<SeccionLeida> DePartida(Editor ed, List<SeccionLeida> todas)
+        /// <summary>Con varias revisiones en el dibujo, las secciones de una: la elegida en la paleta o la que diga el usuario. null = cancelado.</summary>
+        static List<SeccionLeida> DeRevision(Editor ed, List<SeccionLeida> todas)
         {
             var apps = todas.Select(s => s.App).Distinct().ToList();
             if (apps.Count < 2) return todas;
             var app = PaletaSecciones.Partida;
             if (!apps.Contains(app))
             {
-                string Clave(string a) => Rutina.De(a).Partida.Replace(".", "");
-                var o = new PromptKeywordOptions("\nPartida") { AllowNone = true, AppendKeywordsToMessage = true };
-                foreach (var a in apps) o.Keywords.Add(Clave(a), Clave(a), Clave(a));
-                o.Keywords.Default = Clave(apps.Contains(partida) ? partida : apps[0]);
+                var claves = Rutina.Claves(apps);
+                var o = new PromptKeywordOptions("\nRevisión") { AllowNone = true, AppendKeywordsToMessage = true };
+                foreach (var a in apps) o.Keywords.Add(claves[a], claves[a], claves[a]);
+                o.Keywords.Default = claves[apps.Contains(partida) ? partida : apps[0]];
                 var r = ed.GetKeywords(o);
                 if (r.Status != PromptStatus.OK) return null;
-                app = partida = apps.First(a => Clave(a) == r.StringResult);
+                app = partida = apps.First(a => claves[a] == r.StringResult);
             }
             return todas.Where(s => s.App == app).ToList();
         }
@@ -510,7 +572,7 @@ namespace VinculosMetrado
             string clave = ped?.Claves?.FirstOrDefault();
             if (clave == null)
             {
-                var r = doc.Editor.GetString("\nSección: ");
+                var r = doc.Editor.GetString(new PromptStringOptions("\nSección: ") { AllowSpaces = true });   // "MU01 180+370.00"
                 if (r.Status != PromptStatus.OK || r.StringResult.Length == 0) return;
                 clave = r.StringResult;
             }
@@ -529,7 +591,7 @@ namespace VinculosMetrado
             var doc = AcCore.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             var todas = Secciones.Leer(doc.Database);
-            if (todas.Count == 0) { Plugin.Decir("\nEste dibujo no tiene recuadros de estado de MetradoPerfilado, de desbroce 201.B ni de PrepMetradoAlc.\n"); return; }
+            if (todas.Count == 0) { Plugin.Decir(Secciones.SinRecuadros); return; }
             var l = ped?.Claves != null ? todas.Where(s => ped.Claves.Contains(s.App + "|" + s.Id)).ToList() : Elegir(doc.Editor, todas);
             if (l == null) return;
             if (l.Count != 1) { Plugin.Decir(l.Count == 0 ? "\nNinguna sección en lo designado.\n" : "\nElige una sola sección.\n"); return; }

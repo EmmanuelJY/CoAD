@@ -22,6 +22,9 @@ namespace VinculosMetrado
             return s.StartsWith("CONF") ? Conforme : s.StartsWith("REV") ? Revisar : s.StartsWith("ERR") ? Error : Regex.IsMatch(s, @"^NO\s*APLICA$") ? NoAplica : "";
         }
 
+        /// <summary>Lo que sigue al estado en el nombre de la capa: "-202" en 95-EMET-REV-202; "" si no lleva nada o no es una capa de estado.</summary>
+        public static string SufijoDeCapa(string capa) { var e = DeCapa(capa); return e.Length == 0 ? "" : capa.Substring(Base(e).Length); }
+
         static string Base(string estado) =>
             estado == Conforme ? "95-EMET-CONF" : estado == Revisar ? "95-EMET-REV" : estado == Error ? "95-EMET-ERR" : estado == NoAplica ? "95-EMET-NA" : "";
 
@@ -46,30 +49,78 @@ namespace VinculosMetrado
         public static string CambiarRotulo(string texto, string estado) => Palabra.Replace(texto ?? "", estado, 1);
     }
 
-    /// <summary>Rutina que dibuja los recuadros de una partida, por la aplicación de su XDATA. Una misma progresiva puede tener recuadro en varias.</summary>
+    /// <summary>
+    /// Una revisión: los recuadros que dibuja una rutina, reconocidos por la aplicación de su XDATA. Una misma progresiva puede tener recuadro en varias.
+    /// Tiene nombre siempre; partida, solo si corresponde a una. Además de las fijas, cada dibujo puede declarar las suyas (diccionario VMT_REVISIONES).
+    /// </summary>
     public sealed class Rutina
     {
-        public string App = "", Partida = "", Sufijo = "";
+        public string App = "", Nombre = "", Partida = "", Sufijo = "";
         public bool MideLongitud;     // sus objetos TRAZO dan la longitud de la sección
 
-        public static readonly Rutina[] Todas =
+        static readonly Rutina[] Fijas =
         {
-            new Rutina { App = "MPF", Partida = "210.A", MideLongitud = true },
-            new Rutina { App = "MDB", Partida = "201.B", Sufijo = "-201B", MideLongitud = true },
-            new Rutina { App = "PMA", Partida = "Alcantarillas" },
+            new Rutina { App = "MPF", Nombre = "Perfilado", Partida = "210.A", MideLongitud = true },
+            new Rutina { App = "MDB", Nombre = "Desbroce", Partida = "201.B", Sufijo = "-201B", MideLongitud = true },
+            new Rutina { App = "PMA", Nombre = "Alcantarillas" },
+            new Rutina { App = "MEX", Nombre = "Corte", Partida = "202", Sufijo = "-202" },           // su medida es un área (HATCH)
+            new Rutina { App = "MTE", Nombre = "Terraplén", Partida = "205.A", Sufijo = "-205A" },
         };
+        static Rutina[] todas = Fijas;
 
-        public static Rutina De(string app) => Todas.FirstOrDefault(r => r.App == app) ?? new Rutina { App = app ?? "", Partida = app ?? "" };
+        public static bool EsFija(string app) => Fijas.Any(f => f.App == app);
+
+        /// <summary>Las fijas y las que se han leído de los dibujos.</summary>
+        public static Rutina[] Todas => todas;
+
+        public static Rutina De(string app) => todas.FirstOrDefault(r => r.App == app) ?? new Rutina { App = app ?? "" };
+
+        /// <summary>
+        /// Agrega o actualiza las revisiones de un dibujo. Las fijas no cambian. Sin nombre no se pierde el que ya se conocía por otro dibujo.
+        /// </summary>
+        public static void Registrar(IEnumerable<Rutina> delDibujo)
+        {
+            var l = todas.ToList();
+            foreach (var r in delDibujo)
+            {
+                if (string.IsNullOrEmpty(r.App) || EsFija(r.App)) continue;
+                int i = l.FindIndex(x => x.App == r.App);
+                if (i < 0) { l.Add(r); continue; }
+                l[i] = r.Nombre.Length > 0 ? r : new Rutina { App = r.App, Nombre = l[i].Nombre, Partida = l[i].Partida, Sufijo = r.Sufijo, MideLongitud = l[i].MideLongitud };
+            }
+            todas = l.ToArray();
+        }
+
+        /// <summary>Cómo se muestra: "Alcantarillas", "Perfilado · 210.A" o, si no declara su nombre, "Sin nombre (XYZ)".</summary>
+        public string Titulo => (Nombre.Length > 0 ? Nombre : "Sin nombre (" + App + ")") + (Partida.Length > 0 ? " · " + Partida : "");
+
+        /// <summary>Palabra clave de cada revisión para la línea de comandos: sin espacios ni signos, y distinta de las demás.</summary>
+        public static Dictionary<string, string> Claves(IEnumerable<string> apps)
+        {
+            var res = new Dictionary<string, string>();
+            foreach (var a in apps)
+            {
+                var r = De(a);
+                var sb = new StringBuilder();
+                foreach (var p in Regex.Split((r.Nombre.Length > 0 ? r.Nombre : a) + " " + r.Partida, @"[^\p{L}\p{Nd}]+"))
+                    if (p.Length > 0) sb.Append(char.ToUpperInvariant(p[0])).Append(p.Substring(1));
+                var k = sb.ToString();
+                if (k.Length == 0 || res.Values.Contains(k, StringComparer.OrdinalIgnoreCase)) k += Regex.Replace(a, @"[^\p{L}\p{Nd}]+", "");
+                for (int n = 2; k.Length == 0 || res.Values.Contains(k, StringComparer.OrdinalIgnoreCase); n++) k = sb + n.ToString(CultureInfo.InvariantCulture);
+                res[a] = k;
+            }
+            return res;
+        }
 
         /// <summary>App cuya partida aparece en un texto ("Longitud 201.B, sin vía existente (m)" → MDB); "" si ninguna.</summary>
         public static string EnTexto(string texto) =>
-            Todas.FirstOrDefault(r => char.IsDigit(r.Partida[0]) && (texto ?? "").IndexOf(r.Partida, StringComparison.OrdinalIgnoreCase) >= 0)?.App ?? "";
+            Todas.FirstOrDefault(r => r.Partida.Length > 0 && char.IsDigit(r.Partida[0]) && Regex.IsMatch(texto ?? "", @"(?<![\w.])" + Regex.Escape(r.Partida) + @"(?!\w|\.\w)", RegexOptions.IgnoreCase))?.App ?? "";
     }
 
     /// <summary>Lo que el usuario decidió o pidió sobre una sección. Se guarda en el DWG, aparte del recuadro.</summary>
     public sealed class MarcaSeccion
     {
-        public string App = "";              // MPF (perfilado), MDB (desbroce) o PMA (alcantarillas)
+        public string App = "";              // MPF (perfilado), MDB (desbroce), PMA (alcantarillas) o la de otra revisión
         public string Id = "";               // progresiva o alcantarilla
         public string Estado = "";           // estado que decide el usuario; "" = solo dejó un comentario
         public string Calculado = "";        // estado que tenía el recuadro antes de la primera marca, o el del último recálculo
@@ -143,7 +194,7 @@ namespace VinculosMetrado
 
         public object ParaApi() => new
         {
-            app = App, seccion = Id, estado = Estado, calculado = Calculado, usuario = Marca?.Estado ?? "", comentario = Marca?.Comentario ?? "",
+            app = App, revision = Rutina.De(App).Titulo, seccion = Id, estado = Estado, calculado = Calculado, usuario = Marca?.Estado ?? "", comentario = Marca?.Comentario ?? "",
             pendiente = Pendiente, fecha = Fecha(Marca?.Fecha), atendida = Fecha(Marca?.Atendida), respuesta = Marca?.Respuesta ?? "",
             motivo = Motivo, longitud = Longitud == null ? (double?)null : Math.Round(Longitud.Value, 4), recuadro = Recuadro, aviso = Aviso,
         };
@@ -193,11 +244,11 @@ namespace VinculosMetrado
         /// <summary>Marcas y avisos del dibujo, una fila por sección.</summary>
         public static string Informe(IEnumerable<SeccionLeida> l, string dibujo)
         {
-            var sb = new StringBuilder("Dibujo;Rutina;Seccion;Estado del recuadro;Estado calculado;Estado del usuario;Comentario;Pendiente;Fecha;Atendida;Respuesta;Motivo;Longitud (m);Aviso\r\n");
+            var sb = new StringBuilder("Dibujo;Rutina;Revision;Seccion;Estado del recuadro;Estado calculado;Estado del usuario;Comentario;Pendiente;Fecha;Atendida;Respuesta;Motivo;Longitud (m);Aviso\r\n");
             foreach (var s in l.Where(x => x.Marca != null || x.Aviso.Length > 0))
                 sb.Append(string.Join(";", new[]
                 {
-                    dibujo, s.App, s.Id, s.Estado, s.Calculado, s.Marca?.Estado, s.Marca?.Comentario, s.Pendiente ? "Si" : "No", SeccionLeida.Fecha(s.Marca?.Fecha),
+                    dibujo, s.App, Rutina.De(s.App).Titulo, s.Id, s.Estado, s.Calculado, s.Marca?.Estado, s.Marca?.Comentario, s.Pendiente ? "Si" : "No", SeccionLeida.Fecha(s.Marca?.Fecha),
                     SeccionLeida.Fecha(s.Marca?.Atendida), s.Marca?.Respuesta, s.Motivo, s.Longitud?.ToString("0.0000", CultureInfo.InvariantCulture), s.Aviso,
                 }.Select(Csv))).Append("\r\n");
             return sb.ToString();

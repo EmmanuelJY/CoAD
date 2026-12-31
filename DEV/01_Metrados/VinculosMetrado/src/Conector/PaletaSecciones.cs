@@ -106,10 +106,10 @@ namespace VinculosMetrado
         /// <summary>doc null = vuelve a verse todo en todos los dibujos.</summary>
         static void Ver(Document doc, string app)
         {
-            try { if (doc == null) SoloPartida.Quitar(); else SoloPartida.Aplicar(doc, app); } catch (Exception ex) { Plugin.Log("ver solo la partida: " + ex.Message); }
+            try { if (doc == null) SoloPartida.Quitar(); else SoloPartida.Aplicar(doc, app); } catch (Exception ex) { Plugin.Log("ver solo la revisión: " + ex.Message); }
         }
 
-        /// <summary>Rutina de la partida que se está revisando en la paleta; "" si no está a la vista.</summary>
+        /// <summary>Rutina de la revisión elegida en la paleta; "" si no está a la vista.</summary>
         internal static string Partida => ps != null && ps.Visible ? panel.partida : "";
 
         /// <summary>Elige en la lista una sección que ya se está viendo, sin volver a encuadrarla. Si el filtro no la muestra, no elige ninguna.</summary>
@@ -148,10 +148,10 @@ namespace VinculosMetrado
         readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
         List<SeccionLeida> todas = new List<SeccionLeida>();
         Document leido;
-        string partida = "";                       // app de la rutina; con varias partidas en el dibujo se revisa una a la vez
-        readonly ComboBox cPartida = new ComboBox { Margin = new Thickness(2), ToolTip = "Partida que se revisa. La misma progresiva puede tener un recuadro en cada una" };
+        string partida = "";                       // app de la rutina; con varias revisiones en el dibujo se recorre una a la vez
+        readonly ComboBox cPartida = new ComboBox { Margin = new Thickness(2), ToolTip = "Revisión que se recorre. La misma progresiva puede tener un recuadro en cada una" };
         bool cargando, comentarioEditado;
-        readonly CheckBox oSolo = new CheckBox { Margin = new Thickness(4, 3, 2, 1), ToolTip = "Oculta en el dibujo los recuadros y objetos de las otras partidas. No los modifica: al quitarla, o al cerrar la paleta, vuelven a verse" };
+        readonly CheckBox oSolo = new CheckBox { Margin = new Thickness(4, 3, 2, 1), ToolTip = "Oculta en el dibujo los recuadros y objetos de las otras revisiones. No los modifica: al quitarla, o al cerrar la paleta, vuelven a verse" };
         readonly CheckBox oAvanzar = new CheckBox { Margin = new Thickness(4, 1, 2, 3), Content = "Pasar a la siguiente al marcar", ToolTip = "Al poner un estado encuadra la sección que sigue en la lista, desde la que acabas de marcar" };
         DateTime pulsado;   // un doble clic en un estado marcaría también la siguiente, sin haberla visto
         int hueco;   // lugar de la sección recién marcada que salió de la lista: desde ahí siguen Anterior y Siguiente
@@ -325,15 +325,16 @@ namespace VinculosMetrado
                 cargando = true; lista.SelectedItems.Clear(); cargando = false;
                 hueco = 0; leido = doc;
             }
-            var apps = Rutina.Todas.Select(r => r.App).Where(a => todas.Any(s => s.App == a)).ToList();
+            // también las que solo dejaron marcas: su rutina puede no estar ya en el dibujo
+            var apps = Rutina.Todas.Select(r => r.App).Where(a => todas.Any(s => s.App == a)).Concat(todas.Select(s => s.App)).Distinct().ToList();
             if (apps.Count > 0 && !apps.Contains(partida)) partida = apps[0];
-            cPartida.Visibility = apps.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            cPartida.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             cargando = true;
             cPartida.Items.Clear();
-            foreach (var a in apps) cPartida.Items.Add(new ComboBoxItem { Content = "Partida " + Rutina.De(a).Partida, Tag = a, IsSelected = a == partida });
+            foreach (var a in apps) cPartida.Items.Add(new ComboBoxItem { Content = "Revisión: " + Rutina.De(a).Titulo, Tag = a, IsSelected = a == partida });
             cargando = false;
             todas = todas.Where(s => s.App == partida).ToList();
-            oSolo.Content = apps.Count == 0 ? "Ver solo la partida en revisión" : "Ver solo " + Rutina.De(partida).Partida + " en el dibujo";
+            oSolo.Content = apps.Count == 0 ? "Ver solo la revisión elegida" : "Ver solo " + Rutina.De(partida).Titulo + " en el dibujo";
             if (Vigilante.Pref.SoloPartida && doc != null) Ver(doc, todas.Count > 0 ? partida : ""); else Ver(null, "");
             tResumen.Text = todas.Count == 0
                 ? "Este dibujo no tiene recuadros de estado."

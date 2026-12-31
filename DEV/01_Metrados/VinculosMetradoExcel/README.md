@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.3: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.4: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.4:** el reporte por secciones reconoce 202 y 205.A por el título de su columna de área, y no pide longitud a las partidas que no la miden.
 
 > **0.7.3:** los DWG de un libro con nombres que empiezan igual (…CORR-1, …CORR-16) ya no comparten alias. En un libro que los tenga repetidos, la medición se detiene y pide elegir otra vez el dibujo.
 

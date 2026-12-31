@@ -26,6 +26,10 @@ namespace VinculosMetrado
         static readonly Dictionary<Document, Estado> estados = new Dictionary<Document, Estado>();
         static string activa = "";
 
+        // al leer otro dibujo pueden aparecer revisiones nuevas, que también hay que ocultar
+        static List<string> Otras(string app) => app.Length == 0 ? new List<string>() : Rutina.Todas.Select(r => r.App).Where(a => a != app).ToList();
+        static bool AlDia(string app) => activa == app && Otras(app).All(ocultos.ContainsKey);
+
         /// <summary>Quedó un cambio sin aplicar porque había un comando en curso.</summary>
         public static bool Pendiente { get; private set; }
 
@@ -37,7 +41,7 @@ namespace VinculosMetrado
             Pendiente = false;
             if (doc == null) return;
             if (!estados.TryGetValue(doc, out var e)) e = new Estado();
-            if (e.App == app && activa == app && !e.Redibujar) return;
+            if (e.App == app && AlDia(app) && !e.Redibujar) return;
             if (!string.IsNullOrEmpty(doc.CommandInProgress)) { Pendiente = true; return; }
             if (e.App != app) Capas(doc, e, app);
             estados[doc] = e;
@@ -104,13 +108,13 @@ namespace VinculosMetrado
 
         static void Ocultar(string app)
         {
-            if (activa == app) return;
+            if (AlDia(app)) return;
             var clase = RXObject.GetClass(typeof(Entity));
             foreach (var o in ocultos.Values) Overrule.RemoveOverrule(clase, o);
             ocultos.Clear();
             activa = app;
             if (app.Length == 0) return;
-            foreach (var otra in Rutina.Todas.Select(r => r.App).Where(a => a != app))
+            foreach (var otra in Otras(app))
             {
                 var o = new Oculto();
                 o.SetXDataFilter(otra);

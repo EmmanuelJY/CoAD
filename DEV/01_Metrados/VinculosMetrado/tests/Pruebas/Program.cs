@@ -122,6 +122,29 @@ static class Program
         Ok(pide && col.App == "MPF" && Rutina.EnTexto("longitud 201.b, sin via existente (m)") == "MDB" && Rutina.EnTexto("Longitud (m)") == "", "partida del título de la longitud");
         Ok(EstadoSeccion.Capa("REVISAR", "MDB") == "95-EMET-REV-201B" && EstadoSeccion.DeCapa("95-EMET-REV-201B") == "REVISAR" && EstadoSeccion.Capa("REVISAR", "MPF") == "95-EMET-REV" && EstadoSeccion.DeCapa("95-EMET-REVX") == "", "capas de la 201.B");
         Ok(Revisiones.Filtrar(new[] { new SeccionLeida { App = "MDB", Id = "1+000.00", Estado = "REVISAR", Longitud = 5, Recuadro = "A", Motivo = "No se distingue la vía existente" } }, "Por revisar", "via existente").Count == 1, "filtro por el texto del motivo");
+        // revisiones declaradas en el dibujo: nombre siempre, partida solo si la hay
+        Ok(Rutina.De("MPF").Titulo == "Perfilado · 210.A" && Rutina.De("PMA").Titulo == "Alcantarillas" && Rutina.De("XYZ").Titulo == "Sin nombre (XYZ)", "título de la revisión");
+        Rutina.Registrar(new[] { new Rutina { App = "MHS", Nombre = "Muros secciones", Sufijo = "-MURSEC" }, new Rutina { App = "MHP", Nombre = "Muros perfil", Sufijo = "-MURPERF" }, new Rutina { App = "MCO", Sufijo = "-202" }, new Rutina { App = "MPF", Nombre = "Otro", Sufijo = "-X" } });
+        Ok(Rutina.Todas.Length == 8 && Rutina.De("MPF").Titulo == "Perfilado · 210.A" && EstadoSeccion.Capa("REVISAR", "MPF") == "95-EMET-REV", "un dibujo no cambia las revisiones fijas");
+        Ok(EstadoSeccion.Capa("ERROR", "MHS") == "95-EMET-ERR-MURSEC" && EstadoSeccion.DeCapa("95-EMET-NA-MURPERF") == "NO APLICA" && EstadoSeccion.SufijoDeCapa("95-EMET-REV-202") == "-202" && EstadoSeccion.SufijoDeCapa("95-EMET-REV") == "" && EstadoSeccion.SufijoDeCapa("00-MTR") == "", "capas de una revisión nueva");
+        Rutina.Registrar(new[] { new Rutina { App = "MCO", Nombre = "Corte", Partida = "202", Sufijo = "-202" } });
+        Rutina.Registrar(new[] { new Rutina { App = "MCO", Sufijo = "-202B" } });
+        Ok(Rutina.Todas.Length == 8 && Rutina.De("MCO").Titulo == "Corte · 202" && Rutina.De("MCO").Sufijo == "-202B", "se actualiza sin repetirla ni perder el nombre");
+        var cl = Rutina.Claves(new[] { "MPF", "MHS", "MHP", "PMA", "XYZ" });
+        Ok(cl["MPF"] == "Perfilado210A" && cl["MHS"] == "MurosSecciones" && cl["MHP"] == "MurosPerfil" && cl["PMA"] == "Alcantarillas" && cl["XYZ"] == "XYZ", "palabras clave de la línea de comandos");
+        Rutina.Registrar(new[] { new Rutina { App = "MH2", Nombre = "Muros - secciones" } });
+        Ok(Rutina.Claves(new[] { "MHS", "MH2" }).Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2, "dos revisiones con el mismo nombre no comparten palabra clave");
+        Ok(Rutina.EnTexto("Longitud 201.B (m)") == "MDB" && Rutina.EnTexto("Alcantarillas") == "" && Rutina.EnTexto("Longitud 2026") == "" && Rutina.EnTexto("Longitud 1202 m") == "", "revisiones sin partida en el título de la hoja");
+        Ok(EstadoSeccion.EsRotulo("MU01 180+370.00 (2) REVISAR", "MU01 180+370.00 (2)") && EstadoSeccion.EsRotulo("MU01 REVISAR", "MU01") && Revisiones.Comparar("MU02 180+000.00", "MU10 180+000.00") < 0, "secciones de muros");
+        Ok(new SeccionLeida { App = "MHS", Id = "MU01 180+370.00", Estado = "CONFORME", Rotulo = "CONFORME", Recuadro = "A", Recuadros = 1 }.Aviso == "", "una revisión sin medida no avisa por la longitud");
+        // 202 y 205.A: medidas por área, la partida está en el título del área y no se pide una longitud
+        var t202 = new[] { "Corredor", "Progresiva", "Área 202 usada (m2)", "Estado" }; var t205 = new[] { "Corredor", "Progresiva", "Área 205.A usada (m2)", "Estado" };
+        var c202 = ColumnasSecciones.Buscar((f, k) => f == 1 ? t202[k - 1] : null, 3, 4);
+        Ok(c202 != null && c202.App == "MEX" && c202.Longitud == 0 && ColumnasSecciones.Buscar((f, k) => f == 1 ? t205[k - 1] : null, 3, 4).App == "MTE", "partida del título del área");
+        var f202 = new[] { new FilaSeccion { Fila = 2, Corredor = "CORR-1", Seccion = "IN-04 0+020.00", Estado = "REVISAR" } };
+        SeccionDibujo S202(string app, string usuario) { var x = M("IN-04 0+020.00", "REVISAR", usuario, null); x.App = app; return x; }
+        var p202 = ReporteSecciones.Comparar(f202, new[] { new LecturaDibujo { Dibujo = "a.dwg", Corredor = "CORR-1", Secciones = { S202("MEX", "CONFORME"), S202("MTE", "ERROR") } } }, "MEX");
+        Ok(p202.Cambios.Single().Despues == "CONFORME" && p202.Cambios[0].Tipo == CambioSeccion.Pasar, "202 conforme pasa sin pedir longitud");
         var ar = ReporteSecciones.Areas(filas, p1.Cambios);
         Ok(ar["CONFORME"][0] == 230 && ar["CONFORME"][1] == 335 && ar["REVISAR"][0] - ar["REVISAR"][1] == 105, "área por estado antes y después");
         Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "ver borde")).Cambios[0].Tipo == CambioSeccion.Atender, "con comentario hay que leerlo");
