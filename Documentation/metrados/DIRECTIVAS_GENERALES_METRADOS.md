@@ -11,6 +11,7 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_613B_EMBOQUILLADO_ALCANTARILLAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`
 - `DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`
+- `DIRECTIVAS_REVISION_METRADOS_1003A_1215A_VIGAS_METALICAS.md`
 - `DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`
 
 El orden de carpetas, las versiones y el registro de cambios están en `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`, que también vale para cualquier partida.
@@ -89,6 +90,12 @@ Reglas obligatorias de la modalidad **Complementos VM (`VM`)**:
    - **Revisión y notas estrictamente celda por celda:** cada celda de entrada que el metrado necesita para calcular el resto —tenga cambio, supuesto o pendiente— lleva **su propia nota `vmt_nota` independiente** y **su propio vínculo exacto** al objeto del DWG que sustenta el dato o evidencia el problema. **Nunca** se agrupan varias celdas bajo la nota de una sola fila representativa, incluso cuando compartan el mismo tipo de observación.
    - Cada llamada a `vmt_nota` **agrega una entrada nueva** (sin pisar las anteriores) con `titulo`, `tipo` (`Revisión`, `Observación`, `Supuesto`, `Pendiente`, `Referencia` o `Medición`) y `texto` en **Markdown** (listas, tablas, negritas, casillas `- [ ]`). Solo si el usuario pide un reinicio en limpio se borra el historial pasando `texto` vacío.
    - **Correspondencia tipo de nota ↔ color de observación:** usar **`Revisión`** (o **`Medición`** al escribir desde VMX) en datos directos actualizados (**azul claro**) y filas insertadas (**verde tenue**); **`Supuesto`** en datos calculados/estimados o conflictos resueltos por criterio (**naranja tenue**); **`Pendiente`** en celdas sin verificar (**amarillo**) y alertas críticas/sobrantes por resolver (**rojo tenue**, para que aparezcan con `⚑` en los filtros **solo pendientes** y **Con alertas** hasta marcar **✓ Resuelta**); y **`Referencia`** u **`Observación`** en notas informativas o confirmaciones sin cambio.
+   - **Grupo de revisión obligatorio:** si la partida queda con observaciones, cambios o datos por revisar, se crea su grupo en `GruposRevision` (ventana **Revisión celdas**) antes de darla por terminada. Sin el grupo, la partida no está terminada.
+     - Nombre: `<código> - <sección>`. Entra cada celda vinculada, cambiada u observada, con su elemento, columna, valor, objetos y comentario.
+     - Estado inicial: `Directo` (dato del plano o fila nueva), `Supuesto`, `Revisar` o `Alerta`. Sin marca si ya coincidía con el plano.
+     - El agente nunca pone `Aprobada` ni cambia una aprobación existente: eso lo decide el revisor.
+     - Una celda va en un solo grupo, porque los estados no se sincronizan entre grupos.
+     - Al cerrar se comprueba que toda celda con nota o color de observación esté en un grupo.
 3. **Dos formas de operación:**
    - **En vivo (conector + MCP):** con AutoCAD/Civil 3D abierto (`VMTCONECTOR` en `:7797` 2027, `:7796` 2026, `:7795` 2025 o `:7794` 2024) y Excel con `VMX 0.4.3` (`http://localhost:7791/mcp`, opción principal recomendada) o la app `VMT` (`http://localhost:7790/mcp`, mantener cerrada cuando se trabaja con `VMX`). En `VMT 0.2.2` / `VMX 0.4.3`, **Ir a objetos** y doble clic pasan el foco a AutoCAD con **Seleccionar al ir** (pinzamientos activos); `VMTCELDAS` / `VMTAGREGAR` devuelven el foco a Excel (envío prioritario a Excel y solo a la app si Excel no responde). El panel lateral organiza la revisión en **3 pestañas** (**`Celda`** con vista consolidada **Toda la celda** y **ficha persistente por objeto** —`Objeto`, `Capa`, `Medida`, `Texto`, `Valor extraído` y columna editable **`Comentario`** visibles incluso sin AutoCAD abierto—, **`Notas`** con historial desplegable/filtros y **`Índice`** con resumen de partidas, diferencias, pendientes `⚑`, avance y salto por doble clic). Flujo: `vmt_estado` → `vmt_partidas` → `vmt_celdas` → `vmt_capas` / `vmt_clases` / `vmt_objetos` → `vmt_regla_poner` (con `objetos: [{handle, valor, comentario}]`) / `vmt_objeto` / `vmt_proponer` → `vmt_probar(detalle=true)` → `vmt_nota`. El usuario revisa en el panel y en AutoCAD, confirma y pulsa **Escribir confirmadas** (que agrega automáticamente una entrada de tipo `Medición`).
    - **En lote / sin sesión abierta:** cuando se procesan varios libros sin abrir cada par Excel–DWG en pantalla, se extrae la geometría/propiedades sobre copias del DWG con `accoreconsole` (sin tocar originales) y se generan o actualizan las reglas por criterio en `<excel>.vmt.json` (importado automáticamente por `VMX` al abrir el libro) con estado `Propuesta`. La escritura en el Excel sigue el tipo de proceso definido (`Revisión` o `Actualización`) y las reglas de respaldo de la sección 3.1.
@@ -274,6 +281,8 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 
 ## Historial
 
+- 2026-12-31: el grupo de revisión de MLINK pasa a ser obligatorio cuando la partida tiene observaciones o datos por revisar (§1.3).
+- 2026-12-31: se agrega a la lista la directiva de vigas metálicas (`1003.A`, `1015.A`, `1016.A` y `1215.A`), con su criterio de metrado y las mejoras propuestas para la planilla.
 - 2026-12-29: los respaldos y el registro de cambios pasan a `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md` (secciones 2.1, 2.4, 3.1 y 3.5).
 - 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
 
