@@ -1229,7 +1229,7 @@ namespace VinculosMetradoExcel
             }
             int v = version;
             var sel = dato;
-            await lv.Evaluar(ds, true);
+            await lv.Evaluar(ds, true, guardar: false);
             if (v != version || sel != dato) return;   // el usuario ya está en otra celda
             MostrarCabecera();
             MostrarObjetos();

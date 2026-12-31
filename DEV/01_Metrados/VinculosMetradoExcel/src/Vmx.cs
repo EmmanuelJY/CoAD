@@ -89,7 +89,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.7.7";
+        public const string Version = "0.7.8";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();

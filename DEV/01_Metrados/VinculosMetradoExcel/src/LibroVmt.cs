@@ -54,7 +54,7 @@ namespace VinculosMetradoExcel
             try
             {
                 Copiando = true;
-                try { Wb.SaveCopyAs(tmp); } finally { Copiando = false; }
+                try { if (!CopiarDelDisco(tmp)) Wb.SaveCopyAs(tmp); } finally { Copiando = false; }
                 Libro = LibroXl.Leer(tmp);
             }
             finally { try { File.Delete(tmp); } catch { } }
@@ -86,6 +86,22 @@ namespace VinculosMetradoExcel
             try { HojaCodigo = ((Excel.Worksheet)Wb.Worksheets[Hoja]).CodeName ?? ""; } catch { HojaCodigo = ""; }
             Resultados.Clear();
             if (movidos.Count > 0 || anclados > 0 || notas > 0 || avances > 0 || perdidos.Count > 0 || Origen != "libro" || Anclas.Faltan(this)) Guardar();
+        }
+
+        /// <summary>
+        /// Recién abierto y sin cambios, el archivo del disco es igual a lo que hay en Excel: copiarlo es mucho más rápido que SaveCopyAs.
+        /// En cualquier otro caso (cambios sin guardar, ruta web, archivo que no se puede leer) devuelve false.
+        /// </summary>
+        bool CopiarDelDisco(string destino)
+        {
+            try
+            {
+                if (Libro != null || !Wb.Saved || !Path.IsPathRooted(Ruta) || !File.Exists(Ruta)) return false;
+                using (var de = new FileStream(Ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var a = new FileStream(destino, FileMode.Create, FileAccess.Write)) de.CopyTo(a);
+                return true;
+            }
+            catch (Exception ex) { Registro.Log("copia del disco: " + ex.Message); return false; }
         }
 
         /// <summary>True mientras se hace la copia temporal para el análisis (no es un guardado del usuario).</summary>
@@ -425,7 +441,7 @@ namespace VinculosMetradoExcel
             return n;
         }
 
-        public async Task<int> Evaluar(IEnumerable<DatoXl> datos, bool detalle = false, int segundos = 0)
+        public async Task<int> Evaluar(IEnumerable<DatoXl> datos, bool detalle = false, int segundos = 0, bool guardar = true)
         {
             if (!Cad.Conectado) throw new InvalidOperationException("No hay conexión con AutoCAD / Civil 3D. Pulsa Conectar en la cinta.");
             var lista = datos.Select(d => (d, c: Celda(d))).Where(x => x.c != null).ToList();
@@ -493,7 +509,8 @@ namespace VinculosMetradoExcel
                     }
                 }
             }
-            if (cambio) { try { Guardar(); } catch (Exception ex) { Registro.Log("guardar fichas: " + ex.Message); } }
+            // al recorrer celdas lo leído queda en memoria y se escribe al guardar el libro (AntesDeGuardar)
+            if (cambio && guardar) { try { Guardar(); } catch (Exception ex) { Registro.Log("guardar fichas: " + ex.Message); } }
             return total;
         }
 

@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.7: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.8: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.8:** abre y recorre celdas más rápido. Al abrir un libro sin cambios se analiza el archivo del disco, sin `SaveCopyAs`. Al entrar en una celda se leen sus objetos y se muestran; lo leído se escribe en el libro al guardarlo, no en cada celda, y recorrer celdas ya no deja el libro como modificado. Un objeto sin valor posible queda en blanco.
 
 > **0.7.7:** en **Revisión celdas** la fila elegida queda resaltada en la lista y se suelta al pasar a otra celda en Excel; se retiró la casilla «Resaltar celda y fila» (la **Guía fila/col** sigue en la cinta). En el panel, los **objetos vinculados** muestran solos su valor (longitud de una cota o línea, área de un sombreado…) aunque la regla sea «Automática», al vincularlos y al abrir Excel. Es informativo: no cambia el valor medido de la celda. No cambia el conector de AutoCAD (0.7.4).
 

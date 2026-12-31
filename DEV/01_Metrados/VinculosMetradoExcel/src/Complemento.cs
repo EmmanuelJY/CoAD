@@ -91,7 +91,7 @@ namespace VinculosMetradoExcel
                 if (!Vmx.Pref.AnalizarAlAbrir || wb == null || wb.IsAddin) return;
                 var lv = Vmx.Libro(wb);
                 if (lv.Origen == null || lv.Analizado) return;
-                _ = Task.Delay(1500).ContinueWith(_ => Vmx.EnMacro(() => AnalizarSolo(lv, "al abrir")));
+                _ = Task.Delay(400).ContinueWith(_ => Vmx.EnMacro(() => AnalizarSolo(lv, "al abrir")));
             }
             catch (Exception ex) { Registro.Log("al abrir: " + ex.Message); }
         }
