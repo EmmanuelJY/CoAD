@@ -99,8 +99,13 @@ namespace VinculosMetradoExcel
         List<string> ultimosHandlesOcultos = new List<string>();
         string ultimoDwgOcultos = "";
         readonly TextBlock tDetalle = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 4) };
-        readonly TextBox edComentario = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 56, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsReadOnly = true, Cursor = Cursors.Hand, ToolTip = "Doble clic (o botón ✎ Editar) para editar la nota · Ctrl+Enter guarda · Esc cancela" };
-        readonly Button bEditarNota = new Button { Content = "✎ Editar nota", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 2), ToolTip = "Activa o guarda la edición de la nota (también con doble clic sobre el texto)" };
+        readonly TextBox edComentario = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 56, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsReadOnly = true, Cursor = Cursors.Hand, ToolTip = "Doble clic (o botón ✎ Editar) para editar el comentario · Ctrl+Enter guarda · Esc cancela" };
+        readonly Button bEditarNota = new Button { Content = "✎ Editar comentario", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 2), ToolTip = "Activa o guarda la edición del comentario (también con doble clic sobre el texto)" };
+        readonly Border bNotas = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 5, 8, 6), Margin = new Thickness(0, 2, 0, 4) };
+        readonly TextBlock tNotas = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        readonly StackPanel pNotas = new StackPanel();
+        readonly ScrollViewer sNotas = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 150 };
+        readonly CheckBox ckResolver = new CheckBox { Content = "Resolver la nota al aprobar", VerticalAlignment = VerticalAlignment.Center, ToolTip = "Al marcar la celda como Aprobada o No aplica, sus notas abiertas quedan también resueltas. Desactívala para aprobar la celda y dejar la nota abierta." };
         readonly CheckBox ckFijar = new CheckBox { Content = "📌 Siempre visible", IsChecked = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Mantiene esta ventana por encima de Excel mientras recorres las celdas" };
         readonly CheckBox ckPintar = new CheckBox { Content = "Cambiar color de celda en Excel", IsChecked = true, Margin = new Thickness(0, 4, 12, 0) };
         readonly CheckBox ckNotaVmt = new CheckBox { Content = "Guardar comentario en Notas VMT", IsChecked = false, Margin = new Thickness(0, 4, 12, 0), ToolTip = "Agrega una entrada en el historial de Notas VMT de la celda al comentar" };
@@ -119,7 +124,7 @@ namespace VinculosMetradoExcel
         VentanaRevision()
         {
             Title = "Revisión de metrados por grupos — MLINK";
-            Width = 540; Height = Math.Min(790, SystemParameters.WorkArea.Height);  MinWidth = 420; MinHeight = 520;
+            Width = 540; Height = Math.Min(900, SystemParameters.WorkArea.Height);  MinWidth = 420; MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = true;
             Tema.Llenar(Resources);
@@ -230,6 +235,24 @@ namespace VinculosMetradoExcel
             bAvisoOcultos.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
             bot.Children.Add(bAvisoOcultos);
 
+            // notas guardadas de la celda: encima de los botones, para que «Siguiente» no se mueva al cambiar su alto
+            var notas = new StackPanel();
+            var cabNotas = new DockPanel();
+            ckResolver.IsChecked = Vmx.Pref.ResolverNotasAlAprobar;
+            ckResolver.Checked += GuardarResolver; ckResolver.Unchecked += GuardarResolver;
+            void GuardarResolver(object s, RoutedEventArgs e) { Vmx.Pref.ResolverNotasAlAprobar = ckResolver.IsChecked == true; Vmx.Pref.Guardar(); }
+            DockPanel.SetDock(ckResolver, Dock.Right);
+            cabNotas.Children.Add(ckResolver); cabNotas.Children.Add(tNotas);
+            notas.Children.Add(cabNotas);
+            sNotas.Content = pNotas;
+            notas.Children.Add(sNotas);
+            bNotas.Child = notas;
+            bNotas.SetResourceReference(Border.BackgroundProperty, "Superficie");
+            bNotas.SetResourceReference(Border.BorderBrushProperty, "Borde");
+            bot.Children.Add(bNotas);
+            SizeChanged += (s, e) => sNotas.MaxHeight = Math.Max(70, Math.Min(260, ActualHeight * 0.18));
+            Activated += (s, e) => MostrarNotas();      // pudieron cambiar en el panel
+
             var nav = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 2, 0, 4) };
             nav.Children.Add(Btn("◀ Anterior", "Celda anterior de la lista", () => Mover(-1)));
             nav.Children.Add(Btn("◎ Ir (Excel/CAD)", "Lleva a la celda en Excel y encuadra sus objetos en AutoCAD (funciona también sobre la misma fila)", () => _ = IrACeldaElegida(true), true));
@@ -260,10 +283,10 @@ namespace VinculosMetradoExcel
                     e.Handled = true;
                     cargando = true; edComentario.Text = comentarioAntes; comentarioEditado = false; cargando = false;
                     ActivarEdicionNota(false);
-                    Pie("Edición de nota cancelada.");
+                    Pie("Edición del comentario cancelada.");
                 }
             };
-            bot.Children.Add(VistaNotas.ConHint(edComentario, "Doble clic o «✎ Editar nota» para agregar comentario…"));
+            bot.Children.Add(VistaNotas.ConHint(edComentario, "Doble clic o «✎ Editar comentario» para agregar comentario…"));
 
             var opts = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
             ckAvanzar.IsChecked = Vmx.Pref.AvanzarAlMarcar;
@@ -500,6 +523,74 @@ namespace VinculosMetradoExcel
             comentarioEditado = false;
             cargando = false;
             ActivarEdicionNota(false);
+            MostrarNotas();
+        }
+
+        string notasVistas;
+
+        /// <summary>Notas de las celdas elegidas. No toca el comentario, que puede estar a medio escribir.</summary>
+        void MostrarNotas()
+        {
+            var l = Elegidos();
+            var n = new List<(string et, string clave, EntradaNota e)>();
+            try { if (lv != null) foreach (var it in l) n.AddRange(lv.NotasDeCelda(ClaveBase(it.Id)).Select(x => (it.Etiqueta, x.clave, x.e))); }
+            catch (InvalidOperationException) { return; }      // Excel las estaba cambiando: se vuelve a mostrar al terminar
+            var firma = string.Join("|", l.Select(x => x.Id)) + "#" + string.Join("|", n.Select(x => x.clave + x.e.Id + x.e.Resuelta + x.e.Tipo + x.e.Titulo + x.e.Texto));
+            if (firma == notasVistas) return;
+            notasVistas = firma;
+            int abiertas = n.Count(x => x.e.PorResolver);
+            tNotas.Text = l.Count == 0 ? "Notas" : n.Count == 0 ? (l.Count == 1 ? "Sin notas en esta celda" : "Sin notas en estas celdas")
+                : (l.Count == 1 ? "Notas de " + l[0].Etiqueta : "Notas de " + l.Count + " celdas") + " · " + n.Count + (abiertas > 0 ? " · " + abiertas + (abiertas == 1 ? " abierta" : " abiertas") : " · ninguna abierta");
+            pNotas.Children.Clear();
+            foreach (var (et, clave, e) in n.Take(30)) pNotas.Children.Add(Nota(l.Count > 1 ? et : "", clave, e));
+            if (n.Count > 30) pNotas.Children.Add(new TextBlock { Text = "Y " + (n.Count - 30) + " más.", FontSize = 11.5, Margin = new Thickness(0, 6, 0, 0) });
+            sNotas.ScrollToTop();
+            // el espacio de notas cambia de alto: la fila elegida debe seguir a la vista
+            if (lista.SelectedItem != null) Dispatcher.InvokeAsync(() => { if (lista.SelectedItem != null) lista.ScrollIntoView(lista.SelectedItem); }, DispatcherPriority.Background);
+        }
+
+        UIElement Nota(string et, string clave, EntradaNota e)
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var cab = new DockPanel();
+            if (e.PorResolver || e.Resuelta)
+            {
+                var b = Btn(e.Resuelta ? "↺ Reabrir" : "✓ Resolver", e.Resuelta ? "Vuelve a dejar la nota abierta" : "Da la nota por resuelta sin cambiar el estado de la celda", () => _ = CambiarResuelta(clave, e));
+                b.Padding = new Thickness(6, 1, 6, 1); b.FontSize = 11.5;
+                DockPanel.SetDock(b, Dock.Right);
+                cab.Children.Add(b);
+            }
+            var (fondo, marca) = TarjetaNota.Estilo(e);
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+                Background = (Brush)new BrushConverter().ConvertFromString(fondo),
+                Child = new TextBlock { Text = marca + e.Tipo, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Black },
+            };
+            DockPanel.SetDock(chip, Dock.Left);
+            cab.Children.Add(chip);
+            cab.Children.Add(new TextBlock { Text = (et.Length > 0 ? et + " · " : "") + e.Titulo, ToolTip = e.Titulo, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            sp.Children.Add(cab);
+            var meta = new TextBlock { Text = e.Fecha.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + (e.Autor.Length > 0 ? " · " + e.Autor : "") + (e.Resuelta ? " · resuelta" : ""), FontSize = 11, Margin = new Thickness(0, 1, 0, 2) };
+            meta.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            sp.Children.Add(meta);
+            if (e.Texto.Trim() != e.Titulo.Trim()) sp.Children.Add(Markdown.Render(e.Texto, 12));
+            return sp;
+        }
+
+        async Task CambiarResuelta(string clave, EntradaNota e)
+        {
+            var libro = lv; bool nueva = !e.Resuelta;
+            if (libro == null) return;
+            try
+            {
+                bool ok = false;
+                await Vmx.EnMacro(() => ok = libro.CambiarEntrada(clave, e.Id, e.Titulo, e.Tipo, e.Texto, nueva));
+                Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
+                MostrarNotas();
+                Pie(!ok ? "Esa nota ya no existe." : nueva ? "Nota resuelta. El estado de la celda no cambió." : "Nota reabierta.");
+            }
+            catch (Exception ex) { Registro.Log("VentanaRevision.CambiarResuelta: " + ex); Pie("⚠ No se pudo cambiar la nota: " + ex.Message); }
         }
 
         void ActivarEdicionNota(bool editar)
@@ -511,16 +602,16 @@ namespace VinculosMetradoExcel
             if (editar)
             {
                 edComentario.SetResourceReference(BorderBrushProperty, "Acento");
-                bEditarNota.Content = "✔ Guardar nota";
+                bEditarNota.Content = "✔ Guardar comentario";
                 bEditarNota.SetResourceReference(StyleProperty, "Primario");
                 edComentario.Focus();
                 edComentario.CaretIndex = edComentario.Text.Length;
-                Pie("Editando nota · Ctrl+Enter o «✔ Guardar nota» para guardar · Esc para cancelar.");
+                Pie("Editando comentario · Ctrl+Enter o «✔ Guardar comentario» para guardar · Esc para cancelar.");
             }
             else
             {
                 edComentario.SetResourceReference(BorderBrushProperty, "Borde");
-                bEditarNota.Content = "✎ Editar nota";
+                bEditarNota.Content = "✎ Editar comentario";
                 bEditarNota.ClearValue(StyleProperty);
             }
         }
@@ -692,6 +783,8 @@ namespace VinculosMetradoExcel
             if (accion == "Solocomentario" && !comentarioEditado) { Pie("Escribe primero el comentario."); return; }
             bool pintar = ckPintar.IsChecked == true;
             bool guardarNota = ckNotaVmt.IsChecked == true;
+            bool resolver = ckResolver.IsChecked == true;
+            int resueltas = 0;
             string com = comentarioEditado ? edComentario.Text.Trim() : null;
             var wb = lv.Wb;
             var libro = lv;
@@ -741,6 +834,8 @@ namespace VinculosMetradoExcel
                                         : accion == EstadoRevisionMetrado.Supuesto ? TiposNota.Supuesto : TiposNota.Revision;
                         libro.AgregarNota(it.Id, "Revisión (" + (string.IsNullOrEmpty(it.Estado) ? "Nota" : it.Estado) + ")", tipoNota, com, Environment.UserName);
                     }
+                    // la revisión queda cerrada (Aprobada o No aplica): también sus notas
+                    if (resolver && accion != "Quitar" && accion != "Solocomentario" && !it.PendienteRevision) resueltas += libro.ResolverNotas(ClaveBase(it.Id));
                 }
                 grp.Actualizado = DateTime.Now;
                 libro.Guardar();
@@ -750,7 +845,7 @@ namespace VinculosMetradoExcel
             ActualizarResumenYLista();
             bool avanzar = ckAvanzar.IsChecked == true && accion != "Solocomentario" && accion != "Quitar" && grupo == grp;
             var sigue = avanzar ? Avanzar(antes, new HashSet<string>(l.Select(x => x.Id))) : "";
-            Pie((l.Count == 1 ? l[0].Etiqueta + " actualizada" : l.Count + " celdas actualizadas") + " en «" + grp.Nombre + "»." + sigue);
+            Pie((l.Count == 1 ? l[0].Etiqueta + " actualizada" : l.Count + " celdas actualizadas") + " en «" + grp.Nombre + "»." + (resueltas == 0 ? "" : resueltas == 1 ? " Su nota quedó resuelta." : " " + resueltas + " notas resueltas.") + sigue);
         }
 
         async Task CrearDesdePartida()

@@ -354,6 +354,19 @@ namespace VinculosMetradoExcel
             return true;
         }
 
+        /// <summary>Notas de una celda y de sus números (F350, F350.1, F350.2…), de la más reciente a la más antigua.</summary>
+        public List<(string clave, EntradaNota e)> NotasDeCelda(string claveBase) =>
+            Internos.Notas.Where(kv => string.Equals(VentanaRevision.ClaveBase(kv.Key), claveBase, StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(kv => kv.Value.Entradas.Select(e => (kv.Key, e))).OrderByDescending(x => x.e.Fecha).ToList();
+
+        /// <summary>Da por resueltas las notas abiertas de la celda. Devuelve cuántas. No guarda: lo hace quien llama.</summary>
+        public int ResolverNotas(string claveBase)
+        {
+            var l = NotasDeCelda(claveBase).Where(x => x.e.PorResolver).ToList();
+            foreach (var (_, e) in l) e.Resuelta = true;
+            return l.Count;
+        }
+
         public bool BorrarEntrada(string clave, string id)
         {
             var n = Nota(clave);

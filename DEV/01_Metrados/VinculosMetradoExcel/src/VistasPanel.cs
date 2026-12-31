@@ -336,7 +336,7 @@ namespace VinculosMetradoExcel
         public void Resolver(FilaNota f)
         {
             var libro = lv; var k = f.Clave; var e = f.E; bool nueva = !e.Resuelta;
-            Ejecutar(() => libro.CambiarEntrada(k, e.Id, e.Titulo, e.Tipo, e.Texto, nueva), nueva ? "Pendiente marcado como resuelto." : "Pendiente reabierto.");
+            Ejecutar(() => libro.CambiarEntrada(k, e.Id, e.Titulo, e.Tipo, e.Texto, nueva), nueva ? "Nota marcada como resuelta." : "Nota reabierta.");
         }
 
         public void Borrar(FilaNota f)
@@ -386,13 +386,14 @@ namespace VinculosMetradoExcel
             DataContextChanged += (a, b) => { f = DataContext as FilaNota; Construir(); };
         }
 
-        static (string fondo, string marca) Estilo(EntradaNota e)
+        internal static (string fondo, string marca) Estilo(EntradaNota e)
         {
+            if (e.Resuelta) return ("#B6E3B0", "✓ ");
             switch (e.Tipo)
             {
                 case TiposNota.Revision: return ("#A9CCF4", "");
                 case TiposNota.Supuesto: return ("#D9C8F0", "");
-                case TiposNota.Pendiente: return (e.Resuelta ? "#B6E3B0" : "#FFD79A", e.Resuelta ? "✓ " : "⚑ ");
+                case TiposNota.Pendiente: return ("#FFD79A", "⚑ ");
                 case TiposNota.Referencia: return ("#A8E0D8", "");
                 case TiposNota.Medicion: return ("#B6E3B0", "");
                 default: return ("#D5DAE0", "");
@@ -459,7 +460,7 @@ namespace VinculosMetradoExcel
                     acc.Children.Add(VistaNotas.Btn("✎ Editar", "Edita la nota (también doble clic sobre el texto)", () => { f.Dueno.Editar(f); Construir(); }));
                     acc.Children.Add(VistaNotas.Btn("⤢ Ampliar", "Abre editor amplio con vista previa dividida", () => f.Dueno.Ampliar(f)));
                     acc.Children.Add(VistaNotas.Btn("Copiar", "Copia el texto Markdown al portapapeles", () => { try { Clipboard.SetText(e.Texto ?? ""); f.Dueno.Estado("Nota copiada al portapapeles."); } catch { } }));
-                    if (e.Tipo == TiposNota.Pendiente) acc.Children.Add(VistaNotas.Btn(e.Resuelta ? "↺ Reabrir" : "✓ Resuelta", "Marca el pendiente como resuelto", () => f.Dueno.Resolver(f)));
+                    if (e.Tipo == TiposNota.Pendiente || e.Resuelta) acc.Children.Add(VistaNotas.Btn(e.Resuelta ? "↺ Reabrir" : "✓ Resuelta", e.Resuelta ? "Vuelve a dejar la nota abierta" : "Marca el pendiente como resuelto", () => f.Dueno.Resolver(f)));
                     if (f.Dueno.VariasCeldas) acc.Children.Add(VistaNotas.Btn("Ir a la celda", "Selecciona la celda de esta nota en la hoja", () => f.Dueno.IrALaCelda(f)));
                     acc.Children.Add(VistaNotas.Btn("Borrar", null, () => f.Dueno.Borrar(f)));
                     cuerpo.Children.Add(acc);

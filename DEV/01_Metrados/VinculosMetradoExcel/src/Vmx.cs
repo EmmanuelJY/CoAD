@@ -45,6 +45,8 @@ namespace VinculosMetradoExcel
         public string ColorGuiaVisual { get; set; } = "violeta";
         /// <summary>Revisión celdas: al poner un estado, elegir la celda siguiente de la lista.</summary>
         public bool AvanzarAlMarcar { get; set; } = true;
+        /// <summary>Revisión celdas: al dejar una celda Aprobada o No aplica, dar por resueltas también sus notas.</summary>
+        public bool ResolverNotasAlAprobar { get; set; } = true;
         /// <summary>Revisión celdas: orden de la lista (MotorRevision.Ordenes) y si va al revés.</summary>
         public string OrdenRevision { get; set; } = MotorRevision.OrdenGrupo;
         public bool OrdenRevisionAlReves { get; set; } = false;
@@ -89,7 +91,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.7.9";
+        public const string Version = "0.7.10";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();

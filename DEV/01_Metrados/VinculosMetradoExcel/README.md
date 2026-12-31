@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.7.9: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.7.10: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.7.10:** **Revisión celdas** muestra las notas de la celda elegida. Con la casilla «Resolver la nota al aprobar» (activa al inicio, se recuerda), marcar la celda Aprobada o No aplica da también por resueltas sus notas abiertas; las de Referencia y Medición no se tocan. Cada nota tiene además **Resolver** / **Reabrir**. El texto propio de la revisión pasa a llamarse «comentario» en los botones. No cambia el conector de AutoCAD (0.7.4).
 
 > **0.7.9:** correcciones de una inspección del código. Las celdas de **Revisión celdas** siguen a su fila al insertar, borrar o mover filas; si se borra la suya quedan como «(borrada)». No se escribe un valor medido en otro dibujo, ni en una celda que cambió desde que se analizó, ni sobre un cálculo con referencias. Cerrar guardando y **Guardar como** conservan lo último leído. Si los datos del libro no se pueden leer, se guarda una copia en `%APPDATA%\VinculosMetrado\rescatados`. Con varios AutoCAD abiertos se conecta al que tiene el dibujo del libro. No cambia el conector de AutoCAD (0.7.4).
 
@@ -106,6 +108,7 @@ Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cu
 - **Buscar en:** Todo, Celda, Elemento o Comentario. En Celda valen `F350`, `F` (columna), `350` (fila), `F350:L360`, `F:H`, `350:360` y varias separadas por coma o espacio.
 - **Con comentario / Sin comentario** se suma a los demás filtros.
 - **Fila actual:** la fila elegida queda resaltada, también cuando la ventana pierde el foco. Si pasas a otra celda u otra hoja en Excel, se suelta, y **Siguiente ▶** continúa desde donde estabas. Con una nota a medio escribir la fila se conserva.
+- **Notas de la celda:** entre la lista y los botones salen las notas guardadas de la celda elegida (también las de sus números `.1`, `.2`…), de la más reciente a la más antigua. **Resolver la nota al aprobar:** al marcar Aprobada o No aplica resuelve también sus notas abiertas (Pendiente, Supuesto, Revisión y Observación); sin la casilla, la nota queda como estaba. Cambiar después el estado no reabre la nota: para eso está **Reabrir**.
 - La casilla de avanzar y el orden se recuerdan entre sesiones.
 
 ### Ventana Procesar objetos

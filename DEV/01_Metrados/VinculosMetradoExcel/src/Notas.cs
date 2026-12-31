@@ -28,6 +28,9 @@ namespace VinculosMetradoExcel
 
         public static string NuevoId() => Guid.NewGuid().ToString("N").Substring(0, 8);
 
+        /// <summary>Se puede dar por resuelta con su revisión. Una referencia o una medición es un registro: no hay nada que resolver.</summary>
+        public bool PorResolver => !Resuelta && Tipo != TiposNota.Referencia && Tipo != TiposNota.Medicion;
+
         public bool PendienteAbierta => Tipo == TiposNota.Pendiente && !Resuelta;
 
         /// <summary>Título corto: el escrito o, si falta, la primera línea del texto.</summary>
