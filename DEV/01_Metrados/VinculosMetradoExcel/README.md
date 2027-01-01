@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.2: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.3: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.3:** la ventana **Revisión** se parece más a la 0.7: la lista tiene filas chatas de una línea (celda · columna — elemento «última nota» y valor). La vista **compacta** conserva todos los filtros y botones de la completa, con todo un poco más chico. Al editar una nota en la compacta se ve el formato en vivo, sin barra de herramientas. Se quita de la ventana la casilla **Pintar la celda en Excel** (sigue en Configuración › Revisión). No cambia el conector de AutoCAD (0.7.4).
 
 > **0.8.2:** la ventana **Revisión** junta lista, estados y notas en las dos vistas. La **compacta** vuelve a mostrar la lista de revisión (arriba, con filtro y búsqueda) y la celda elegida abajo; un divisor arrastrable reparte el alto. En las dos vistas hay una **nota rápida** siempre visible (Enter guarda) y la nota más reciente de la celda se abre sola al entrar; **＋ Con formato** pasa lo escrito al editor completo. No cambia el conector de AutoCAD (0.7.4).
 
@@ -126,11 +128,12 @@ La revisión aprueba o no el **valor** de la celda. Una partida queda **Completa
 - **Detalle**, en la misma ventana: valor, otras apariciones en grupos, quién la marcó, los seis botones de estado y las notas de la celda.
 - **Notas**, como en la pestaña Notas: una fila con el título por nota; clic la despliega y doble clic en el texto la edita ahí mismo (Markdown en vivo y propiedades). Al entrar a una celda se abre sola su nota más reciente.
 - **Nota rápida**, en las dos vistas: se escribe en la caja de arriba y se guarda con Enter (Mayús+Enter agrega una línea; si hay varias, la primera es el título). **＋ Con formato** lleva lo escrito al editor completo con categoría y propiedades.
-- **Vista compacta** (botón **⤡ Compacta**): ventana angosta con la lista de revisión arriba (filtro y búsqueda) y la celda abajo, con sus estados y notas. El divisor entre las dos se arrastra. Al editar una nota hay solo título y texto. **⤢** vuelve a la vista completa. Se recuerda.
+- **Lista:** una fila chata por celda, como en la 0.7: ícono de estado, celda · columna — elemento, «última nota» y valor.
+- **Vista compacta** (botón **⤡ Compacta**): ventana angosta con la lista de revisión arriba, con los mismos filtros, orden y botones que la completa, y la celda abajo con sus estados y notas; todo un poco más chico. El divisor entre las dos se arrastra. Al editar una nota hay solo título y texto, con el formato en vivo y sin barra. **⤢** vuelve a la vista completa. Se recuerda.
 - En la vista completa también se arrastra el divisor entre la lista y el detalle.
 - **Teclas:** 1 Observada, 2 Error, 3 Aprobada, 4 No aplica, 5 Corregida, 0 Por verificar, N nota nueva.
 - **⋯ Grupos:** crear desde la partida activa o desde la selección de Excel, grupo vacío, grupo que reúne otros, renombrar, editar los grupos reunidos, quitar celdas, exportar CSV (con estado y última nota) y borrar.
-- **Pasar a la siguiente al marcar**, **Pintar la celda en Excel** y **Encuadrar en AutoCAD** se recuerdan. **Por verificar** devuelve a la celda el color que tenía.
+- **Pasar a la siguiente al marcar** y **Encuadrar en AutoCAD** se recuerdan. Pintar la celda con el color de su estado se activa en Configuración › Revisión. **Por verificar** devuelve a la celda el color que tenía.
 - **Libros anteriores:** al abrirlos, Revisar pasa a Observada, Alerta a Observada con error, y Directo o Supuesto quedan sin marca (se les quita el azul o naranja); los comentarios pasan a notas.
 
 ### Ventana Rangos de partida
@@ -301,6 +304,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.8.3**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas revisadas en pantalla.
+
 **0.8.2**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas completa y compacta revisadas en pantalla.
 
 **0.8.1**, 2027-01-01, con libros ficticios en un Excel aparte: `tests/Probar-Revision.ps1` 17/17 (suma Corregida a mano y una observada sin nota), `Probar-Datos.ps1` 5/5, `Probar-Secciones.ps1` 20/20 y núcleo 231/231. Vistas completa y compacta de la ventana Revisión revisadas en pantalla.
@@ -399,6 +404,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.3 | 2027-01-01 | Ventana Revisión: filas chatas de una línea como la 0.7; la compacta conserva todos los filtros y botones, más chicos; editor de notas con formato en vivo en la compacta; se quita la casilla Pintar la celda de la ventana. |
 | 0.8.2 | 2027-01-01 | Ventana Revisión: la vista compacta muestra la lista de revisión con la celda debajo (divisor arrastrable, también en la completa); nota rápida en las dos vistas; la última nota se abre sola al entrar a la celda. |
 | 0.8.1 | 2027-01-01 | Se retira el sistema de reglas por criterio, el sustento, la pestaña Revisión del panel y las propiedades «Plano o lámina» y «Consultar a». Notas opcionales. Ventana Revisión con seis botones de estado, notas desplegables como en la pestaña Notas y vista compacta. El estado se pone sobre el valor actual de la celda. |
 | 0.8.0 | 2027-01-01 | Estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con sustento aparte y un solo estado por celda; solo notas, con propiedades y editor de Markdown en vivo; ventana Revisión rehecha; pestaña Revisión en el panel; ventana Rangos de partida (`VMX.RANGOS`); criterios de regla en pausa; cinta por grupos. `vmt_revision_grupos` y `vmt_revision_marcar` usan los estados nuevos. |

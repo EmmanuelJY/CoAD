@@ -105,7 +105,6 @@ namespace VinculosMetradoExcel
         readonly ListBox lista = new ListBox { SelectionMode = SelectionMode.Extended, HorizontalContentAlignment = HorizontalAlignment.Stretch, BorderThickness = new Thickness(0) };
         readonly TextBlock tLista = new TextBlock { FontSize = 11.5, Margin = new Thickness(2, 6, 0, 0) };
         readonly CheckBox ckAvanzar = new CheckBox { Content = "Pasar a la siguiente al marcar", Margin = new Thickness(0, 0, 14, 0), ToolTip = "Al poner un estado, elige la celda siguiente de la lista (según el filtro y el orden)" };
-        readonly CheckBox ckPintar = new CheckBox { Content = "Pintar la celda en Excel", Margin = new Thickness(0, 0, 14, 0), ToolTip = "Pone en la celda el color de su estado (Observada amarillo, error rojo, Corregida azul, Aprobada verde, No aplica gris)" };
         readonly CheckBox ckCad = new CheckBox { Content = "Encuadrar en AutoCAD", ToolTip = "Si AutoCAD está conectado, encuadra los objetos de la celda al elegirla. Sin AutoCAD no pasa nada." };
         readonly CheckBox ckFijar = new CheckBox { Content = "Siempre visible", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), ToolTip = "Mantiene esta ventana por encima de Excel mientras recorres las celdas" };
         readonly ContentControl detalle = new ContentControl();
@@ -288,10 +287,8 @@ namespace VinculosMetradoExcel
             var opts = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             ckAvanzar.IsChecked = Vmx.Pref.AvanzarAlMarcar;
             ckAvanzar.Click += (s, e) => { Vmx.Pref.AvanzarAlMarcar = ckAvanzar.IsChecked == true; Vmx.Pref.Guardar(); };
-            ckPintar.IsChecked = Vmx.Pref.PintarRevision;
-            ckPintar.Click += (s, e) => { Vmx.Pref.PintarRevision = ckPintar.IsChecked == true; Vmx.Pref.Guardar(); };
             ckCad.IsChecked = LibroVmt.Cad.Conectado;
-            opts.Children.Add(ckAvanzar); opts.Children.Add(ckPintar); opts.Children.Add(ckCad);
+            opts.Children.Add(ckAvanzar); opts.Children.Add(ckCad);   // pintar la celda: en Configuración › Revisión
             DockPanel.SetDock(opts, Dock.Bottom);
             spD.Children.Add(opts);
             var spAv = new StackPanel();
@@ -338,9 +335,9 @@ namespace VinculosMetradoExcel
             cuerpo.Tag = clave;
             cuerpo.ColumnDefinitions.Clear(); cuerpo.RowDefinitions.Clear();
             // en la compacta la lista va arriba con menos filtros y márgenes
-            filtros2.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
-            navLista.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;   // en la compacta: clic en la lista o ↑ ↓
-            cbCampo.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
+            // la compacta tiene los mismos filtros, más angostos
+            cbVista.Width = compacta ? 112 : 150; cbCampo.Width = compacta ? 82 : 96;
+            cbOrden.Width = compacta ? 138 : 150; cbNotas.Width = compacta ? 130 : 134;
             spLista.Margin = compacta ? new Thickness(10, 8, 10, 2) : new Thickness(12, 10, 8, 8);
             spDet.Margin = compacta ? new Thickness(10, 2, 10, 8) : new Thickness(8, 10, 14, 8);
             if (lado)
@@ -380,6 +377,8 @@ namespace VinculosMetradoExcel
             cbGrupo.MinWidth = compacta ? 0 : 220; cbGrupo.Width = compacta ? 128 : double.NaN;
             ckFijar.Content = compacta ? "Fijar" : "Siempre visible";
             if (compacta) bModo.Content = "⤢";
+            // todo un poco más chico en la compacta, para que quepa como la 0.7
+            if (Content is FrameworkElement raizV) raizV.LayoutTransform = compacta ? new ScaleTransform(0.9, 0.9) : Transform.Identity;
             var area = SystemParameters.WorkArea;
             if (compacta)
             {
@@ -492,7 +491,7 @@ namespace VinculosMetradoExcel
             leyendoValores = true;
             ultimaLectura = DateTime.Now;
             List<string> cambios = null;
-            bool pintar = ckPintar.IsChecked == true;
+            bool pintar = Vmx.Pref.PintarRevision;
             try
             {
                 await Vmx.EnMacro(() =>
@@ -1007,16 +1006,19 @@ namespace VinculosMetradoExcel
             return ed;
         }
 
-        /// <summary>Vista compacta: título y texto (Markdown sin vista previa). Ctrl+Enter guarda, Esc cancela. La categoría y las propiedades no cambian.</summary>
+        /// <summary>Vista compacta: título y texto con el formato en vivo, sin barra ni propiedades. Ctrl+Enter guarda, Esc cancela. La categoría y las propiedades no cambian.</summary>
         static UIElement EditorSimple(BorradorNota b, Action<BorradorNota> guardar, Action cancelar, bool foco)
         {
             var sp = new StackPanel();
             var edT = new TextBox { Text = b.Titulo ?? "", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
-            var edX = new TextBox { Text = b.Texto ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var edX = new EditorVivo { BarraVisible = false, MinAlto = 70, MaxAlto = 260 };
+            edX.Texto = b.Texto ?? "";
             edT.TextChanged += (s, e) => b.Titulo = edT.Text;
-            edX.TextChanged += (s, e) => b.Texto = edX.Text;
+            edX.AlCambiar = t => b.Texto = t;
+            edX.AlGuardar = () => guardar(b);
+            edX.AlCancelar = cancelar;
             sp.Children.Add(VistaNotas.ConHint(edT, "Título (opcional)"));
-            sp.Children.Add(VistaNotas.ConHint(edX, "Texto de la nota…"));
+            sp.Children.Add(edX);
             var bp = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             bp.Children.Add(Btn("Guardar", "Guarda la nota (Ctrl+Enter)", () => guardar(b), true));
             bp.Children.Add(Btn("Cancelar", "Descarta los cambios (Esc)", cancelar));
@@ -1026,7 +1028,7 @@ namespace VinculosMetradoExcel
                 if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; guardar(b); }
                 else if (e.Key == Key.Escape) { e.Handled = true; cancelar(); }
             };
-            if (foco) edX.Loaded += (s, e) => { edX.Focus(); edX.CaretIndex = edX.Text.Length; };
+            if (foco) edX.Loaded += (s, e) => edX.Enfocar();
             return sp;
         }
 
@@ -1145,7 +1147,7 @@ namespace VinculosMetradoExcel
         {
             var l = Elegidos();
             if (lv == null || grupo == null || l.Count == 0) { Pie("Elige una o más celdas de la lista."); return; }
-            bool pintar = ckPintar.IsChecked == true;
+            bool pintar = Vmx.Pref.PintarRevision;
             var libro = lv; var grp = grupo;
             var antes = IdsEnLista();
             var partidaAntes = string.IsNullOrEmpty(grp.Partida) ? "" : EstadoPartida(grp.Partida);
@@ -1600,7 +1602,7 @@ namespace VinculosMetradoExcel
     {
         public FilaCeldaUi()
         {
-            Padding = new Thickness(6, 5, 8, 5);
+            Padding = new Thickness(4, 2, 6, 2);
             Background = Brushes.Transparent;
             DataContextChanged += (a, b) => Construir(DataContext as FilaRevision);
         }
@@ -1614,7 +1616,7 @@ namespace VinculosMetradoExcel
             var dp = new DockPanel();
             var ic = new TextBlock
             {
-                Text = EstadoCelda.Icono(vis), Width = 22, FontSize = 14, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
+                Text = EstadoCelda.Icono(vis), Width = 20, FontSize = 13, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(vis)), ToolTip = VentanaRevision.Explicacion(vis),
             };
             DockPanel.SetDock(ic, Dock.Left);
@@ -1627,22 +1629,17 @@ namespace VinculosMetradoExcel
                 DockPanel.SetDock(tv, Dock.Right);
                 dp.Children.Add(tv);
             }
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var l1 = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+            // una sola línea, como en la 0.7: celda · columna — elemento «última nota»
+            var l1 = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
             l1.Inlines.Add(new System.Windows.Documents.Run(it.Etiqueta) { FontWeight = FontWeights.SemiBold });
             var c2 = TryFindResource("Texto2") as Brush ?? Brushes.Gray;
-            if (!string.IsNullOrEmpty(it.Columna)) l1.Inlines.Add(new System.Windows.Documents.Run("  " + it.Columna) { Foreground = c2, FontSize = 11.5 });
-            sp.Children.Add(l1);
-            string l2 = f.Nota.Length > 0 ? "✎ " + f.Nota + (f.Notas > 1 ? "  (+" + (f.Notas - 1) + ")" : "") : it.Elemento;
-            if (!string.IsNullOrEmpty(l2))
-            {
-                var t2 = NotaUi.Texto(l2, 11.5, f.Nota.Length > 0 ? "Texto" : "Texto2");
-                t2.TextWrapping = TextWrapping.NoWrap; t2.TextTrimming = TextTrimming.CharacterEllipsis;
-                if (f.Nota.Length > 0) t2.FontStyle = FontStyles.Italic;
-                t2.ToolTip = f.Nota.Length > 0 ? it.Elemento + (string.IsNullOrEmpty(it.Elemento) ? "" : "\n") + "Última nota: " + f.Nota : null;
-                sp.Children.Add(t2);
-            }
-            dp.Children.Add(sp);
+            if (!string.IsNullOrEmpty(it.Columna)) l1.Inlines.Add(new System.Windows.Documents.Run(" · " + it.Columna) { Foreground = c2 });
+            if (!string.IsNullOrEmpty(it.Elemento)) l1.Inlines.Add(new System.Windows.Documents.Run(" — " + it.Elemento) { Foreground = c2 });
+            if (f.Nota.Length > 0)
+                l1.Inlines.Add(new System.Windows.Documents.Run("  «" + f.Nota + "»" + (f.Notas > 1 ? " (+" + (f.Notas - 1) + ")" : "")) { FontStyle = FontStyles.Italic });
+            l1.ToolTip = it.Etiqueta + (string.IsNullOrEmpty(it.Columna) ? "" : " · " + it.Columna) + (string.IsNullOrEmpty(it.Elemento) ? "" : "\n" + it.Elemento)
+                       + (f.Nota.Length > 0 ? "\nÚltima nota: " + f.Nota : "");
+            dp.Children.Add(l1);
             Child = dp;
         }
     }
