@@ -139,6 +139,11 @@ namespace VinculosMetradoExcel
         bool compacta = Vmx.Pref.RevisionCompacta;
         double anchoCompleto, altoCompleto;
         readonly Button bModo = new Button { Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0) };
+        readonly HashSet<string> celdasVistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // celdas a las que ya se abrió la última nota
+        StackPanel filtros2;
+        UniformGrid navLista;
+        DockPanel spLista, spDet;
+        readonly GridSplitter divisor = new GridSplitter { ShowsPreview = false, Background = Brushes.Transparent };
 
         VentanaRevision()
         {
@@ -235,20 +240,20 @@ namespace VinculosMetradoExcel
                 Vmx.Pref.Guardar(); Listar(); hueco = 0;
             };
 
-            var spL = new DockPanel { Margin = new Thickness(12, 10, 8, 8) };
+            var spL = spLista = new DockPanel { Margin = new Thickness(12, 10, 8, 8) };
             var filtros = new StackPanel();
             var f1 = new DockPanel();
             DockPanel.SetDock(cbVista, Dock.Left); DockPanel.SetDock(cbCampo, Dock.Left);
             hBuscar.Margin = new Thickness(6, 0, 0, 0);
             f1.Children.Add(cbVista); f1.Children.Add(cbCampo); f1.Children.Add(hBuscar);
             filtros.Children.Add(f1);
-            var f2 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            var f2 = filtros2 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             f2.Children.Add(cbOrden); f2.Children.Add(bSentido); f2.Children.Add(cbNotas);
             filtros.Children.Add(f2);
             DockPanel.SetDock(filtros, Dock.Top);
             spL.Children.Add(filtros);
 
-            var nav = new UniformGrid { Rows = 1, Margin = new Thickness(0, 6, 0, 0) };
+            var nav = navLista = new UniformGrid { Rows = 1, Margin = new Thickness(0, 6, 0, 0) };
             nav.Children.Add(Btn("◀  Anterior", "Celda anterior de la lista (↑)", () => Mover(-1)));
             nav.Children.Add(Btn("Siguiente  ▶", "Celda siguiente de la lista (↓)", () => Mover(1)));
             DockPanel.SetDock(nav, Dock.Bottom);
@@ -279,7 +284,7 @@ namespace VinculosMetradoExcel
             panelLista.Child = spL;
 
             // ---------------------------------------------------------- detalle (derecha)
-            var spD = new DockPanel { Margin = new Thickness(8, 10, 14, 8) };
+            var spD = spDet = new DockPanel { Margin = new Thickness(8, 10, 14, 8) };
             var opts = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             ckAvanzar.IsChecked = Vmx.Pref.AvanzarAlMarcar;
             ckAvanzar.Click += (s, e) => { Vmx.Pref.AvanzarAlMarcar = ckAvanzar.IsChecked == true; Vmx.Pref.Guardar(); };
@@ -306,6 +311,7 @@ namespace VinculosMetradoExcel
             panelDetalle.Child = spD;
 
             cuerpo.Children.Add(panelLista);
+            cuerpo.Children.Add(divisor);
             cuerpo.Children.Add(panelDetalle);
             raiz.Children.Add(cuerpo);
             Content = raiz;
@@ -323,38 +329,51 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Lista y detalle lado a lado; en una ventana angosta, uno debajo del otro.</summary>
+        /// <summary>Lista y detalle lado a lado en una ventana ancha; uno sobre otro en la compacta o angosta. El divisor se arrastra.</summary>
         void Acomodar()
         {
-            panelLista.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
-            if (compacta)
-            {
-                cuerpo.ColumnDefinitions.Clear(); cuerpo.RowDefinitions.Clear();
-                Grid.SetColumn(panelDetalle, 0); Grid.SetRow(panelDetalle, 0);
-                return;
-            }
-            bool ancho = ActualWidth <= 0 ? Width >= 780 : ActualWidth >= 780;
+            bool lado = !compacta && (ActualWidth <= 0 ? Width >= 780 : ActualWidth >= 780);
+            var clave = compacta ? "c" : lado ? "h" : "v";
+            if ((string)cuerpo.Tag == clave) return;          // no perder lo que el usuario arrastró
+            cuerpo.Tag = clave;
             cuerpo.ColumnDefinitions.Clear(); cuerpo.RowDefinitions.Clear();
-            if (ancho)
+            // en la compacta la lista va arriba con menos filtros y márgenes
+            filtros2.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
+            navLista.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;   // en la compacta: clic en la lista o ↑ ↓
+            cbCampo.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
+            spLista.Margin = compacta ? new Thickness(10, 8, 10, 2) : new Thickness(12, 10, 8, 8);
+            spDet.Margin = compacta ? new Thickness(10, 2, 10, 8) : new Thickness(8, 10, 14, 8);
+            if (lado)
             {
-                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.92, GridUnitType.Star), MinWidth = 320 });
-                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.08, GridUnitType.Star), MinWidth = 360 });
+                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.85, GridUnitType.Star), MinWidth = 300 });
+                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star), MinWidth = 380 });
                 Grid.SetColumn(panelLista, 0); Grid.SetRow(panelLista, 0);
-                Grid.SetColumn(panelDetalle, 1); Grid.SetRow(panelDetalle, 0);
+                Grid.SetColumn(divisor, 1); Grid.SetRow(divisor, 0);
+                Grid.SetColumn(panelDetalle, 2); Grid.SetRow(panelDetalle, 0);
+                divisor.Width = 6; divisor.Height = double.NaN;
+                divisor.ResizeDirection = GridResizeDirection.Columns; divisor.HorizontalAlignment = HorizontalAlignment.Stretch; divisor.VerticalAlignment = VerticalAlignment.Stretch;
+                divisor.Cursor = Cursors.SizeWE;
             }
             else
             {
-                cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.9, GridUnitType.Star), MinHeight = 200 });
-                cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.1, GridUnitType.Star), MinHeight = 240 });
+                cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(compacta ? 0.75 : 0.9, GridUnitType.Star), MinHeight = 150 });
+                cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(6) });
+                cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(compacta ? 1.25 : 1.1, GridUnitType.Star), MinHeight = 220 });
                 Grid.SetColumn(panelLista, 0); Grid.SetRow(panelLista, 0);
-                Grid.SetColumn(panelDetalle, 0); Grid.SetRow(panelDetalle, 1);
+                Grid.SetColumn(divisor, 0); Grid.SetRow(divisor, 1);
+                Grid.SetColumn(panelDetalle, 0); Grid.SetRow(panelDetalle, 2);
+                divisor.Height = 6; divisor.Width = double.NaN;
+                divisor.ResizeDirection = GridResizeDirection.Rows; divisor.HorizontalAlignment = HorizontalAlignment.Stretch; divisor.VerticalAlignment = VerticalAlignment.Stretch;
+                divisor.Cursor = Cursors.SizeNS;
             }
         }
 
-        /// <summary>Completa: lista y detalle. Compacta: una celda a la vez, con ◀ ▶, los estados y notas rápidas.</summary>
+        /// <summary>Completa: lista y detalle lado a lado, con todos los filtros y el resumen. Compacta: ventana angosta con la lista arriba y el detalle abajo.</summary>
         void AplicarModo()
         {
             bModo.Content = compacta ? "⤢  Completa" : "⤡  Compacta";
-            bModo.ToolTip = compacta ? "Volver a la vista completa: lista, filtros y detalle" : "Vista compacta: una celda a la vez, con sus estados y notas rápidas";
+            bModo.ToolTip = compacta ? "Volver a la vista completa: lista, filtros y detalle" : "Vista compacta: ventana angosta con la lista arriba y la celda (estados y notas) abajo";
             pResumen.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
             // cabecera angosta: el grupo se achica, el libro se oculta y los botones se acortan
             tLibro.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
@@ -685,33 +704,9 @@ namespace VinculosMetradoExcel
                   : VerCelda(it);
             }
             catch (InvalidOperationException) { return; }      // Excel cambiaba las notas: se vuelve a mostrar al terminar
-            if (compacta && lv != null && grupo != null)
-            {
-                var sp = new StackPanel();
-                sp.Children.Add(NavCompacta());
-                sp.Children.Add(c);
-                c = sp;
-            }
             detalle.Content = c;
             var id = it?.Id ?? "";
             if (id != celdaMostrada) { celdaMostrada = id; sDetalle.ScrollToTop(); }
-        }
-
-        /// <summary>Vista compacta: ◀ posición ▶ sobre el detalle.</summary>
-        UIElement NavCompacta()
-        {
-            var dp = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            var bA = Btn("◀", "Celda anterior (↑)", () => Mover(-1)); bA.Padding = new Thickness(12, 4, 12, 4);
-            var bS = Btn("▶", "Celda siguiente (↓)", () => Mover(1), true); bS.Padding = new Thickness(12, 4, 12, 4); bS.Margin = new Thickness(0);
-            DockPanel.SetDock(bA, Dock.Left); DockPanel.SetDock(bS, Dock.Right);
-            dp.Children.Add(bA); dp.Children.Add(bS);
-            var n = (lista.ItemsSource as List<FilaRevision>)?.Count ?? 0;
-            var vista = cbVista.SelectedItem as string ?? "";
-            var t = NotaUi.Texto((vista.Length > 0 ? vista + " · " : "") + (lista.SelectedIndex >= 0 && lista.SelectedItems.Count == 1 ? (lista.SelectedIndex + 1) + " de " + n : n + (n == 1 ? " celda" : " celdas")), 12, "Texto2");
-            t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; t.TextAlignment = TextAlignment.Center;
-            t.ToolTip = "La vista y los filtros se cambian en la vista completa";
-            dp.Children.Add(t);
-            return dp;
         }
 
         UIElement Vacio(string s)
@@ -743,7 +738,6 @@ namespace VinculosMetradoExcel
             var n = (lista.ItemsSource as List<FilaRevision>)?.Count ?? 0;
             sp.Children.Add(NotaUi.Texto(n == 0 ? "Ninguna celda cumple el filtro" : "Elige una celda de la lista", 16, "Texto", FontWeights.SemiBold));
             var t = NotaUi.Texto(n == 0 ? "Cambia el filtro (arriba de la lista) o elige «Todas»."
-                : compacta ? "Pulsa ▶ para empezar. La celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos."
                 : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 0 Por verificar · N nota nueva.", 12.5, "Texto2");
             t.Margin = new Thickness(0, 6, 0, 0);
             sp.Children.Add(t);
@@ -817,7 +811,7 @@ namespace VinculosMetradoExcel
                 var otros = lv.Internos.GruposRevision.Where(g => g != grupo && g.Items.Any(x => string.Equals(x.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
                 if (otros.Count > 0) sp.Children.Add(NotaUi.Propiedad("⊕", "También en", NotaUi.Texto(string.Join(", ", otros), 12), ancho));
             }
-            if (it.Fecha.HasValue && it.Estado.Length > 0)
+            if (it.Fecha.HasValue && it.Estado.Length > 0 && !compacta)
                 sp.Children.Add(NotaUi.Propiedad("◷", "Marcada", NotaUi.Texto(NotaUi.Fecha(it.Fecha.Value) + (it.Autor.Length > 0 ? " · " + it.Autor : ""), 12), ancho));
 
             sp.Children.Add(NotaUi.Separador(12, 10));
@@ -884,18 +878,20 @@ namespace VinculosMetradoExcel
             var llaveNueva = "+|" + kb;
             bool hayNueva = borradores.ContainsKey(llaveNueva);
             var cn = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            if (!hayNueva && !compacta)
+            if (!hayNueva)
             {
-                var bN = Btn("＋ Nueva nota", "Escribe una nota en esta celda (tecla N)", NuevaNota, true);
+                var bN = NotaUi.Boton(compacta ? "＋ Con formato" : "＋ Con formato y propiedades", "Abre el editor completo (Markdown en vivo, categoría y propiedades) con lo que hayas escrito abajo", EditorCompleto, false, true);
                 bN.Margin = new Thickness(0);
                 DockPanel.SetDock(bN, Dock.Right);
                 cn.Children.Add(bN);
             }
+            // al entrar por primera vez a una celda se abre su nota más reciente, para leerla sin clics
+            if (notas.Count > 0 && celdasVistas.Add(kb)) notasAbiertas.Add(notas[0].clave + "|" + notas[0].e.Id);
             cn.Children.Add(NotaUi.Texto(notas.Count == 0 ? "Notas" : "Notas · " + notas.Count, 14, "Texto", FontWeights.SemiBold));
             sp.Children.Add(cn);
 
-            if (compacta) sp.Children.Add(NotaRapida(it));
-            else if (hayNueva)
+            if (!hayNueva) sp.Children.Add(NotaRapida(it));
+            else
             {
                 var (_, clave, b) = borradores[llaveNueva];
                 var marco = Tarjeta();
@@ -1050,18 +1046,30 @@ namespace VinculosMetradoExcel
                 if (b.Texto.Length == 0) b.Texto = b.Titulo;
                 _ = GuardarNota(it, "", "", it.Id, b);
             };
-            var h = VistaNotas.ConHint(caja, "Escribe una nota y pulsa Enter…");
+            var h = VistaNotas.ConHint(caja, "Escribe una nota y pulsa Enter (Mayús+Enter: otra línea)…");
             h.Margin = new Thickness(0, 0, 0, 8);
             return h;
         }
 
+        /// <summary>Tecla N: escribir en la nota rápida de la celda.</summary>
         void NuevaNota()
         {
+            if (Elegidos().Count != 1) { Pie("Elige una sola celda para escribir una nota."); return; }
+            if (rapida != null && rapida.IsVisible) rapida.Focus(); else EditorCompleto();
+        }
+
+        /// <summary>Pasa lo escrito en la nota rápida al editor completo (Markdown en vivo, categoría y propiedades).</summary>
+        void EditorCompleto()
+        {
             var l = Elegidos();
-            if (l.Count != 1) { Pie("Elige una sola celda para escribir una nota."); return; }
-            if (compacta) { rapida?.Focus(); return; }
+            if (l.Count != 1) return;
             var llave = "+|" + ClaveBase(l[0].Id);
-            if (!borradores.ContainsKey(llave)) borradores[llave] = ("", l[0].Id, new BorradorNota { Tipo = TiposNota.Observacion });
+            var txt = (rapida?.Text ?? "").Trim();
+            if (!borradores.ContainsKey(llave))
+            {
+                var lineas = txt.Split('\n');
+                borradores[llave] = ("", l[0].Id, new BorradorNota { Tipo = TiposNota.Observacion, Titulo = lineas.Length > 1 ? lineas[0].Trim() : "", Texto = lineas.Length > 1 ? string.Join("\n", lineas.Skip(1)).Trim() : txt });
+            }
             enfocar = llave;
             Detalle();
         }
@@ -1088,7 +1096,7 @@ namespace VinculosMetradoExcel
             Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             Listar();
             Detalle();
-            if (compacta && id.Length == 0) rapida?.Focus();
+            if (id.Length == 0 && llave.Length == 0) rapida?.Focus();        // seguir escribiendo notas rápidas
             Pie(!ok ? "Esa nota ya no existe." : id.Length == 0 ? "Nota guardada en " + it.Etiqueta + "." : "Nota actualizada.");
         }
 

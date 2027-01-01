@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.1: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.2: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.2:** la ventana **Revisión** junta lista, estados y notas en las dos vistas. La **compacta** vuelve a mostrar la lista de revisión (arriba, con filtro y búsqueda) y la celda elegida abajo; un divisor arrastrable reparte el alto. En las dos vistas hay una **nota rápida** siempre visible (Enter guarda) y la nota más reciente de la celda se abre sola al entrar; **＋ Con formato** pasa lo escrito al editor completo. No cambia el conector de AutoCAD (0.7.4).
 
 > **0.8.1:** la revisión se simplifica. Se retira el **sistema de reglas por criterio** (la variabilidad de los planos no da propiedades repetibles): los objetos de cada celda se eligen a mano, y se quitan **Proponer**, **Confirmar regla**, **Escribir confirmadas**, la opción de Configuración y las herramientas MCP `vmt_regla_poner`, `vmt_proponer` y `vmt_confirmar`. El **estado de la celda** es lo que cuenta: se quita el sustento (Directo, Supuesto), la categoría de nota Supuesto y las propiedades «Plano o lámina» y «Consultar a». Las notas son opcionales: una observada ya no pide nota. Se retira la pestaña **Revisión** del panel. La ventana **Revisión** tiene seis botones de estado (Por verificar, Observada, Error, Corregida, Aprobada, No aplica), notas como en la pestaña Notas (una fila por nota, clic la despliega, doble clic la edita) y una **vista compacta** con una celda a la vez y notas rápidas. El Índice y «Partida y avance» muestran las celdas revisadas. No cambia el conector de AutoCAD (0.7.4).
 
@@ -122,8 +124,10 @@ La revisión aprueba o no el **valor** de la celda. Una partida queda **Completa
 - **Arriba:** grupo, menú **⋯ Grupos**, ↻ y **Siempre visible**; un resumen por estado (clic en uno filtra la lista) y la barra de avance.
 - **Lista:** vista (Por revisar, Todas, cada estado), campo y búsqueda, orden y notas (con o sin). Cada fila muestra el título de la última nota. ↑/↓, **Anterior** y **Siguiente** recorren la lista; la celda se selecciona en Excel.
 - **Detalle**, en la misma ventana: valor, otras apariciones en grupos, quién la marcó, los seis botones de estado y las notas de la celda.
-- **Notas**, como en la pestaña Notas: una fila con el título por nota; clic la despliega y doble clic en el texto la edita ahí mismo (Markdown en vivo y propiedades). **＋ Nueva nota** abre el editor encima de la lista.
-- **Vista compacta** (botón **⤡ Compacta**): una celda a la vez con ◀ ▶ (o ↑ ↓), los estados y las notas. Una nota nueva se escribe en una línea y se guarda con Enter (la primera línea es el título); al editar una nota hay solo título y texto. **⤢** vuelve a la vista completa. Se recuerda.
+- **Notas**, como en la pestaña Notas: una fila con el título por nota; clic la despliega y doble clic en el texto la edita ahí mismo (Markdown en vivo y propiedades). Al entrar a una celda se abre sola su nota más reciente.
+- **Nota rápida**, en las dos vistas: se escribe en la caja de arriba y se guarda con Enter (Mayús+Enter agrega una línea; si hay varias, la primera es el título). **＋ Con formato** lleva lo escrito al editor completo con categoría y propiedades.
+- **Vista compacta** (botón **⤡ Compacta**): ventana angosta con la lista de revisión arriba (filtro y búsqueda) y la celda abajo, con sus estados y notas. El divisor entre las dos se arrastra. Al editar una nota hay solo título y texto. **⤢** vuelve a la vista completa. Se recuerda.
+- En la vista completa también se arrastra el divisor entre la lista y el detalle.
 - **Teclas:** 1 Observada, 2 Error, 3 Aprobada, 4 No aplica, 5 Corregida, 0 Por verificar, N nota nueva.
 - **⋯ Grupos:** crear desde la partida activa o desde la selección de Excel, grupo vacío, grupo que reúne otros, renombrar, editar los grupos reunidos, quitar celdas, exportar CSV (con estado y última nota) y borrar.
 - **Pasar a la siguiente al marcar**, **Pintar la celda en Excel** y **Encuadrar en AutoCAD** se recuerdan. **Por verificar** devuelve a la celda el color que tenía.
@@ -297,6 +301,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.8.2**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas completa y compacta revisadas en pantalla.
+
 **0.8.1**, 2027-01-01, con libros ficticios en un Excel aparte: `tests/Probar-Revision.ps1` 17/17 (suma Corregida a mano y una observada sin nota), `Probar-Datos.ps1` 5/5, `Probar-Secciones.ps1` 20/20 y núcleo 231/231. Vistas completa y compacta de la ventana Revisión revisadas en pantalla.
 
 **0.8.0**, probado el 2027-01-01 en Excel de Microsoft 365 (64 bits), con libros de prueba ficticios en la carpeta temporal y sin AutoCAD:
@@ -393,6 +399,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.2 | 2027-01-01 | Ventana Revisión: la vista compacta muestra la lista de revisión con la celda debajo (divisor arrastrable, también en la completa); nota rápida en las dos vistas; la última nota se abre sola al entrar a la celda. |
 | 0.8.1 | 2027-01-01 | Se retira el sistema de reglas por criterio, el sustento, la pestaña Revisión del panel y las propiedades «Plano o lámina» y «Consultar a». Notas opcionales. Ventana Revisión con seis botones de estado, notas desplegables como en la pestaña Notas y vista compacta. El estado se pone sobre el valor actual de la celda. |
 | 0.8.0 | 2027-01-01 | Estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con sustento aparte y un solo estado por celda; solo notas, con propiedades y editor de Markdown en vivo; ventana Revisión rehecha; pestaña Revisión en el panel; ventana Rangos de partida (`VMX.RANGOS`); criterios de regla en pausa; cinta por grupos. `vmt_revision_grupos` y `vmt_revision_marcar` usan los estados nuevos. |
 | 0.6.1 | 2026-12-26 | **Editor visual directo de Markdown básico (`RichTextBox` ⇄ Markdown):** las notas se editan viendo directamente el estilo (títulos `H1–H3`, negrita, cursiva, tachado, código, listas `•`/`1.`, casillas clicables `☐`/`☑` y citas) en un solo cuadro con atajos al escribir (`# `, `- `, `1. `, `- [ ] `, `> `, `**...**`, `*...*`, `` `...` ``) y botón discreto `MD` para texto crudo; al guardar serializa a Markdown estándar 100 % compatible. |
