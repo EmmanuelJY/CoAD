@@ -1,7 +1,7 @@
 ﻿# Prueba de los estados de celda (MLINK 0.8.0) sin AutoCAD: crea un libro de metrado ficticio en una carpeta temporal con grupos de
 # revisión guardados a la antigua (Revisar, Alerta, Directo y un comentario), abre su propio Excel con el complemento y comprueba:
 # el paso a los estados nuevos, el comentario convertido en nota, el color en Excel, Observada → Corregida al cambiar el valor,
-# Aprobada → Por verificar al cambiar el valor, el estado único de una celda en dos grupos, y que «Proponer» queda desactivado.
+# Aprobada → Por verificar al cambiar el valor, el estado único de una celda en dos grupos, y que el sistema de reglas ya no se ofrece.
 #   .\Probar-Revision.ps1 -Xll ..\dist\VinculosMetradoExcel.xll            (-Mantener deja Excel abierto para mirar las ventanas)
 param([Parameter(Mandatory)][string]$Xll, [int]$Puerto = 7893, [switch]$Mantener)
 $ErrorActionPreference = 'Stop'
@@ -82,11 +82,11 @@ try {
     $c6 = Celda '501.A' 'C6'; $d6 = Celda '501.A' 'D6'; $e6 = Celda '501.A' 'E6'
     Ok ($c6.estado -eq 'Observada') "Revisar pasa a Observada ($($c6.estado))"
     Ok ($d6.estado -eq 'Observada (error)') "Alerta pasa a Observada (error) ($($d6.estado))"
-    Ok ($e6.estado -in 'Por verificar', 'Pendiente' -and $e6.sustento -eq 'Directo del plano') "Directo deja de ser estado y queda como sustento ($($e6.estado) · $($e6.sustento))"
+    Ok ($e6.estado -in 'Por verificar', 'Pendiente' -and -not $e6.sustento) "Directo deja de ser estado y no queda como sustento ($($e6.estado))"
     Ok ($c6.ultimaNota -eq 'Falta la cota en el plano') "el comentario pasa a ser una nota ($($c6.ultimaNota))"
     $c7a = Celda '501.A' 'C7'; $c7t = Celda 'Todo' 'C7'
     Ok ($c7a.estado -eq 'Aprobada' -and $c7t.estado -eq 'Aprobada') "una celda en dos grupos tiene un solo estado, el más reciente ($($c7a.estado) / $($c7t.estado))"
-    Ok ((Llamar 'vmt_proponer' @{}) -like 'ERROR*desactivados*') 'Proponer queda desactivado con los criterios de regla en pausa'
+    Ok ((Llamar 'vmt_proponer' @{}) -like 'ERROR*') 'el sistema de reglas ya no se ofrece (vmt_proponer)'
 
     # ---- la ventana de revisión lee los valores y vuelve a pintar
     [void]$xl.Run('VMX.REVISION'); Start-Sleep 6
@@ -107,7 +107,12 @@ try {
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('C8'); estado = 'Aprobada' }
     Ok ((Celda 'Todo' 'C8') -eq $null -and (Celda '501.A' 'C8').estado -eq 'Aprobada' -and $ws.Range('C8').Interior.Color -eq $VERDE) 'aprobar la corregida la deja en verde'
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('D6'); estado = 'Quitar' }
-    Ok ((Celda '501.A' 'D6').estado -in 'Por verificar', 'Pendiente' -and $ws.Range('D6').Interior.ColorIndex -eq -4142) 'quitar la marca devuelve el color que tenía la celda'
+    Ok ((Celda '501.A' 'D6').estado -in 'Por verificar', 'Pendiente' -and $ws.Range('D6').Interior.ColorIndex -eq -4142) 'volver a Por verificar devuelve el color que tenía la celda'
+    $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('E7'); estado = 'Corregida' }
+    Ok ((Celda '501.A' 'E7').estado -eq 'Corregida' -and $ws.Range('E7').Interior.Color -eq $AZUL) 'Corregida también se marca a mano'
+    $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('E8'); estado = 'Error' }
+    $e8 = Celda '501.A' 'E8'
+    Ok ($e8.estado -eq 'Observada (error)' -and -not $e8.ultimaNota) "una observada no necesita nota ($($e8.estado) · $($e8.ultimaNota) · $r)"
 
     # ---- se guarda en el libro
     $wb.Save()

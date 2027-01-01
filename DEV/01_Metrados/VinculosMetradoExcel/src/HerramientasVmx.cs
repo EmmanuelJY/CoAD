@@ -147,7 +147,12 @@ namespace VinculosMetradoExcel
 
         static void Refrescar() { try { Vmx.Panel?.Mostrar(); } catch { } }
 
-        public static List<HerramientaVmx> Crear() => new List<HerramientaVmx>
+        /// <summary>Herramientas del sistema de reglas por criterio, retirado en 0.8.1: ya no se ofrecen.</summary>
+        static readonly string[] Retiradas = { "vmt_regla_poner", "vmt_proponer", "vmt_confirmar" };
+
+        public static List<HerramientaVmx> Crear() => Todas().Where(h => !Retiradas.Contains(h.Nombre)).ToList();
+
+        static List<HerramientaVmx> Todas() => new List<HerramientaVmx>
         {
             new HerramientaVmx
             {
@@ -371,7 +376,7 @@ namespace VinculosMetradoExcel
                 Nombre = "vmt_nota", Titulo = "Nota de VMT",
                 Descripcion = "Agrega una entrada nueva al historial de notas de VMT de una celda (no pisa las anteriores; admite markdown), o con texto vacío borra todas las notas de la celda. Se guarda dentro del libro con el nombre de tu cliente MCP como autor; no se ve en la hoja.",
                 Esquema = ObjReq(new[] { "celda" }, ("celda", "string", "Celda"), ("texto", "string", "Texto de la nota en markdown (vacío = borrar todas las notas de la celda)"),
-                                 ("titulo", "string", "Título corto de la entrada (opcional)"), ("tipo", "string", "Revisión, Observación, Supuesto, Pendiente, Referencia o Medición (opcional)")),
+                                 ("titulo", "string", "Título corto de la entrada (opcional)"), ("tipo", "string", "Observación, Criterio de metrado, Consulta, Referencia o Medición (opcional)")),
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
@@ -515,7 +520,7 @@ namespace VinculosMetradoExcel
                             resumen = new { r.Total, r.PorRevisar, r.Pendiente, r.PorVerificar, r.Observada, r.Error, r.Corregida, r.Aprobada, r.NoAplica, completa = r.Completa },
                             items = conItems ? g.Items.Select(x => new
                             {
-                                id = x.Id, x.Etiqueta, x.Partida, x.Elemento, x.Columna, valor = x.ValorTexto, estado = EstadoCelda.Visible(x), sustento = x.Sustento,
+                                id = x.Id, x.Etiqueta, x.Partida, x.Elemento, x.Columna, valor = x.ValorTexto, estado = EstadoCelda.Visible(x),
                                 ultimaNota = lv.NotasDeCelda(VentanaRevision.ClaveBase(x.Id)).Select(n => n.e.Titulo).FirstOrDefault(),
                             }).ToList() : null,
                         };
@@ -525,11 +530,10 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_revision_marcar", Titulo = "Marcar estado de celdas en revisión",
-                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul) o Quitar. El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (una observada debe llevar su motivo). Pinta las celdas salvo pintar=false.",
+                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul) o Quitar. El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (opcional: el estado no depende de las notas). Pinta las celdas salvo pintar=false.",
                 Esquema = ObjReq(new[] { "grupo", "celdas", "estado" }, ("grupo", "string", "Nombre o id del grupo de revisión"), ("celdas", "string[]", "Celdas: F755 o Hoja!F755"),
                                  ("estado", "string", "Observada | Error | Aprobada | No aplica | Corregida | Quitar"),
                                  ("nota", "string", "Texto de la nota (Markdown; la primera línea es el título si no se da titulo)"), ("titulo", "string", "Título de la nota"),
-                                 ("sustento", "string", "Directo del plano | Sin cota | Calculado | Supuesto (opcional)"),
                                  ("pintar", "boolean", "Cambiar color de celda en Excel (por defecto true)")),
                 Ejecutar = async a =>
                 {
@@ -542,7 +546,7 @@ namespace VinculosMetradoExcel
                                : est.Length == 0 || est.StartsWith("Quit", StringComparison.OrdinalIgnoreCase) ? EstadoCelda.AccionQuitar
                                : EstadoCelda.Normalizar(est);
                     if (accion.Length == 0) throw new ArgumentException("Estado no válido: " + est + ". Usa Observada, Error, Aprobada, No aplica, Corregida o Quitar.");
-                    var nota = S(a, "nota"); var titulo = S(a, "titulo"); var sustento = S(a, "sustento");
+                    var nota = S(a, "nota"); var titulo = S(a, "titulo");
                     bool pintar = S(a, "pintar") != "false";
                     int n = 0;
                     await Vmx.EnMacro(() =>
@@ -560,7 +564,6 @@ namespace VinculosMetradoExcel
                                 if (otra != null) RevisionCeldas.CopiarEstado(otra, it);
                                 g.Items.Add(it);
                             }
-                            if (!string.IsNullOrWhiteSpace(sustento)) { it.Sustento = sustento.Trim(); RevisionCeldas.Sincronizar(lv.Internos.GruposRevision, it); }
                             items.Add(it);
                         }
                         n = RevisionExcel.Marcar(lv, items, accion, Cliente.Nombre, pintar);

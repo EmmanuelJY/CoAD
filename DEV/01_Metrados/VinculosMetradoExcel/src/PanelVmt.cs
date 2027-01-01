@@ -190,9 +190,8 @@ namespace VinculosMetradoExcel
         // Focusable = false: al volver el foco al panel, WPF lo devolvía a la pestaña anterior y esa pestaña se volvía a elegir
         // (hacían falta dos clics para cambiar de pestaña después de moverse por las celdas).
         readonly TabItem tabCelda = new TabItem { Header = "Celda", Focusable = false }, tabNotas = new TabItem { Header = "Notas", Focusable = false },
-                         tabRevision = new TabItem { Header = "Revisión", Focusable = false }, tabIndice = new TabItem { Header = "Índice", Focusable = false };
+                         tabIndice = new TabItem { Header = "Índice", Focusable = false };
         readonly VistaNotas vNotas = new VistaNotas();
-        readonly VistaRevisionPanel vRevision = new VistaRevisionPanel();
         readonly VistaIndice vIndice = new VistaIndice();
         TabItem pestanaClic; DateTime horaClic;
         readonly TextBlock tNotasResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
@@ -225,9 +224,8 @@ namespace VinculosMetradoExcel
             raiz.Children.Add(pie);
             tabCelda.Content = new ScrollViewer { Content = cuerpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             tabNotas.Content = vNotas;
-            tabRevision.Content = vRevision;
             tabIndice.Content = vIndice;
-            pestanas.Items.Add(tabCelda); pestanas.Items.Add(tabNotas); pestanas.Items.Add(tabRevision); pestanas.Items.Add(tabIndice);
+            pestanas.Items.Add(tabCelda); pestanas.Items.Add(tabNotas); pestanas.Items.Add(tabIndice);
             // En el panel de tareas de Excel una pestaña de WPF solo cambia si recibe el foco del teclado, y tras hacer clic
             // en una celda Windows devuelve el foco a la última pestaña usada: el clic en las otras se perdía.
             // Se cambia con el propio clic, sin depender del foco.
@@ -244,10 +242,8 @@ namespace VinculosMetradoExcel
                 var t = pestanaClic;
                 Dispatcher.BeginInvoke(new Action(() => { if (pestanas.SelectedItem != t) pestanas.SelectedItem = t; }), System.Windows.Threading.DispatcherPriority.Input);
             };
-            vRevision.Estado = Estado;
-            vRevision.Cuenta = n => tabRevision.Header = n == 0 ? "Revisión" : "Revisión (" + n + ")";
             vNotas.Estado = Estado; vIndice.Estado = Estado;
-            vNotas.Cambio = () => { ResumenNotas(lv?.Nota(ClaveNota)); vIndice.MarcarSucio(); vRevision.MarcarSucio(); };
+            vNotas.Cambio = () => { ResumenNotas(lv?.Nota(ClaveNota)); vIndice.MarcarSucio(); };
             raiz.Children.Add(pestanas);
             Content = raiz;
 
@@ -359,8 +355,7 @@ namespace VinculosMetradoExcel
             fa.Children.Add(cbAvance);
             sp.Children.Add(fa);
             var ba = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            if (Vmx.Pref.CriteriosRegla) ba.Children.Add(Boton("Proponer", async () => await Complemento.Proponer(), "Propone reglas por criterio para las celdas sin regla de la partida"));
-            ba.Children.Add(Boton("Medir partida", async () => await Complemento.MedirPartida(), "Mide en el dibujo las celdas con regla de la partida"));
+            ba.Children.Add(Boton("Medir partida", async () => await Complemento.MedirPartida(), "Mide en el dibujo las celdas de la partida que tienen objetos"));
             sp.Children.Add(ba);
             Agregar(Seccion("Partida y avance", sp, true));
 
@@ -469,11 +464,8 @@ namespace VinculosMetradoExcel
             fd.Children.Add(bAddDwg);
             fd.Children.Add(cbDwgRegla);
             sr.Children.Add(Campo("Dibujo fuente", fd, "Vacío = DWG principal del libro; elige otro DWG si los objetos están en otro plano"));
-            ckReferencia.ToolTip = "Para fórmulas complejas (varios términos, restas, funciones o referencias): la regla solo lista los objetos de sustento de la celda; no se compara su suma con el Excel ni se escribe.";
-            sr.Children.Add(ckReferencia);
             var br = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            br.Children.Add(Boton("✔ Confirmar regla", async () => { await Task.CompletedTask; GuardarRegla(EstadoRegla.Confirmada); }, "Solo las reglas confirmadas se escriben en el Excel", "Primario"));
-            br.Children.Add(Boton("Quitar regla", async () => { await Task.CompletedTask; Probar(() => { if (dato != null && lv.QuitarRegla(dato)) { Estado("Regla quitada."); MostrarDato(); } }); }, "Quita la regla y sus objetos de esta celda"));
+            br.Children.Add(Boton("Quitar todos los objetos", async () => { await Task.CompletedTask; Probar(() => { if (dato != null && lv.QuitarRegla(dato)) { Estado("Objetos quitados de la celda."); MostrarDato(); } }); }, "Quita de esta celda todos sus objetos vinculados"));
             sr.Children.Add(br);
             return sr;
         }
@@ -906,9 +898,13 @@ namespace VinculosMetradoExcel
             else
             {
                 tPartida.Text = p.Codigo + " · " + p.Nombre + (string.IsNullOrEmpty(p.Unidad) ? "" : " (" + p.Unidad + ")");
-                var (n, conR, conf, ok) = lv.Progreso(p);
-                barra.Value = n == 0 ? 0 : (double)conf / n;
-                tProgreso.Text = n + " datos · " + conR + " con regla · " + conf + " confirmadas · " + ok + " coinciden con el dibujo";
+                // avance de la revisión: estados de celda de la partida (un solo estado por celda aunque esté en varios grupos)
+                var items = lv.Internos.GruposRevision.SelectMany(g => g.Items).Where(i => string.Equals(i.Partida, p.Codigo, StringComparison.OrdinalIgnoreCase))
+                    .GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderByDescending(i => i.Fecha ?? DateTime.MinValue).First()).ToList();
+                var r = RevisionCeldas.Resumir(items);
+                barra.Value = r.PctCerrado;
+                tProgreso.Text = r.Total == 0 ? "Sin celdas en revisión: créalas en la ventana Revisión."
+                    : r.Total + " celdas · " + r.Aprobada + " aprobadas · " + r.NoAplica + " no aplica · " + (r.Observada + r.Error) + " observadas · " + r.Corregida + " corregidas · " + (r.Pendiente + r.PorVerificar) + " por verificar";
                 cbAvance.IsEnabled = true;
                 cbAvance.SelectedItem = lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente;
             }
@@ -935,9 +931,8 @@ namespace VinculosMetradoExcel
             }
             ckReferencia.IsChecked = c != null ? c.Regla.Referencia : dato != null && EsCompleja(dato);
             tRegla.Text = c == null ? (dato == null ? "Elige una celda del metrado."
-                                      : consolidado ? "Toda la celda: lo que designes aquí queda como listado de objetos de la celda entera (solo referencia). Para un número concreto, elígelo arriba."
-                                      : Vmx.Pref.CriteriosRegla ? "Sin regla: escribe un criterio o designa los objetos en AutoCAD." : "")
-                                    : (c.Regla.Estado == EstadoRegla.Confirmada ? "✔ Confirmada" : "Propuesta") + " por " + (string.IsNullOrEmpty(c.Regla.Autor) ? "—" : c.Regla.Autor) + " · " + c.Regla.Resumen();
+                                      : consolidado ? "Toda la celda: lo que designes aquí queda como listado de objetos de la celda entera. Para un número concreto, elígelo arriba." : "")
+                                    : "Objetos elegidos por " + (string.IsNullOrEmpty(c.Regla.Autor) ? "—" : c.Regla.Autor);
             tRegla.Visibility = tRegla.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             cargando = false;
         }
@@ -1661,7 +1656,6 @@ namespace VinculosMetradoExcel
             PartidaXl p = dato?.Partida ?? (lv != null && lv.Analizado && string.Equals(hojaSel, lv.Hoja, StringComparison.OrdinalIgnoreCase) ? lv.PartidaDe(fila) : null);
             ResumenNotas(lv?.Nota(ClaveNota));
             vNotas.Cargar(lv, ClaveNota, RefXl.Ref(fila, col), p, dato?.Valor);
-            vRevision.Cargar(lv, ClaveNota);
             vIndice.Cargar(lv, p);
         }
 

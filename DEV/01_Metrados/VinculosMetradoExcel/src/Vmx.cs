@@ -45,6 +45,8 @@ namespace VinculosMetradoExcel
         public string ColorGuiaVisual { get; set; } = "violeta";
         /// <summary>Revisión celdas: al poner un estado, elegir la celda siguiente de la lista.</summary>
         public bool AvanzarAlMarcar { get; set; } = true;
+        /// <summary>Ventana Revisión en vista compacta (una celda a la vez).</summary>
+        public bool RevisionCompacta { get; set; }
         /// <summary>Revisión celdas: al dejar una celda Aprobada o No aplica, dar por resueltas también sus notas.</summary>
         public bool ResolverNotasAlAprobar { get; set; } = true;
         /// <summary>Revisión celdas: orden de la lista (MotorRevision.Ordenes) y si va al revés.</summary>
@@ -56,7 +58,8 @@ namespace VinculosMetradoExcel
         public string VistaRevision { get; set; } = RevisionCeldas.VistaPorRevisar;
         /// <summary>Sección «Criterio de la regla» y propuestas por criterio (capas, bloques, texto cercano). Desactivada desde la 0.8.0
         /// mientras se rehace: con false el motor solo usa los objetos elegidos a mano y no se ofrece «Proponer».</summary>
-        public bool CriteriosRegla { get; set; } = false;
+        /// <summary>Sistema de reglas por criterio: retirado en 0.8.1 (la variabilidad de los planos no da propiedades repetibles). Se lee y se ignora.</summary>
+        public bool CriteriosRegla { get => false; set { } }
 
         /// <summary>Lleva al cliente de AutoCAD las opciones que usa al ir y al traer su ventana.</summary>
         public void AplicarACad()
@@ -101,7 +104,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.8.0";
+        public const string Version = "0.8.1";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();

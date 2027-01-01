@@ -547,7 +547,7 @@ static class Program
             var re = new ItemRevision { Id = "H!F5", Estado = EstadoRevisionMetrado.Aprobada };
             foreach (var x in new[] { ra, rb, rc, rd, re }) RevisionCeldas.Migrar(x);
             Ok(ra.Estado == EstadoCelda.Observada && !ra.Grave && rb.Estado == EstadoCelda.Observada && rb.Grave, "paso de Revisar y Alerta a Observada");
-            Ok(rc.Estado == "" && rc.Sustento == "Directo del plano" && rc.Repintar && rd.Sustento == "Supuesto" && re.Estado == EstadoCelda.Aprobada, "Directo y Supuesto pasan a sustento");
+            Ok(rc.Estado == "" && rc.Repintar && rd.Estado == "" && rd.Repintar && re.Estado == EstadoCelda.Aprobada, "Directo y Supuesto pasan a sustento");
             Ok(EstadoCelda.Visible(rc) == EstadoCelda.PorVerificar && EstadoCelda.Visible(rd) == EstadoCelda.Pendiente && EstadoCelda.Visible(rb) == EstadoCelda.Error, "etapa visible según el valor");
             Ok(!RevisionCeldas.Migrar(ra) && ra.Esquema == 2, "el paso se hace una sola vez");
 

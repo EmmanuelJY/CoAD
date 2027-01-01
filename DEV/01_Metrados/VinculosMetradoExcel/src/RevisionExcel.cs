@@ -61,6 +61,7 @@ namespace VinculosMetradoExcel
             foreach (var it in items)
             {
                 if (!hechos.Add(it.Id)) continue;
+                LeerValor(lv, it);          // el estado se pone sobre el valor que tiene ahora la celda (si no, al releer parecería corregida)
                 RevisionCeldas.Poner(it, accion, autor, cuando);
                 RevisionCeldas.Sincronizar(gs, it);
                 var mismas = RevisionCeldas.Apariciones(gs, it.Id).ToList();
@@ -71,6 +72,18 @@ namespace VinculosMetradoExcel
             }
             RevisarCompletas(lv);
             return n;
+        }
+
+        static void LeerValor(LibroVmt lv, ItemRevision it)
+        {
+            try
+            {
+                if (!LibroVmt.ParteDeClave(it.Id, out var hoja, out int f, out int c)) return;
+                var ws = (Excel.Worksheet)lv.Wb.Worksheets[hoja];
+                var v = ((Excel.Range)ws.Cells[f, c]).Value2;
+                it.ValorTexto = v is int err && err < 0 ? "#¡ERROR!" : RevisionCeldas.TextoValor(v);
+            }
+            catch (Exception ex) { Registro.Log("leer " + it.Id + ": " + ex.Message); }
         }
 
         /// <summary>

@@ -305,7 +305,7 @@ namespace VinculosMetradoExcel
 
         public static async Task Proponer()
         {
-            if (!Vmx.Pref.CriteriosRegla) throw new InvalidOperationException("Los criterios de regla están desactivados (Configuración › Criterios de regla).");
+            if (!Vmx.Pref.CriteriosRegla) throw new InvalidOperationException("El sistema de reglas por criterio se retiró en MLINK 0.8.1: los objetos de cada celda se eligen a mano.");
             var lv = Requerir();
             var p = PartidaActual(lv) ?? throw new InvalidOperationException("Coloca el cursor dentro de una partida.");
             await AsegurarCad();

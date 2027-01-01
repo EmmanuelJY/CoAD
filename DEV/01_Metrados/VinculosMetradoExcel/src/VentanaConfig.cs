@@ -53,8 +53,6 @@ namespace VinculosMetradoExcel
             "Si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, no se muestra la ventana de opciones: el último pedido (ir a objetos, designar) se repite solo en cuanto AutoCAD quede libre (hasta 3 min). Desactivado, se pregunta qué hacer: cancelar el comando, traer AutoCAD, reintentar o esperar.");
         readonly CheckBox ckPintarRevision = Casilla("Pintar en Excel el estado de las celdas revisadas",
             "Observada (amarillo o rojo), Corregida (azul), Aprobada (verde) y No aplica (gris). Al quitar la marca vuelve el color que tenía la celda.");
-        readonly CheckBox ckCriterios = Casilla("Criterios de regla (en pausa)",
-            "Reglas por capa, clase o propiedad y el botón «Proponer». Desactivado, los objetos de cada celda se eligen a mano y el resto del complemento no cambia. El panel se reorganiza al reiniciar Excel.");
         readonly TextBox edPuerto = new TextBox { Width = 70, HorizontalAlignment = HorizontalAlignment.Left };
         readonly TextBlock tAviso = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 6, 0, 0) };
 
@@ -90,7 +88,7 @@ namespace VinculosMetradoExcel
             cuerpo.Children.Add(Seccion("Al elegir una celda en Excel", ckResaltar, ckIrSel, ckMedir));
             cuerpo.Children.Add(Seccion("Pedidos desde AutoCAD (VMTCELDAS, VMTAGREGAR)", ckActivarExcel, ckCursorExcel));
             cuerpo.Children.Add(Seccion("Libro", ckAnalizar, ckAzul, ckEspejo, ckAvisarCopia));
-            cuerpo.Children.Add(Seccion("Revisión", ckPintarRevision, ckCriterios));
+            cuerpo.Children.Add(Seccion("Revisión", ckPintarRevision));
             var puerto = Fila("Puerto local", edPuerto);
             puerto.ToolTip = "Puerto donde el complemento escucha los pedidos de AutoCAD y de Claude. Se aplica al reiniciar Excel.";
             cuerpo.Children.Add(Seccion("Conexión", puerto, ckReintentar));
@@ -180,7 +178,6 @@ namespace VinculosMetradoExcel
             ckAvisarCopia.IsChecked = x.AvisarCopiaMetadatos;
             ckReintentar.IsChecked = x.ReintentarAlLiberar;
             ckPintarRevision.IsChecked = x.PintarRevision;
-            ckCriterios.IsChecked = x.CriteriosRegla;
             edPuerto.Text = x.Puerto.ToString();
         }
 
@@ -212,9 +209,6 @@ namespace VinculosMetradoExcel
             n.AvisarCopiaMetadatos = ckAvisarCopia.IsChecked == true;
             n.ReintentarAlLiberar = ckReintentar.IsChecked == true;
             n.PintarRevision = ckPintarRevision.IsChecked == true;
-            bool criteriosCambian = n.CriteriosRegla != (ckCriterios.IsChecked == true);
-            n.CriteriosRegla = ckCriterios.IsChecked == true;
-            VinculosMetrado.Motor.CriteriosActivos = n.CriteriosRegla;
             n.Puerto = puerto;
             n.AplicarACad();
             n.Guardar();
@@ -222,9 +216,6 @@ namespace VinculosMetradoExcel
             ServicioResaltador.CambiarColor(n.ColorGuiaVisual, false);
             ServicioResaltador.EstablecerActivo(n.GuiaVisualCelda, false);
             Vmx.Cinta?.Invalidar();
-            if (criteriosCambian)
-                MessageBox.Show(this, "Los criterios de regla quedan " + (n.CriteriosRegla ? "activados" : "desactivados") + ". El panel se reorganiza al reiniciar Excel.",
-                                "Vínculos de metrado", MessageBoxButton.OK, MessageBoxImage.Information);
             if (puertoCambia)
                 MessageBox.Show(this, "El puerto nuevo (" + puerto + ") se usará al reiniciar Excel. El conector de AutoCAD tiene que apuntar al mismo puerto.",
                                 "Vínculos de metrado", MessageBoxButton.OK, MessageBoxImage.Information);

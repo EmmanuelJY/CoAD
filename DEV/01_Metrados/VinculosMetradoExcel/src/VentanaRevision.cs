@@ -128,12 +128,17 @@ namespace VinculosMetradoExcel
         DateTime ultimaLectura;
         int hueco;
 
-        // detalle: qué se muestra de la celda elegida
-        enum Modo { Celda, Nota, Editar }
-        Modo modo = Modo.Celda;
-        string notaAbierta;          // clave|id de la nota abierta o en edición ("" = nota nueva)
-        /// <summary>Notas a medio escribir por celda (clave base → id de la nota o "" y el borrador): sobreviven al cambiar de celda.</summary>
+        // notas en el detalle: como en la pestaña Notas, una fila por nota que se despliega con un clic y se edita con doble clic
+        readonly HashSet<string> notasAbiertas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // clave|id
+        /// <summary>Notas a medio escribir: "clave|id" de una nota en edición o "+|clave base" de una nueva → (id o "", clave, borrador).
+        /// Sobreviven al cambiar de celda.</summary>
         readonly Dictionary<string, (string id, string clave, BorradorNota b)> borradores = new Dictionary<string, (string, string, BorradorNota)>(StringComparer.OrdinalIgnoreCase);
+        string enfocar;              // llave del editor que toma el foco al dibujarse
+        string celdaMostrada;        // para volver arriba solo al cambiar de celda
+        TextBox rapida;              // modo compacto: nota rápida
+        bool compacta = Vmx.Pref.RevisionCompacta;
+        double anchoCompleto, altoCompleto;
+        readonly Button bModo = new Button { Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0) };
 
         VentanaRevision()
         {
@@ -170,8 +175,9 @@ namespace VinculosMetradoExcel
             var bAct = new Button { Content = "↻", ToolTip = "Volver a leer el libro activo y los valores de las celdas", Width = 32, Padding = new Thickness(0, 3, 0, 3), Margin = new Thickness(6, 0, 0, 0) };
             bAct.Click += (s, e) => _ = CargarLibroAsync();
             ckFijar.Click += (s, e) => Topmost = ckFijar.IsChecked == true;
-            DockPanel.SetDock(ckFijar, Dock.Right); DockPanel.SetDock(bAct, Dock.Right); DockPanel.SetDock(bMenu, Dock.Right);
-            fila1.Children.Add(ckFijar); fila1.Children.Add(bAct); fila1.Children.Add(bMenu);
+            bModo.Click += (s, e) => { compacta = !compacta; Vmx.Pref.RevisionCompacta = compacta; Vmx.Pref.Guardar(); AplicarModo(); };
+            DockPanel.SetDock(ckFijar, Dock.Right); DockPanel.SetDock(bAct, Dock.Right); DockPanel.SetDock(bMenu, Dock.Right); DockPanel.SetDock(bModo, Dock.Right);
+            fila1.Children.Add(ckFijar); fila1.Children.Add(bAct); fila1.Children.Add(bMenu); fila1.Children.Add(bModo);
             var gGrupo = new StackPanel { Orientation = Orientation.Horizontal };
             gGrupo.Children.Add(NotaUi.Texto("Grupo", 12, "Texto2"));
             cbGrupo.Margin = new Thickness(8, 0, 10, 0);
@@ -260,7 +266,6 @@ namespace VinculosMetradoExcel
             {
                 if (cargando) return;
                 OcultarAvisoOcultos();
-                modo = Modo.Celda;
                 Detalle();
                 if (lista.SelectedItems.Count == 1) _ = IrACeldaElegida(false);
             };
@@ -305,13 +310,14 @@ namespace VinculosMetradoExcel
             raiz.Children.Add(cuerpo);
             Content = raiz;
             SizeChanged += (s, e) => Acomodar();
-            Acomodar();
+            anchoCompleto = Width; altoCompleto = Height;
+            AplicarModo();
 
             PreviewKeyDown += Tecla;
             Activated += (s, e) =>
             {
                 if ((DateTime.Now - ultimaLectura).TotalSeconds > 2) _ = LeerValoresAsync(true);      // pudo cambiar valores en Excel
-                else if (modo == Modo.Celda) Detalle();                                                 // o notas en el panel
+                else if (!EditandoNotas()) Detalle();                                                   // o notas en el panel
             };
             _ = CargarLibroAsync();
         }
@@ -319,6 +325,13 @@ namespace VinculosMetradoExcel
         /// <summary>Lista y detalle lado a lado; en una ventana angosta, uno debajo del otro.</summary>
         void Acomodar()
         {
+            panelLista.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
+            if (compacta)
+            {
+                cuerpo.ColumnDefinitions.Clear(); cuerpo.RowDefinitions.Clear();
+                Grid.SetColumn(panelDetalle, 0); Grid.SetRow(panelDetalle, 0);
+                return;
+            }
             bool ancho = ActualWidth <= 0 ? Width >= 780 : ActualWidth >= 780;
             cuerpo.ColumnDefinitions.Clear(); cuerpo.RowDefinitions.Clear();
             if (ancho)
@@ -337,6 +350,34 @@ namespace VinculosMetradoExcel
             }
         }
 
+        /// <summary>Completa: lista y detalle. Compacta: una celda a la vez, con ◀ ▶, los estados y notas rápidas.</summary>
+        void AplicarModo()
+        {
+            bModo.Content = compacta ? "⤢  Completa" : "⤡  Compacta";
+            bModo.ToolTip = compacta ? "Volver a la vista completa: lista, filtros y detalle" : "Vista compacta: una celda a la vez, con sus estados y notas rápidas";
+            pResumen.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
+            // cabecera angosta: el grupo se achica, el libro se oculta y los botones se acortan
+            tLibro.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
+            cbGrupo.MinWidth = compacta ? 0 : 220; cbGrupo.Width = compacta ? 128 : double.NaN;
+            ckFijar.Content = compacta ? "Fijar" : "Siempre visible";
+            if (compacta) bModo.Content = "⤢";
+            var area = SystemParameters.WorkArea;
+            if (compacta)
+            {
+                if (ActualWidth > 600) { anchoCompleto = ActualWidth; altoCompleto = ActualHeight; }
+                MinWidth = 380; Width = Math.Min(460, area.Width - 40); Height = Math.Min(Math.Max(Height, 700), area.Height - 20);
+            }
+            else
+            {
+                MinWidth = 460; Width = Math.Min(Math.Max(anchoCompleto, 900), area.Width - 40); Height = Math.Min(Math.Max(altoCompleto, 640), area.Height - 20);
+            }
+            Acomodar();
+            Detalle();
+        }
+
+        bool EditandoNotas() => borradores.Count > 0 && EditandoCelda(Elegidos().Count == 1 ? Elegidos()[0] : null);
+        bool EditandoCelda(ItemRevision it) => it != null && borradores.Values.Any(v => string.Equals(ClaveBase(v.clave), ClaveBase(it.Id), StringComparison.OrdinalIgnoreCase));
+
         static Button Btn(string txt, string tip, Action acc, bool primario = false)
         {
             var b = new Button { Content = txt, ToolTip = tip, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 4, 10, 4) };
@@ -347,7 +388,8 @@ namespace VinculosMetradoExcel
 
         void Pie(string s) => tPie.Text = s;
 
-        /// <summary>1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 0 Quitar · N nota nueva (fuera de los cuadros de texto).</summary>
+        /// <summary>1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 0 Por verificar · N nota nueva (fuera de los cuadros de texto).
+        /// En la vista compacta ↑ ↓ pasan de celda.</summary>
         void Tecla(object s, KeyEventArgs e)
         {
             var f = Keyboard.FocusedElement as DependencyObject;
@@ -359,7 +401,9 @@ namespace VinculosMetradoExcel
                 case Key.D2: case Key.NumPad2: accion = EstadoCelda.AccionError; break;
                 case Key.D3: case Key.NumPad3: accion = EstadoCelda.Aprobada; break;
                 case Key.D4: case Key.NumPad4: accion = EstadoCelda.NoAplica; break;
+                case Key.D5: case Key.NumPad5: accion = EstadoCelda.Corregida; break;
                 case Key.D0: case Key.NumPad0: accion = EstadoCelda.AccionQuitar; break;
+                case Key.Up: case Key.Down: if (compacta) { e.Handled = true; Mover(e.Key == Key.Up ? -1 : 1); } return;
                 case Key.N: if (Elegidos().Count == 1) { e.Handled = true; NuevaNota(); } return;
             }
             if (accion == null || Elegidos().Count == 0) return;
@@ -447,7 +491,7 @@ namespace VinculosMetradoExcel
                 Pie((cambios.Count == 1 ? "Cambió el valor de una celda: " : cambios.Count + " celdas cambiaron de valor: ") + string.Join(" · ", cambios.Take(4)) + (cambios.Count > 4 ? "…" : ""));
                 Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             }
-            else if (avisar || modo == Modo.Celda) { Listar(); }
+            else if (avisar || !EditandoNotas()) { Listar(); }
         }
 
         void ActualizarResumenYLista()
@@ -514,9 +558,9 @@ namespace VinculosMetradoExcel
             {
                 case EstadoCelda.Pendiente: return "Pendiente: la celda aún no tiene dato. Lo pone MLINK.";
                 case EstadoCelda.PorVerificar: return "Por verificar: tiene dato y nadie lo ha revisado. Lo pone MLINK.";
-                case EstadoCelda.Observada: return "Observada: hay una duda (amarillo). Lleva una nota con el motivo.";
-                case EstadoCelda.Error: return "Observada con error (rojo). Lleva una nota con el motivo.";
-                case EstadoCelda.Corregida: return "Corregida: cambió el valor de una celda observada (azul). Lo pone MLINK; falta volver a revisarla.";
+                case EstadoCelda.Observada: return "Observada: hay una duda sobre el valor (amarillo).";
+                case EstadoCelda.Error: return "Observada con error: el valor está mal (rojo).";
+                case EstadoCelda.Corregida: return "Corregida: se corrigió el valor de una celda observada (azul). MLINK la pone sola al cambiar el valor; falta volver a revisarla.";
                 case EstadoCelda.Aprobada: return "Aprobada: revisada y conforme (verde). Si cambia su valor vuelve a Por verificar.";
                 case EstadoCelda.NoAplica: return "No aplica: la celda no corresponde a este metrado (gris).";
                 default: return visible;
@@ -616,12 +660,11 @@ namespace VinculosMetradoExcel
 
         void SoltarSiNoEs(string clave)
         {
-            if (marcando || modo == Modo.Editar || lista.SelectedItems.Count == 0) return;      // con una nota a medio escribir se conserva la fila
+            if (marcando || EditandoNotas() || lista.SelectedItems.Count == 0) return;      // con una nota a medio escribir se conserva la fila
             if (Elegidos().Any(x => string.Equals(ClaveBase(x.Id), clave, StringComparison.OrdinalIgnoreCase))) return;
             hueco = lista.SelectedIndex + 1;       // «Siguiente» continúa desde donde estaba
             cargando = true; lista.SelectedItems.Clear(); cargando = false;
             OcultarAvisoOcultos();
-            modo = Modo.Celda;
             Detalle();
             Pie("");
         }
@@ -632,8 +675,6 @@ namespace VinculosMetradoExcel
         {
             var l = Elegidos();
             var it = l.Count == 1 ? l[0] : null;
-            if (it != null && modo == Modo.Celda && borradores.ContainsKey(ClaveBase(it.Id))) modo = Modo.Editar;    // nota a medio escribir
-            if (it == null && modo != Modo.Celda) modo = Modo.Celda;
             UIElement c;
             try
             {
@@ -641,13 +682,36 @@ namespace VinculosMetradoExcel
                   : grupo == null ? SinGrupos()
                   : l.Count == 0 ? SinSeleccion()
                   : it == null ? Varias(l)
-                  : modo == Modo.Nota ? VerNota(it)
-                  : modo == Modo.Editar ? EditarNota(it)
                   : VerCelda(it);
             }
             catch (InvalidOperationException) { return; }      // Excel cambiaba las notas: se vuelve a mostrar al terminar
+            if (compacta && lv != null && grupo != null)
+            {
+                var sp = new StackPanel();
+                sp.Children.Add(NavCompacta());
+                sp.Children.Add(c);
+                c = sp;
+            }
             detalle.Content = c;
-            if (modo == Modo.Celda) sDetalle.ScrollToTop();
+            var id = it?.Id ?? "";
+            if (id != celdaMostrada) { celdaMostrada = id; sDetalle.ScrollToTop(); }
+        }
+
+        /// <summary>Vista compacta: ◀ posición ▶ sobre el detalle.</summary>
+        UIElement NavCompacta()
+        {
+            var dp = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var bA = Btn("◀", "Celda anterior (↑)", () => Mover(-1)); bA.Padding = new Thickness(12, 4, 12, 4);
+            var bS = Btn("▶", "Celda siguiente (↓)", () => Mover(1), true); bS.Padding = new Thickness(12, 4, 12, 4); bS.Margin = new Thickness(0);
+            DockPanel.SetDock(bA, Dock.Left); DockPanel.SetDock(bS, Dock.Right);
+            dp.Children.Add(bA); dp.Children.Add(bS);
+            var n = (lista.ItemsSource as List<FilaRevision>)?.Count ?? 0;
+            var vista = cbVista.SelectedItem as string ?? "";
+            var t = NotaUi.Texto((vista.Length > 0 ? vista + " · " : "") + (lista.SelectedIndex >= 0 && lista.SelectedItems.Count == 1 ? (lista.SelectedIndex + 1) + " de " + n : n + (n == 1 ? " celda" : " celdas")), 12, "Texto2");
+            t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; t.TextAlignment = TextAlignment.Center;
+            t.ToolTip = "La vista y los filtros se cambian en la vista completa";
+            dp.Children.Add(t);
+            return dp;
         }
 
         UIElement Vacio(string s)
@@ -679,11 +743,11 @@ namespace VinculosMetradoExcel
             var n = (lista.ItemsSource as List<FilaRevision>)?.Count ?? 0;
             sp.Children.Add(NotaUi.Texto(n == 0 ? "Ninguna celda cumple el filtro" : "Elige una celda de la lista", 16, "Texto", FontWeights.SemiBold));
             var t = NotaUi.Texto(n == 0 ? "Cambia el filtro (arriba de la lista) o elige «Todas»."
-                : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 0 Quitar · N nota nueva.", 12.5, "Texto2");
+                : compacta ? "Pulsa ▶ para empezar. La celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos."
+                : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 0 Por verificar · N nota nueva.", 12.5, "Texto2");
             t.Margin = new Thickness(0, 6, 0, 0);
             sp.Children.Add(t);
-            sp.Children.Add(NotaUi.Separador(16, 10));
-            sp.Children.Add(Leyenda());
+            if (!compacta) { sp.Children.Add(NotaUi.Separador(16, 10)); sp.Children.Add(Leyenda()); }
             return sp;
         }
 
@@ -724,12 +788,12 @@ namespace VinculosMetradoExcel
 
             // cabecera: celda, estado y botón Ir
             var cab = new DockPanel();
-            var bIr = Btn("◎ Ir a la celda", "Selecciona la celda en Excel y encuadra sus objetos en AutoCAD (doble clic o Enter en la lista)", () => _ = IrACeldaElegida(true));
+            var bIr = Btn(compacta ? "◎ Ir" : "◎ Ir a la celda", "Selecciona la celda en Excel y encuadra sus objetos en AutoCAD (doble clic o Enter en la lista)", () => _ = IrACeldaElegida(true));
             bIr.Margin = new Thickness(0);
             DockPanel.SetDock(bIr, Dock.Right);
             cab.Children.Add(bIr);
-            var tit = new StackPanel { Orientation = Orientation.Horizontal };
-            tit.Children.Add(NotaUi.Texto(it.Etiqueta, 20, "Texto", FontWeights.SemiBold));
+            var tit = new WrapPanel();
+            tit.Children.Add(NotaUi.Texto(it.Etiqueta, compacta ? 18 : 20, "Texto", FontWeights.SemiBold));
             var chip = new Border
             {
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 10, 2), Margin = new Thickness(10, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -744,67 +808,52 @@ namespace VinculosMetradoExcel
             if (sub.Text.Length > 0) sp.Children.Add(sub);
 
             // datos
-            var nObj = HandlesDeItem(it).Count;
-            sp.Children.Add(NotaUi.Propiedad("#", "Valor", NotaUi.Texto(it.ValorTexto.Length == 0 ? "Vacío" : RevisionCeldas.ParaMostrar(it.ValorTexto), 13, it.ValorTexto.Length == 0 ? "Apagado" : "Texto", FontWeights.SemiBold), 110));
-            var cbS = new ComboBox { MinWidth = 170, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "De dónde sale el dato. No cambia el estado ni el color." };
-            foreach (var s in EstadoCelda.Sustentos) cbS.Items.Add(s.Length == 0 ? "—" : s);
-            if (it.Sustento.Length > 0 && !EstadoCelda.Sustentos.Contains(it.Sustento)) cbS.Items.Add(it.Sustento);
-            cbS.SelectedItem = it.Sustento.Length == 0 ? "—" : it.Sustento;
-            cbS.SelectionChanged += (s, e) => _ = PonerSustento(it, (cbS.SelectedItem as string) == "—" ? "" : cbS.SelectedItem as string ?? "");
-            sp.Children.Add(NotaUi.Propiedad("◈", "Sustento", cbS, 110));
-            if (nObj > 0) sp.Children.Add(NotaUi.Propiedad("◎", "AutoCAD", NotaUi.Texto(nObj + (nObj == 1 ? " objeto vinculado" : " objetos vinculados"), 12), 110));
-            var otros = lv.Internos.GruposRevision.Where(g => g != grupo && g.Items.Any(x => string.Equals(x.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
-            if (otros.Count > 0) sp.Children.Add(NotaUi.Propiedad("⊕", "También en", NotaUi.Texto(string.Join(", ", otros), 12), 110));
+            var ancho = compacta ? 92 : 110;
+            sp.Children.Add(NotaUi.Propiedad("#", "Valor", NotaUi.Texto(it.ValorTexto.Length == 0 ? "Vacío" : RevisionCeldas.ParaMostrar(it.ValorTexto), 13, it.ValorTexto.Length == 0 ? "Apagado" : "Texto", FontWeights.SemiBold), ancho));
+            if (!compacta)
+            {
+                var nObj = HandlesDeItem(it).Count;
+                if (nObj > 0) sp.Children.Add(NotaUi.Propiedad("◎", "AutoCAD", NotaUi.Texto(nObj + (nObj == 1 ? " objeto vinculado" : " objetos vinculados"), 12), ancho));
+                var otros = lv.Internos.GruposRevision.Where(g => g != grupo && g.Items.Any(x => string.Equals(x.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
+                if (otros.Count > 0) sp.Children.Add(NotaUi.Propiedad("⊕", "También en", NotaUi.Texto(string.Join(", ", otros), 12), ancho));
+            }
             if (it.Fecha.HasValue && it.Estado.Length > 0)
-                sp.Children.Add(NotaUi.Propiedad("◷", "Marcada", NotaUi.Texto(NotaUi.Fecha(it.Fecha.Value) + (it.Autor.Length > 0 ? " · " + it.Autor : ""), 12), 110));
+                sp.Children.Add(NotaUi.Propiedad("◷", "Marcada", NotaUi.Texto(NotaUi.Fecha(it.Fecha.Value) + (it.Autor.Length > 0 ? " · " + it.Autor : ""), 12), ancho));
 
             sp.Children.Add(NotaUi.Separador(12, 10));
             sp.Children.Add(BotonesEstado(it));
-
-            // notas
             sp.Children.Add(NotaUi.Separador(14, 10));
-            var notas = lv.NotasDeCelda(ClaveBase(it.Id));
-            var cn = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var bN = Btn("＋ Nueva nota", "Escribe una nota en esta celda (tecla N)", NuevaNota, true);
-            bN.Margin = new Thickness(0);
-            DockPanel.SetDock(bN, Dock.Right);
-            cn.Children.Add(bN);
-            cn.Children.Add(NotaUi.Texto(notas.Count == 0 ? "Notas" : "Notas · " + notas.Count, 14, "Texto", FontWeights.SemiBold));
-            sp.Children.Add(cn);
-            if (notas.Count == 0)
-            {
-                var t = NotaUi.Texto(it.Estado == EstadoCelda.Observada ? "Esta celda está observada y no tiene nota: escribe el motivo." : "Sin notas. Una nota guarda el motivo de una observación, un criterio o una consulta.", 12, it.Estado == EstadoCelda.Observada ? "Texto" : "Texto2");
-                if (it.Estado == EstadoCelda.Observada) t.Foreground = NotaUi.Pincel("#B45309");
-                sp.Children.Add(t);
-            }
-            var multi = notas.Select(x => x.clave).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
-            foreach (var (clave, e) in notas)
-            {
-                var k = clave; var id = e.Id;
-                sp.Children.Add(FilaNotaUi.Crear(e, multi ? clave.Substring(clave.LastIndexOf('!') + 1) : null, () => { notaAbierta = k + "|" + id; modo = Modo.Nota; Detalle(); }));
-            }
+            sp.Children.Add(SeccionNotas(it));
             return sp;
         }
 
-        /// <summary>Botones de estado: Observada, Error, Aprobada, No aplica y Quitar (it null = varias celdas).</summary>
+        /// <summary>Los seis estados que puede poner el revisor (it null = varias celdas): Por verificar, Observada, Error, Corregida, Aprobada y No aplica.
+        /// Pendiente y Por verificar los decide el valor de la celda: «Por verificar» quita la marca.</summary>
         UIElement BotonesEstado(ItemRevision it)
         {
             var sp = new StackPanel();
             sp.Children.Add(NotaUi.Texto("Estado", 12, "Texto2"));
-            var ug = new UniformGrid { Columns = 4, Margin = new Thickness(0, 6, 0, 0) };
+            var ug = new UniformGrid { Columns = 3, Margin = new Thickness(0, 6, 0, 0) };
             var vis = it == null ? null : EstadoCelda.Visible(it);
             foreach (var (accion, visible, texto, tecla) in new[]
             {
-                (EstadoCelda.Observada, EstadoCelda.Observada, "Observada", "1"), (EstadoCelda.AccionError, EstadoCelda.Error, "Error", "2"),
-                (EstadoCelda.Aprobada, EstadoCelda.Aprobada, "Aprobada", "3"), (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica", "4"),
+                (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar, "Por verificar", "0"),
+                (EstadoCelda.Observada, EstadoCelda.Observada, "Observada", "1"),
+                (EstadoCelda.AccionError, EstadoCelda.Error, "Error", "2"),
+                (EstadoCelda.Corregida, EstadoCelda.Corregida, "Corregida", "5"),
+                (EstadoCelda.Aprobada, EstadoCelda.Aprobada, "Aprobada", "3"),
+                (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica", "4"),
             })
             {
-                bool activo = vis == visible;
+                bool activo = vis == visible || (visible == EstadoCelda.PorVerificar && vis == EstadoCelda.Pendiente);
                 var col = NotaUi.Pincel(EstadoCelda.HexFuerte(visible));
+                var tip = visible == EstadoCelda.PorVerificar
+                    ? "Vuelve a revisión: quita la marca (queda Por verificar, o Pendiente si no tiene dato) y devuelve a la celda su color anterior."
+                    : Explicacion(visible);
                 var b = new Button
                 {
-                    Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(6, 7, 6, 7), FontWeight = FontWeights.SemiBold,
-                    ToolTip = Explicacion(visible) + "\nTecla " + tecla,
+                    Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(6, 7, 6, 7), FontWeight = FontWeights.SemiBold,
+                    ToolTip = tip + "\nTecla " + tecla,
                     Content = new TextBlock { Text = EstadoCelda.Icono(visible) + "  " + texto, TextTrimming = TextTrimming.CharacterEllipsis },
                 };
                 if (activo) { b.Background = col; b.Foreground = Brushes.White; b.BorderBrush = col; }
@@ -814,88 +863,210 @@ namespace VinculosMetradoExcel
                 ug.Children.Add(b);
             }
             sp.Children.Add(ug);
-            var fila = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var q = NotaUi.Boton("Quitar marca", "Vuelve a Pendiente o Por verificar y devuelve a la celda su color anterior (tecla 0)", () => _ = Marcar(EstadoCelda.AccionQuitar), false, true);
-            q.Margin = new Thickness(0);
-            q.Padding = new Thickness(6, 2, 6, 2);
-            DockPanel.SetDock(q, Dock.Left);
-            fila.Children.Add(q);
             if (it != null && it.Estado == EstadoCelda.Corregida)
             {
                 var t = NotaUi.Texto("Cambió su valor después de la observación: revísala otra vez.", 11.5, "Texto2");
-                t.Margin = new Thickness(8, 0, 0, 0);
-                fila.Children.Add(t);
+                t.Margin = new Thickness(0, 2, 0, 0);
+                sp.Children.Add(t);
             }
-            sp.Children.Add(fila);
             return sp;
         }
 
-        (string clave, EntradaNota e) NotaAbierta()
-        {
-            if (string.IsNullOrEmpty(notaAbierta)) return (null, null);
-            int i = notaAbierta.LastIndexOf('|');
-            var clave = notaAbierta.Substring(0, i); var id = notaAbierta.Substring(i + 1);
-            return (clave, lv?.Nota(clave)?.Entrada(id));
-        }
+        // ------------------------------------------------------------------ notas (como en la pestaña Notas)
 
-        UIElement VerNota(ItemRevision it)
+        /// <summary>Notas de la celda: una fila con el título por nota; clic la despliega, doble clic en el texto la edita.
+        /// Son opcionales: el estado de la celda no depende de ellas.</summary>
+        UIElement SeccionNotas(ItemRevision it)
         {
-            var (clave, e) = NotaAbierta();
-            if (e == null) { modo = Modo.Celda; return VerCelda(it); }
             var sp = new StackPanel();
-            var cab = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var volver = NotaUi.Boton("←  " + it.Etiqueta, "Volver a la celda", () => { modo = Modo.Celda; Detalle(); }, false, true);
-            volver.Margin = new Thickness(-6, 0, 0, 0);
-            DockPanel.SetDock(volver, Dock.Left);
-            cab.Children.Add(volver);
-            var acc = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            acc.Children.Add(Btn("✎ Editar", "Editar la nota", () => { borradores[ClaveBase(it.Id)] = (e.Id, clave, BorradorNota.De(e)); modo = Modo.Editar; Detalle(); }, true));
-            acc.Children.Add(Btn("Copiar", "Copia el texto Markdown", () => { try { Clipboard.SetText(e.Texto ?? ""); Pie("Nota copiada."); } catch { } }));
-            var bB = Btn("Borrar", "Borra la nota", () => _ = BorrarNota(clave, e));
-            bB.Margin = new Thickness(0);
-            acc.Children.Add(bB);
-            cab.Children.Add(acc);
-            sp.Children.Add(cab);
-            var esquema = lv.EsquemaNotas.ToList();
-            sp.Children.Add(VisorNota.Crear(e, esquema, clave.Substring(clave.LastIndexOf('!') + 1), (idx, on) => _ = AlternarCasilla(clave, e, idx, on), 13));
+            var kb = ClaveBase(it.Id);
+            var notas = lv.NotasDeCelda(kb);
+            var llaveNueva = "+|" + kb;
+            bool hayNueva = borradores.ContainsKey(llaveNueva);
+            var cn = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            if (!hayNueva && !compacta)
+            {
+                var bN = Btn("＋ Nueva nota", "Escribe una nota en esta celda (tecla N)", NuevaNota, true);
+                bN.Margin = new Thickness(0);
+                DockPanel.SetDock(bN, Dock.Right);
+                cn.Children.Add(bN);
+            }
+            cn.Children.Add(NotaUi.Texto(notas.Count == 0 ? "Notas" : "Notas · " + notas.Count, 14, "Texto", FontWeights.SemiBold));
+            sp.Children.Add(cn);
+
+            if (compacta) sp.Children.Add(NotaRapida(it));
+            else if (hayNueva)
+            {
+                var (_, clave, b) = borradores[llaveNueva];
+                var marco = Tarjeta();
+                var ed = EditorDe(it, llaveNueva, "", clave, b);
+                marco.Child = ed;
+                sp.Children.Add(marco);
+            }
+            if (notas.Count == 0 && !hayNueva)
+            {
+                var t = NotaUi.Texto("Sin notas. Son opcionales: ayudan a entender la celda, pero no deciden su estado.", 12, "Texto2");
+                t.Margin = new Thickness(0, compacta ? 6 : 0, 0, 0);
+                sp.Children.Add(t);
+            }
+            var multi = notas.Select(x => x.clave).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
+            foreach (var (clave, e) in notas) sp.Children.Add(TarjetaNota(it, clave, e, multi));
             return sp;
+        }
+
+        static Border Tarjeta()
+        {
+            var b = new Border { Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(10, 7, 10, 8) };
+            b.SetResourceReference(Border.BackgroundProperty, "Fondo");
+            b.SetResourceReference(Border.BorderBrushProperty, "Borde");
+            return b;
+        }
+
+        UIElement TarjetaNota(ItemRevision it, string clave, EntradaNota e, bool multi)
+        {
+            var llave = clave + "|" + e.Id;
+            bool editando = borradores.ContainsKey(llave);
+            bool abierta = editando || notasAbiertas.Contains(llave);
+            var card = Tarjeta();
+            var raiz = new StackPanel();
+            var tipo = string.IsNullOrEmpty(e.Tipo) ? TiposNota.Observacion : e.Tipo;
+
+            var cab = new DockPanel { Background = Brushes.Transparent, Cursor = editando ? Cursors.Arrow : Cursors.Hand, ToolTip = editando ? null : abierta ? "Clic: plegar" : "Clic: leer la nota" };
+            var chev = new TextBlock { Text = abierta ? "▾" : "▸", Width = 14, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            chev.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            DockPanel.SetDock(chev, Dock.Left);
+            cab.Children.Add(chev);
+            var fecha = NotaUi.Texto(e.Fecha.ToString("d MMM", CultureInfo.CurrentCulture), 11, "Texto2");
+            fecha.TextWrapping = TextWrapping.NoWrap; fecha.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(fecha, Dock.Right);
+            cab.Children.Add(fecha);
+            var chip = NotaUi.Chip((e.Resuelta ? "✓ " : "") + tipo, TiposNota.Color(tipo), 10.5);
+            chip.Margin = new Thickness(0, 0, 6, 0);
+            DockPanel.SetDock(chip, Dock.Left);
+            cab.Children.Add(chip);
+            var celda = clave.Substring(clave.LastIndexOf('!') + 1);
+            var titulo = NotaUi.Texto((multi ? celda + " · " : "") + e.Titulo, 12.5, "Texto", FontWeights.SemiBold);
+            titulo.TextWrapping = TextWrapping.NoWrap; titulo.TextTrimming = TextTrimming.CharacterEllipsis;
+            cab.Children.Add(titulo);
+            cab.MouseLeftButtonUp += (a, b) =>
+            {
+                if (borradores.ContainsKey(llave)) return;
+                if (!notasAbiertas.Remove(llave)) notasAbiertas.Add(llave);
+                Detalle();
+            };
+            raiz.Children.Add(cab);
+
+            if (!abierta)
+            {
+                var etiquetas = DefPropiedad.Partir(e.Propiedad("Etiquetas"));
+                if (etiquetas.Count > 0)
+                {
+                    var wp = new WrapPanel { Margin = new Thickness(14, 3, 0, 0) };
+                    foreach (var x in etiquetas.Take(5)) wp.Children.Add(NotaUi.Chip(x, NotaUi.ColorEtiqueta(x), 10.5));
+                    raiz.Children.Add(wp);
+                }
+                card.Child = raiz;
+                return card;
+            }
+
+            var cuerpo = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            if (editando)
+            {
+                var (_, cl, b) = borradores[llave];
+                cuerpo.Children.Add(EditorDe(it, llave, e.Id, cl, b));
+            }
+            else
+            {
+                void Editar() { borradores[llave] = (e.Id, clave, BorradorNota.De(e)); enfocar = llave; Detalle(); }
+                var visor = VisorNota.Crear(e, lv.EsquemaNotas.ToList(), multi ? celda : null, (idx, on) => _ = AlternarCasilla(clave, e, idx, on), 12.5, true);
+                var wrap = new Border { Background = Brushes.Transparent, Child = visor, ToolTip = "Doble clic para editar · clic en las casillas para marcarlas" };
+                wrap.MouseLeftButtonDown += (s, ev) => { if (ev.ClickCount == 2 && !(ev.OriginalSource is CheckBox)) { ev.Handled = true; Editar(); } };
+                cuerpo.Children.Add(wrap);
+                var acc = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+                acc.Children.Add(Btn("✎ Editar", "Edita la nota aquí mismo (también doble clic sobre el texto)", Editar));
+                if (!compacta) acc.Children.Add(Btn("Copiar", "Copia el texto Markdown al portapapeles", () => { try { Clipboard.SetText(e.Texto ?? ""); Pie("Nota copiada."); } catch { } }));
+                acc.Children.Add(Btn("Borrar", "Borra la nota", () => _ = BorrarNota(clave, e)));
+                cuerpo.Children.Add(acc);
+            }
+            raiz.Children.Add(cuerpo);
+            card.Child = raiz;
+            return card;
+        }
+
+        /// <summary>Editor de una nota: completo (Markdown en vivo y propiedades) en la vista completa; título y texto en la compacta.</summary>
+        UIElement EditorDe(ItemRevision it, string llave, string id, string clave, BorradorNota b)
+        {
+            Action cancelar = () => { borradores.Remove(llave); Detalle(); };
+            Action<BorradorNota> guardar = x => _ = GuardarNota(it, llave, id, clave, x);
+            bool foco = enfocar == llave; if (foco) enfocar = null;
+            if (compacta) return EditorSimple(b, guardar, cancelar, foco);
+            var esquema = DefPropiedad.Copiar(lv.EsquemaNotas);
+            var info = id.Length == 0 ? "Nueva nota · celda " + it.Etiqueta + " · " + EstadoCelda.Visible(it) + (it.ValorTexto.Length > 0 ? " · valor " + RevisionCeldas.ParaMostrar(it.ValorTexto) : "") : null;
+            var ed = new EditorNota(b, esquema, NotaUi.EtiquetasDe(lv.TodasLasNotas()), info);
+            ed.AlGuardar = guardar;
+            ed.AlCancelar = cancelar;
+            ed.AlNuevaPropiedad = d => _ = GuardarEsquema(esquema);
+            ed.AlQuitarPropiedad = d => _ = GuardarEsquema(esquema);
+            if (foco) ed.Loaded += (s, e) => ed.Enfocar();
+            return ed;
+        }
+
+        /// <summary>Vista compacta: título y texto (Markdown sin vista previa). Ctrl+Enter guarda, Esc cancela. La categoría y las propiedades no cambian.</summary>
+        static UIElement EditorSimple(BorradorNota b, Action<BorradorNota> guardar, Action cancelar, bool foco)
+        {
+            var sp = new StackPanel();
+            var edT = new TextBox { Text = b.Titulo ?? "", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+            var edX = new TextBox { Text = b.Texto ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            edT.TextChanged += (s, e) => b.Titulo = edT.Text;
+            edX.TextChanged += (s, e) => b.Texto = edX.Text;
+            sp.Children.Add(VistaNotas.ConHint(edT, "Título (opcional)"));
+            sp.Children.Add(VistaNotas.ConHint(edX, "Texto de la nota…"));
+            var bp = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            bp.Children.Add(Btn("Guardar", "Guarda la nota (Ctrl+Enter)", () => guardar(b), true));
+            bp.Children.Add(Btn("Cancelar", "Descarta los cambios (Esc)", cancelar));
+            sp.Children.Add(bp);
+            sp.PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; guardar(b); }
+                else if (e.Key == Key.Escape) { e.Handled = true; cancelar(); }
+            };
+            if (foco) edX.Loaded += (s, e) => { edX.Focus(); edX.CaretIndex = edX.Text.Length; };
+            return sp;
+        }
+
+        /// <summary>Vista compacta: una línea para escribir una nota. Enter la guarda (la primera línea es el título); Mayús+Enter, nueva línea.</summary>
+        UIElement NotaRapida(ItemRevision it)
+        {
+            rapida = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, ToolTip = "Enter guarda la nota · Mayús+Enter: nueva línea · la primera línea es el título" };
+            var caja = rapida;
+            caja.PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key != Key.Enter || Keyboard.Modifiers == ModifierKeys.Shift) return;
+                e.Handled = true;
+                var txt = caja.Text.Trim();
+                if (txt.Length == 0) return;
+                var lineas = txt.Split('\n');
+                var b = new BorradorNota { Tipo = TiposNota.Observacion, Titulo = lineas.Length > 1 ? lineas[0].Trim() : "", Texto = lineas.Length > 1 ? string.Join("\n", lineas.Skip(1)).Trim() : txt };
+                if (b.Texto.Length == 0) b.Texto = b.Titulo;
+                _ = GuardarNota(it, "", "", it.Id, b);
+            };
+            var h = VistaNotas.ConHint(caja, "Escribe una nota y pulsa Enter…");
+            h.Margin = new Thickness(0, 0, 0, 8);
+            return h;
         }
 
         void NuevaNota()
         {
             var l = Elegidos();
             if (l.Count != 1) { Pie("Elige una sola celda para escribir una nota."); return; }
-            var k = ClaveBase(l[0].Id);
-            if (!borradores.ContainsKey(k)) borradores[k] = ("", l[0].Id, new BorradorNota { Tipo = TiposNota.Observacion });
-            modo = Modo.Editar;
+            if (compacta) { rapida?.Focus(); return; }
+            var llave = "+|" + ClaveBase(l[0].Id);
+            if (!borradores.ContainsKey(llave)) borradores[llave] = ("", l[0].Id, new BorradorNota { Tipo = TiposNota.Observacion });
+            enfocar = llave;
             Detalle();
         }
 
-        UIElement EditarNota(ItemRevision it)
-        {
-            var k = ClaveBase(it.Id);
-            if (!borradores.TryGetValue(k, out var bor)) { modo = Modo.Celda; return VerCelda(it); }
-            var sp = new StackPanel();
-            var cab = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var volver = NotaUi.Boton("←  " + it.Etiqueta, "Volver a la celda (el borrador se conserva)", () => { modo = Modo.Celda; Detalle(); }, false, true);
-            volver.Margin = new Thickness(-6, 0, 0, 0);
-            DockPanel.SetDock(volver, Dock.Left);
-            cab.Children.Add(volver);
-            cab.Children.Add(NotaUi.Texto(bor.id.Length == 0 ? "Nueva nota" : "Editando nota", 12, "Texto2"));
-            sp.Children.Add(cab);
-            var esquema = DefPropiedad.Copiar(lv.EsquemaNotas);
-            var info = "Celda " + it.Etiqueta + " · " + EstadoCelda.Visible(it) + (it.ValorTexto.Length > 0 ? " · valor " + RevisionCeldas.ParaMostrar(it.ValorTexto) : "");
-            var ed = new EditorNota(bor.b, esquema, NotaUi.EtiquetasDe(lv.TodasLasNotas()), info);
-            ed.AlGuardar = b => _ = GuardarNota(it, bor.id, bor.clave, b);
-            ed.AlCancelar = () => { borradores.Remove(k); modo = bor.id.Length == 0 ? Modo.Celda : Modo.Nota; Detalle(); };
-            ed.AlNuevaPropiedad = d => _ = GuardarEsquema(esquema);
-            ed.AlQuitarPropiedad = d => _ = GuardarEsquema(esquema);
-            sp.Children.Add(ed);
-            ed.Enfocar();
-            return sp;
-        }
-
-        async Task GuardarNota(ItemRevision it, string id, string clave, BorradorNota b)
+        async Task GuardarNota(ItemRevision it, string llave, string id, string clave, BorradorNota b)
         {
             if (string.IsNullOrWhiteSpace(b.Texto) && string.IsNullOrWhiteSpace(b.Titulo)) { Pie("Escribe el título o el texto de la nota."); return; }
             if (string.IsNullOrWhiteSpace(b.Texto)) b.Texto = b.Titulo;
@@ -912,11 +1083,12 @@ namespace VinculosMetradoExcel
                 });
             }
             catch (Exception ex) { Registro.Log("VentanaRevision.GuardarNota: " + ex); Pie("⚠ No se pudo guardar la nota: " + ex.Message); return; }
-            borradores.Remove(ClaveBase(it.Id));
-            notaAbierta = clave + "|" + (nueva?.Id ?? id);
-            modo = ok ? Modo.Nota : Modo.Celda;
+            borradores.Remove(llave);
+            if (ok) notasAbiertas.Add(clave + "|" + (nueva?.Id ?? id));
             Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             Listar();
+            Detalle();
+            if (compacta && id.Length == 0) rapida?.Focus();
             Pie(!ok ? "Esa nota ya no existe." : id.Length == 0 ? "Nota guardada en " + it.Etiqueta + "." : "Nota actualizada.");
         }
 
@@ -933,7 +1105,7 @@ namespace VinculosMetradoExcel
             var libro = lv;
             try { await Vmx.EnMacro(() => libro.BorrarEntrada(clave, e.Id)); }
             catch (Exception ex) { Pie("⚠ No se pudo borrar: " + ex.Message); return; }
-            modo = Modo.Celda;
+            notasAbiertas.Remove(clave + "|" + e.Id);
             Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             Listar();
             Pie("Nota borrada.");
@@ -948,18 +1120,6 @@ namespace VinculosMetradoExcel
             try { await Vmx.EnMacro(() => libro.CambiarEntrada(clave, e.Id, b)); Pie(on ? "Casilla marcada." : "Casilla desmarcada."); }
             catch (Exception ex) { Pie("⚠ " + ex.Message); }
             Detalle();
-        }
-
-        async Task PonerSustento(ItemRevision it, string sustento)
-        {
-            if ((it.Sustento ?? "") == sustento) return;
-            var libro = lv;
-            try
-            {
-                await Vmx.EnMacro(() => { it.Sustento = sustento; RevisionCeldas.Sincronizar(libro.Internos.GruposRevision, it); libro.Guardar(); });
-                Pie(sustento.Length == 0 ? "Sustento quitado." : "Sustento de " + it.Etiqueta + ": " + sustento + ".");
-            }
-            catch (Exception ex) { Pie("⚠ " + ex.Message); }
         }
 
         // ------------------------------------------------------------------ estados
@@ -993,26 +1153,8 @@ namespace VinculosMetradoExcel
             var msgPartida = partida != partidaAntes && partida == EstadosAvance.Completa ? " La partida " + grp.Partida + " quedó Completa: márcala como Revisada en el panel cuando la hayas revisado."
                            : partida != partidaAntes && partidaAntes == EstadosAvance.Completa ? " La partida " + grp.Partida + " volvió a En proceso." : "";
             var quien = l.Count == 1 ? l[0].Etiqueta : l.Count + " celdas";
-            var nombre = accion == EstadoCelda.AccionQuitar ? "sin marca" : accion == EstadoCelda.AccionError ? "observada con error" : accion.ToLowerInvariant();
+            var nombre = accion == EstadoCelda.AccionQuitar ? "por verificar" : accion == EstadoCelda.AccionError ? "observada con error" : accion.ToLowerInvariant();
 
-            // una observada lleva su motivo: si no tiene nota, se abre una nueva
-            bool pideNota = l.Count == 1 && (accion == EstadoCelda.Observada || accion == EstadoCelda.AccionError) && lv.NotasDeCelda(ClaveBase(l[0].Id)).Count == 0;
-            if (pideNota)
-            {
-                var it = l[0];
-                cargando = true; lista.SelectedItems.Clear();
-                var fila = (lista.ItemsSource as List<FilaRevision>)?.FirstOrDefault(x => x.It.Id == it.Id);
-                if (fila != null) lista.SelectedItem = fila;
-                cargando = false;
-                if (fila != null)
-                {
-                    borradores[ClaveBase(it.Id)] = ("", it.Id, new BorradorNota { Tipo = TiposNota.Observacion });
-                    modo = Modo.Editar;
-                    Detalle();
-                    Pie(quien + " " + nombre + ". Escribe el motivo en la nota." + msgPartida);
-                    return;
-                }
-            }
             bool avanzar = ckAvanzar.IsChecked == true && accion != EstadoCelda.AccionQuitar && grupo == grp;
             var sigue = avanzar ? Avanzar(antes, new HashSet<string>(l.Select(x => x.Id))) : "";
             Pie(quien + ": " + nombre + "." + msgPartida + sigue);
@@ -1403,14 +1545,14 @@ namespace VinculosMetradoExcel
             var ruta = Path.Combine(dir, baseNom + "_REV_" + (sbNom.Length > 0 ? sbNom.ToString() : "grupo") + ".csv");
             string C(string s) { s = s ?? ""; return s.IndexOfAny(new[] { ';', '"', '\n', '\r' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s; }
             var sb = new StringBuilder();
-            sb.AppendLine("Libro;Grupo;Celda;Partida;Elemento;Columna;Valor;Estado;Sustento;Autor;Fecha;Notas;Última nota");
+            sb.AppendLine("Libro;Grupo;Celda;Partida;Elemento;Columna;Valor;Estado;Autor;Fecha;Notas;Última nota");
             foreach (var it in grupo.Items)
             {
                 var notas = lv.NotasDeCelda(ClaveBase(it.Id));
                 sb.AppendLine(string.Join(";", new[]
                 {
                     C(libroNombre), C(grupo.Nombre), C(it.Etiqueta), C(it.Partida), C(it.Elemento), C(it.Columna), C(RevisionCeldas.ParaMostrar(it.ValorTexto)),
-                    C(EstadoCelda.Visible(it)), C(it.Sustento), C(it.Autor), it.Fecha?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "",
+                    C(EstadoCelda.Visible(it)), C(it.Autor), it.Fecha?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "",
                     notas.Count.ToString(CultureInfo.InvariantCulture), C(notas.FirstOrDefault().e?.Titulo),
                 }));
             }

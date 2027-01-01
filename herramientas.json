@@ -104,7 +104,7 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
@@ -121,13 +121,12 @@
         "VMT.NOTA()",
         "VMT.AVANCE()"
       ],
-      "proposito": "MLINK Excel (VinculosMetradoExcel, Excel-DNA .NET 8) bilateral y Multi-DWG con AutoCAD / Civil 3D: panel lateral con pestanas Celda, Notas, Revision e Indice (cambio con un clic); objetos vinculados con valor, comentario y aviso de objetos ocultos; revision por estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con sustento aparte, un solo estado por celda y grupos que reunen otros grupos; notas con titulo, categoria, propiedades tipo Notion y editor de Markdown en vivo (los comentarios pasan a notas); ventana Rangos de partida (automatica, con rangos personalizados y vista previa) y perfiles de planilla; criterios de regla en pausa desde Configuracion; formula con asistencia, copiar/pegar metadatos, Guia fila/col, Procesar objetos, Reporte por secciones, MCP en :7791 y CLI VmxLote.",
+      "proposito": "MLINK Excel (VinculosMetradoExcel, Excel-DNA .NET 8) bilateral y Multi-DWG con AutoCAD / Civil 3D: panel lateral con pestanas Celda, Notas e Indice (cambio con un clic); objetos vinculados elegidos a mano con valor, comentario y aviso de objetos ocultos (sin sistema de reglas por criterio desde 0.8.1); revision por estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con un solo estado por celda y grupos que reunen otros grupos, en vista completa o compacta; notas opcionales con titulo, categoria, propiedades tipo Notion y editor de Markdown en vivo (los comentarios pasan a notas); ventana Rangos de partida y perfiles de planilla; formula con asistencia, copiar/pegar metadatos, Guia fila/col, Procesar objetos, Reporte por secciones, MCP en :7791 y CLI VmxLote.",
       "archivos": [
         "src/VentanaRangos.cs",
         "src/RevisionExcel.cs",
         "src/EditorVivo.cs",
         "src/NotaUi.cs",
-        "src/VistaRevisionPanel.cs",
         "src/Complemento.cs",
         "src/Cinta.cs",
         "src/PanelVmt.cs",

@@ -455,8 +455,11 @@ namespace VinculosMetradoExcel
         public int Notas { get; set; }
         public int Pendientes { get; set; }
         public int Fila { get; set; }
-        public double Pct => Datos == 0 ? 0 : (double)Confirmadas / Datos;
-        public string Vinculos => Confirmadas + "/" + Datos;
+        /// <summary>Celdas de la partida en revisión y cuántas están Aprobadas o No aplica.</summary>
+        public int EnRevision { get; set; }
+        public int Revisadas { get; set; }
+        public double Pct => EnRevision == 0 ? 0 : (double)Revisadas / EnRevision;
+        public string Vinculos => EnRevision == 0 ? "" : Revisadas + "/" + EnRevision;
         public string PctTxt => Datos == 0 ? "" : Pct.ToString("P0", CultureInfo.CurrentCulture);
         public string DifTxt => Difieren == 0 ? "" : Difieren.ToString(CultureInfo.InvariantCulture);
         public string NotasTxt => Notas == 0 ? "" : Notas + (Pendientes > 0 ? " ⚑" + Pendientes : "");
@@ -517,7 +520,7 @@ namespace VinculosMetradoExcel
             var gv = new GridView();
             gv.Columns.Add(Col("Partida", "Codigo", "Codigo", 60));
             gv.Columns.Add(Col("Avance", "AvanceTxt", "OrdenAvance", 108));
-            gv.Columns.Add(Col("Vínculos", "Vinculos", "Pct", 60));
+            gv.Columns.Add(Col("Revisadas", "Vinculos", "Pct", 66));
             gv.Columns.Add(ColAlerta("Dif.", "DifTxt", "Difieren", 36));
             gv.Columns.Add(ColAlerta("Notas", "NotasTxt", "Notas", 54));
             gv.Columns.Add(Col("Nombre", "Nombre", "Nombre", 240));
@@ -629,24 +632,30 @@ namespace VinculosMetradoExcel
             }
             var res = lv.ResumenPartidas();
             var nts = lv.NotasPorPartida();
+            // estados de celda por partida (un solo estado por celda aunque esté en varios grupos)
+            var rev = lv.Internos.GruposRevision.SelectMany(g => g.Items).Where(i => !string.IsNullOrEmpty(i.Partida))
+                .GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderByDescending(i => i.Fecha ?? DateTime.MinValue).First())
+                .GroupBy(i => i.Partida, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => RevisionCeldas.Resumir(g), StringComparer.OrdinalIgnoreCase);
             var nuevo = new List<FilaIndice>(lv.Partidas.Count);
             foreach (var p in lv.Partidas)
             {
                 res.TryGetValue(p, out var r);
                 nts.TryGetValue(p, out var n);
                 lv.Internos.Avance.TryGetValue(LibroVmt.ClaveAvance(p, lv.Hoja), out var av);
+                rev.TryGetValue(p.Codigo ?? "", out var rc);
                 nuevo.Add(new FilaIndice
                 {
                     P = p, Codigo = p.Codigo, Nombre = p.Nombre, Unidad = p.Unidad, Avance = av?.Estado ?? EstadosAvance.Pendiente, Fila = p.FilaIni,
                     Datos = r.datos, ConRegla = r.conRegla, Confirmadas = r.confirmadas, Coinciden = r.ok, Difieren = r.difieren, Notas = n.entradas, Pendientes = n.pendientes,
+                    EnRevision = rc?.Total ?? 0, Revisadas = rc?.Cerradas ?? 0,
                 });
             }
             filas = nuevo;
-            int datos = filas.Sum(x => x.Datos), conf = filas.Sum(x => x.Confirmadas), dif = filas.Sum(x => x.Difieren), pend = filas.Sum(x => x.Pendientes);
+            int datos = filas.Sum(x => x.Datos), enRev = filas.Sum(x => x.EnRevision), revisadas = filas.Sum(x => x.Revisadas), dif = filas.Sum(x => x.Difieren), pend = filas.Sum(x => x.Pendientes);
             int completas = filas.Count(x => x.Avance == EstadosAvance.Completa || x.Avance == EstadosAvance.Revisada);
-            tResumen.Text = filas.Count + " partidas · " + completas + " completas o revisadas · " + datos + " datos · " + conf + " con regla confirmada"
+            tResumen.Text = filas.Count + " partidas · " + completas + " completas o revisadas · " + datos + " datos · " + revisadas + " de " + enRev + " celdas en revisión aprobadas o no aplica"
                             + (dif > 0 ? " · " + dif + " difieren del dibujo" : "") + (pend > 0 ? " · " + pend + " pendientes de nota" : "");
-            barra.Value = datos == 0 ? 0 : (double)conf / datos;
+            barra.Value = enRev == 0 ? 0 : (double)revisadas / enRev;
             lvIndice.ItemsSource = filas;
             vista = CollectionViewSource.GetDefaultView(filas);
             vista.Filter = Pasa;

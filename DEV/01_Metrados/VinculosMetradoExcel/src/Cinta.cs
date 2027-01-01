@@ -31,13 +31,11 @@ namespace VinculosMetradoExcel
           <button id='celdasCad' label='Celdas de la selección' size='large' getImage='Imagen' onAction='Accion' supertip='Toma lo seleccionado en AutoCAD y salta a la celda que lo usa.'/>
           <button id='procesar' label='Procesar objetos' size='large' getImage='Imagen' onAction='Accion' screentip='Procesar objetos vinculados' supertip='Ventana aparte con los objetos de la celda: los lleva a una unidad común, los concatena con + u otro signo, ajusta el formato y los inserta en el editor de fórmula. Espacio activa o desactiva, Enter inserta.'/>
           <button id='conectar' label='Conectar' getImage='Imagen' onAction='Accion' supertip='Busca AutoCAD o Civil 3D con el conector MLINK y se conecta.'/>
-          <button id='proponer' label='Proponer partida' getImage='Imagen' getVisible='Visible' onAction='Accion' supertip='Propone reglas por criterio para las celdas sin regla de la partida actual.'/>
-          <menu id='mMedir' label='Medir y escribir' getImage='Imagen' itemSize='normal' supertip='Medir en el dibujo, escribir lo confirmado y el informe CSV.'>
-            <button id='medir' label='Medir partida' getImage='Imagen' onAction='Accion' supertip='Mide en el dibujo las celdas con regla de la partida actual (Multi-DWG).'/>
-            <button id='medirTodo' label='Medir hoja' getImage='Imagen' onAction='Accion' supertip='Mide todas las celdas con regla de la hoja.'/>
+          <menu id='mMedir' label='Medir' getImage='Imagen' itemSize='normal' supertip='Medir en el dibujo las celdas con objetos e informe CSV.'>
+            <button id='medir' label='Medir partida' getImage='Imagen' onAction='Accion' supertip='Mide en el dibujo las celdas con objetos de la partida actual (Multi-DWG).'/>
+            <button id='medirTodo' label='Medir hoja' getImage='Imagen' onAction='Accion' supertip='Mide todas las celdas con objetos de la hoja.'/>
             <menuSeparator id='ms1'/>
-            <button id='escribir' label='Escribir confirmadas' getImage='Imagen' onAction='Accion' supertip='Escribe en las celdas el valor medido de las reglas confirmadas de la partida (con respaldo del archivo).'/>
-            <button id='informe' label='Informe CSV' getImage='Imagen' onAction='Accion' supertip='Guarda junto al libro un CSV con cada celda, su regla, el valor medido y el estado.'/>
+            <button id='informe' label='Informe CSV' getImage='Imagen' onAction='Accion' supertip='Guarda junto al libro un CSV con cada celda, sus objetos, el valor medido y el estado.'/>
           </menu>
         </group>
         <group id='vmxCelda' label='Celda'>
@@ -66,7 +64,7 @@ namespace VinculosMetradoExcel
         public void AlCargar(IRibbonUI r) { ui = r; Vmx.Cinta = this; }
 
         /// <summary>«Proponer partida» solo se ve con los criterios de regla activos (Configuración).</summary>
-        public bool Visible(IRibbonControl c) => c.Id != "proponer" || Vmx.Pref.CriteriosRegla;
+        public bool Visible(IRibbonControl c) => true;
 
         public void Invalidar() { try { ui?.Invalidate(); } catch { } }
 

@@ -23,8 +23,6 @@ namespace VinculosMetrado
         /// <summary>Orden de etapas para listas y leyendas.</summary>
         public static readonly string[] Visibles = { Pendiente, PorVerificar, Observada, Error, Corregida, Aprobada, NoAplica };
 
-        public static readonly string[] Sustentos = { "", "Directo del plano", "Sin cota", "Calculado", "Supuesto" };
-
         /// <summary>Estado guardado canónico ("" = sin marca). Acepta también los nombres de la paleta antigua.</summary>
         public static string Normalizar(string s)
         {
@@ -145,7 +143,7 @@ namespace VinculosMetrado
 
         /// <summary>
         /// Pasa un ítem de la paleta antigua a los estados de celda. Revisar → Observada; Alerta → Observada grave;
-        /// Directo y Supuesto dejan de ser estados y quedan como sustento. Devuelve true si cambió algo.
+        /// Directo y Supuesto dejan de ser estados: quedan sin marca (y sin su color). Devuelve true si cambió algo.
         /// </summary>
         public static bool Migrar(ItemRevision it)
         {
@@ -157,9 +155,9 @@ namespace VinculosMetrado
                 case EstadoRevisionMetrado.Revisar: it.Estado = EstadoCelda.Observada; it.Grave = false; break;
                 case EstadoRevisionMetrado.Alerta: it.Estado = EstadoCelda.Observada; it.Grave = true; break;
                 case EstadoRevisionMetrado.Directo:
-                    it.Estado = ""; if (it.Sustento.Length == 0) it.Sustento = "Directo del plano"; it.Repintar = true; break;
+                    it.Estado = ""; it.Repintar = true; break;
                 case EstadoRevisionMetrado.Supuesto:
-                    it.Estado = ""; if (it.Sustento.Length == 0) it.Sustento = "Supuesto"; it.Repintar = true; break;
+                    it.Estado = ""; it.Repintar = true; break;
                 case EstadoRevisionMetrado.Aprobada: it.Estado = EstadoCelda.Aprobada; break;
                 case EstadoRevisionMetrado.NoAplica: it.Estado = EstadoCelda.NoAplica; break;
                 default: it.Estado = EstadoCelda.Normalizar(antes); break;

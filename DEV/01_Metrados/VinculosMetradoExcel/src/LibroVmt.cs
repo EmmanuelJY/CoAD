@@ -82,7 +82,17 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Propiedades de las notas del libro (las de siempre si el libro no tiene otras).</summary>
-        public List<DefPropiedad> EsquemaNotas => Internos.PropiedadesNotas ??= DefPropiedad.PorDefecto();
+        public List<DefPropiedad> EsquemaNotas
+        {
+            get
+            {
+                if (Internos.PropiedadesNotas == null) return Internos.PropiedadesNotas = DefPropiedad.PorDefecto();
+                // las propiedades retiradas en 0.8.1 salen del esquema si ninguna nota las tiene escritas
+                Internos.PropiedadesNotas.RemoveAll(d => DefPropiedad.Retiradas.Contains(d.Nombre)
+                    && !TodasLasNotas().Any(e => e.Propiedad(d.Nombre).Length > 0));
+                return Internos.PropiedadesNotas;
+            }
+        }
 
         /// <summary>Todas las entradas de notas del libro.</summary>
         public IEnumerable<EntradaNota> TodasLasNotas() => Internos.Notas.Values.SelectMany(n => n.Entradas);
