@@ -832,10 +832,7 @@ namespace VinculosMetradoExcel
             tQue.Text = (dato.Partida?.Codigo ?? "—") + " · " + (string.IsNullOrWhiteSpace(dato.Descripcion) ? "—" : dato.Descripcion) + " · " +
                         (string.IsNullOrWhiteSpace(dato.Encabezado) ? "—" : dato.Encabezado) + (string.IsNullOrEmpty(dato.Unidad) ? "" : " (" + dato.Unidad + ")");
             var est = lv.Estado(dato);
-            badge.Visibility = Visibility.Visible;
-            badge.Background = est == EstadoDato.SinRegla ? Tema.B("Hover") : Pincel(est);
-            tBadge.Text = est == EstadoDato.SinObjetos && TieneObjetos(dato) ? "Sin medida" : Comparar.Texto(est).Substring(2);
-            tBadge.Foreground = est == EstadoDato.SinRegla ? Tema.B("Texto2") : Brushes.Black;
+            PonerEstadoRevision();
             var s = "Excel " + dato.Valor.ToString("0.###", cul);
             if (lv.Resultados.TryGetValue(dato.Clave, out var r))
             {
@@ -844,6 +841,30 @@ namespace VinculosMetradoExcel
                 if (r.Avisos.Count > 0) s += "\n" + string.Join(" ", r.Avisos);
             }
             tValores.Text = s;
+        }
+
+        /// <summary>La etiqueta de la cabecera muestra el estado de revisión de la celda (el de la ventana Revisión), no el de su regla.</summary>
+        void PonerEstadoRevision()
+        {
+            var kb = VentanaRevision.ClaveBase(dato.Clave);
+            var it = lv.Internos.GruposRevision.SelectMany(g => g.Items)
+                .Where(i => string.Equals(VentanaRevision.ClaveBase(i.Id), kb, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(i => i.Fecha ?? DateTime.MinValue).FirstOrDefault();
+            badge.Visibility = Visibility.Visible;
+            if (it == null)
+            {
+                badge.Background = Tema.B("Hover");
+                tBadge.Text = "Sin revisión";
+                tBadge.Foreground = Tema.B("Texto2");
+                badge.ToolTip = "La celda no está en ningún grupo de la ventana Revisión.";
+                return;
+            }
+            var vis = EstadoCelda.Visible(it);
+            bool sinColor = vis == EstadoCelda.Pendiente || vis == EstadoCelda.PorVerificar;
+            badge.Background = sinColor ? Tema.B("Hover") : NotaUi.Pincel(EstadoCelda.HexFuerte(vis));
+            tBadge.Text = EstadoCelda.Icono(vis) + "  " + vis;
+            tBadge.Foreground = sinColor ? Tema.B("Texto") : Brushes.White;
+            badge.ToolTip = VentanaRevision.Explicacion(vis);
         }
 
         /// <summary>Sus objetos están en el dibujo, aunque la regla no les saque una medida.</summary>
@@ -862,12 +883,9 @@ namespace VinculosMetradoExcel
             var peor = estados.Count == 0 ? EstadoDato.SinRegla
                      : estados.Contains(EstadoDato.Difiere) ? EstadoDato.Difiere : estados.Contains(EstadoDato.SinObjetos) ? EstadoDato.SinObjetos
                      : estados.Contains(EstadoDato.Propuesta) ? EstadoDato.Propuesta : EstadoDato.Ok;
-            badge.Visibility = Visibility.Visible;
-            badge.Background = peor == EstadoDato.SinRegla ? Tema.B("Hover") : Pincel(peor);
-            tBadge.Text = peor == EstadoDato.SinObjetos && DatosVista.Where(d => lv.Celda(d) != null && lv.Estado(d) == EstadoDato.SinObjetos).All(TieneObjetos) ? "Sin medida" : Comparar.Texto(peor).Substring(2);
-            tBadge.Foreground = peor == EstadoDato.SinRegla ? Tema.B("Texto2") : Brushes.Black;
+            PonerEstadoRevision();
             int objs = HandlesVista().Count;
-            tValores.Text = "Excel " + dato.Valor.ToString("0.###", cul) + "   ·   " + conRegla + " de " + subs.Count + " números con regla" +
+            tValores.Text = "Excel " + dato.Valor.ToString("0.###", cul) + "   ·   " + conRegla + " de " + subs.Count + " números con objetos" +
                             (lv.Celda(dato) != null ? " + listado de la celda" : "") + "   ·   " + objs + " objeto(s)";
         }
 

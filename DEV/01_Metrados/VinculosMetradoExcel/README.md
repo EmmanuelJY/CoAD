@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.3: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.4: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.4:** en la vista compacta de **Revisión**, el avance muestra el ícono y la cantidad de cada estado, como la 0.7. En el panel, la etiqueta junto a la celda muestra su **estado de revisión** (Por verificar, Observada, Aprobada…, o «Sin revisión» si no está en ningún grupo) en lugar del estado de la regla antigua (Propuesta, Confirmada). No cambia el conector de AutoCAD (0.7.4).
 
 > **0.8.3:** la ventana **Revisión** se parece más a la 0.7: la lista tiene filas chatas de una línea (celda · columna — elemento «última nota» y valor). La vista **compacta** conserva todos los filtros y botones de la completa, con todo un poco más chico. Al editar una nota en la compacta se ve el formato en vivo, sin barra de herramientas. Se quita de la ventana la casilla **Pintar la celda en Excel** (sigue en Configuración › Revisión). No cambia el conector de AutoCAD (0.7.4).
 
@@ -77,7 +79,7 @@ Las pestañas cambian con un solo clic, también después de moverse por las cel
 
 | Sección | Contenido |
 |---|---|
-| Cabecera | Celda, partida, elemento, columna y unidad; valor del Excel y valor medido; estado (OK, Difiere, Propuesta, Sin objetos). Si la fórmula tiene varios números, se elige cuál vincular. |
+| Cabecera | Celda, partida, elemento, columna y unidad; valor del Excel, valor medido y su diferencia; etiqueta con el estado de revisión de la celda (o «Sin revisión»). Si la fórmula tiene varios números, se elige cuál vincular. |
 | Partida y avance | Datos de la partida y cómo va su revisión: celdas aprobadas, no aplica, observadas, corregidas y por verificar. Estado de avance (Pendiente, En proceso, Completa, Revisada) y **Medir partida**. |
 | Objetos vinculados | Estado (✔ aprobado, ⚑ pendiente, ↻ actualizado), handle, objeto, **Valor**, **Comentario**, capa y origen (criterio o a mano). **Valor** muestra la medida del objeto (en vivo, o la última guardada en gris y cursiva) y no se edita, porque sale de una propiedad. Solo los objetos sin medida numérica (textos) aceptan un valor escrito. Para medir con otra propiedad: **Procesar…** → Medida **Propiedad**. Doble clic: ir en AutoCAD. Menú: copiar handles, quitar, borrar valor y comentario, estado de revisión. Abajo: el dibujo fuente (Multi-DWG) y **Quitar todos los objetos**. |
 | Fórmula con asistencia | Editor de la fórmula en el idioma de Excel. Sugiere funciones mientras escribes (Tab o Enter) y muestra su sintaxis. Cada referencia muestra su valor, qué dato es (columna y unidad), si está vinculada y avisos: celda vacía, texto, error, otra partida, difiere del dibujo, `#REF!`. **Editor avanzado…** abre la ventana Procesar, donde están las funciones rápidas, los objetos y las celdas de Excel. |
@@ -304,6 +306,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.8.4**, 2027-01-01: `Probar-Revision.ps1` 17/17; avance compacto y etiqueta del panel revisados en pantalla.
+
 **0.8.3**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas revisadas en pantalla.
 
 **0.8.2**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas completa y compacta revisadas en pantalla.
@@ -404,6 +408,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.4 | 2027-01-01 | Avance con íconos y cantidades en la vista compacta de Revisión; la etiqueta del panel muestra el estado de revisión de la celda en lugar del de la regla. |
 | 0.8.3 | 2027-01-01 | Ventana Revisión: filas chatas de una línea como la 0.7; la compacta conserva todos los filtros y botones, más chicos; editor de notas con formato en vivo en la compacta; se quita la casilla Pintar la celda de la ventana. |
 | 0.8.2 | 2027-01-01 | Ventana Revisión: la vista compacta muestra la lista de revisión con la celda debajo (divisor arrastrable, también en la completa); nota rápida en las dos vistas; la última nota se abre sola al entrar a la celda. |
 | 0.8.1 | 2027-01-01 | Se retira el sistema de reglas por criterio, el sustento, la pestaña Revisión del panel y las propiedades «Plano o lámina» y «Consultar a». Notas opcionales. Ventana Revisión con seis botones de estado, notas desplegables como en la pestaña Notas y vista compacta. El estado se pone sobre el valor actual de la celda. |

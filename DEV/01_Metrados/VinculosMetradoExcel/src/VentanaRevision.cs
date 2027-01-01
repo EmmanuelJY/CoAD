@@ -390,7 +390,7 @@ namespace VinculosMetradoExcel
                 MinWidth = 460; Width = Math.Min(Math.Max(anchoCompleto, 900), area.Width - 40); Height = Math.Min(Math.Max(altoCompleto, 640), area.Height - 20);
             }
             Acomodar();
-            Detalle();
+            ActualizarResumenYLista();
         }
 
         bool EditandoNotas() => borradores.Count > 0 && EditandoCelda(Elegidos().Count == 1 ? Elegidos()[0] : null);
@@ -529,6 +529,26 @@ namespace VinculosMetradoExcel
                                              (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica) })
                 pResumen.Children.Add(ChipResumen(v, n));
             var partida = string.IsNullOrEmpty(grupo.Partida) ? "" : EstadoPartida(grupo.Partida);
+            if (compacta)
+            {
+                // compacta: ícono y cantidad de cada estado, como la 0.7
+                tAvance.Inlines.Clear();
+                var c2 = TryFindResource("Texto2") as Brush ?? Brushes.Gray;
+                tAvance.Inlines.Add(new System.Windows.Documents.Run(r.Total + " celdas") { Foreground = c2 });
+                foreach (var (v, n) in new[] { (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error),
+                                                 (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica) })
+                {
+                    if (n == 0) continue;
+                    tAvance.Inlines.Add(new System.Windows.Documents.Run("   " + EstadoCelda.Icono(v) + " ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(v)), FontWeight = FontWeights.Bold });
+                    tAvance.Inlines.Add(new System.Windows.Documents.Run(n.ToString(CultureInfo.CurrentCulture)) { ToolTip = v });
+                }
+                tAvance.Inlines.Add(new System.Windows.Documents.Run("   · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado" + (partida.Length > 0 ? " · " + partida : "")) { Foreground = c2 });
+                tAvance.ToolTip = r.PorRevisar + " por revisar" + (partida.Length > 0 ? " · partida " + grupo.Partida + ": " + partida : "");
+                ResaltarResumen();
+                Listar();
+                return;
+            }
+            tAvance.ToolTip = null;
             tAvance.Text = r.Total + " celdas · " + r.PorRevisar + " por revisar · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado"
                          + (partida.Length > 0 ? " · partida " + grupo.Partida + ": " + partida : "")
                          + (r.Completa && partida != EstadosAvance.Revisada ? "  ✓ Todo aprobado: marca la partida como Revisada en el panel cuando la hayas revisado." : "");
