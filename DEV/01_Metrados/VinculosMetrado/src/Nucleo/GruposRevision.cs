@@ -136,6 +136,18 @@ namespace VinculosMetrado
         public string Autor { get; set; } = "";
         public DateTime? Fecha { get; set; }
 
+        // ---- estados de celda (MLINK Excel 0.8.0, ver RevisionCeldas): los usa solo el complemento de Excel
+        /// <summary>Observada con error (rojo) en lugar de duda (amarillo).</summary>
+        public bool Grave { get; set; }
+        /// <summary>De dónde sale el dato: Directo del plano, Sin cota, Calculado o Supuesto. No es un estado.</summary>
+        public string Sustento { get; set; } = "";
+        /// <summary>Valor de la celda al poner el estado; null = aún sin valor de referencia.</summary>
+        public string ValorMarcado { get; set; }
+        /// <summary>0 = paleta antigua (Directo, Supuesto, Revisar, Alerta); 2 = estados de celda.</summary>
+        public int Esquema { get; set; }
+        /// <summary>El color de la celda en Excel debe volver a ponerse (tras pasar a los estados de celda).</summary>
+        public bool Repintar { get; set; }
+
         public bool PendienteRevision => Estado != EstadoRevisionMetrado.Aprobada && Estado != EstadoRevisionMetrado.NoAplica;
 
         public void Marcar(string estado, string comentario, string autor, DateTime cuando, bool cambiarEstado = true)
@@ -156,6 +168,7 @@ namespace VinculosMetrado
             Estado = "";
             Comentario = "";
             Fecha = null;
+            Grave = false;
         }
     }
 
@@ -170,6 +183,8 @@ namespace VinculosMetrado
         public DateTime Creado { get; set; } = DateTime.Now;
         public DateTime Actualizado { get; set; } = DateTime.Now;
         public List<ItemRevision> Items { get; set; } = new List<ItemRevision>();
+        /// <summary>Grupos que reúne (p. ej. «Todo P04»): sus celdas aparecen también aquí, con el mismo estado. Vacío = grupo simple.</summary>
+        public List<string> Incluye { get; set; } = new List<string>();
 
         public ItemRevision Item(string id) =>
             Items?.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -265,7 +280,7 @@ namespace VinculosMetrado
             return RefXl.Parse(s, out fila, out col);
         }
 
-        static bool EsCelda(ItemRevision it, string texto)
+        public static bool EsCelda(ItemRevision it, string texto)
         {
             if (!Posicion(it, out _, out int f, out int c)) return Analizador.Normal(it?.Etiqueta).Contains(Analizador.Normal(texto));
             var limpio = System.Text.RegularExpressions.Regex.Replace(texto, @"\s*:\s*", ":");
@@ -291,6 +306,9 @@ namespace VinculosMetrado
         /// <summary>Lo que más atención pide va primero; lo cerrado, al final.</summary>
         static int Urgencia(ItemRevision it)
         {
+            // estados de celda (Excel 0.8.0)
+            if (it.Estado == EstadoCelda.Observada) return it.Grave ? 0 : 1;
+            if (it.Estado == EstadoCelda.Corregida) return 2;
             switch (EstadoRevisionMetrado.Normalizar(it.Estado))
             {
                 case EstadoRevisionMetrado.Alerta: return 0;

@@ -1,4 +1,4 @@
-// Entrada del complemento de Excel: eventos de Excel, acciones de la cinta y pedidos que llegan desde AutoCAD.
+﻿// Entrada del complemento de Excel: eventos de Excel, acciones de la cinta y pedidos que llegan desde AutoCAD.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -238,7 +238,7 @@ namespace VinculosMetradoExcel
                 switch (id)
                 {
                     case "analizar": Analizar(); break;
-                    case "definirPartida": VentanaPartidaManual.Abrir(); break;
+                    case "definirPartida": VentanaRangos.Abrir(); break;
                     case "perfiles": VentanaPerfiles.Abrir(); break;
                     case "copiarMeta": CopiarMetadatos(); break;
                     case "pegarMeta": PegarMetadatos(); break;
@@ -305,6 +305,7 @@ namespace VinculosMetradoExcel
 
         public static async Task Proponer()
         {
+            if (!Vmx.Pref.CriteriosRegla) throw new InvalidOperationException("Los criterios de regla están desactivados (Configuración › Criterios de regla).");
             var lv = Requerir();
             var p = PartidaActual(lv) ?? throw new InvalidOperationException("Coloca el cursor dentro de una partida.");
             await AsegurarCad();

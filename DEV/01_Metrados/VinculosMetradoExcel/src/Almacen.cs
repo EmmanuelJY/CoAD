@@ -54,6 +54,8 @@ namespace VinculosMetradoExcel
         public List<PartidaManual> PartidasManuales { get; set; } = new List<PartidaManual>();
         /// <summary>Id del perfil reutilizable de reconocimiento de planilla elegido para este libro (vacío = automático).</summary>
         public string PerfilId { get; set; } = "";
+        /// <summary>Propiedades de las notas del libro (Etiquetas, Plano o lámina, Consultar a, Prioridad y las del usuario). null = las de siempre.</summary>
+        public List<DefPropiedad> PropiedadesNotas { get; set; }
         /// <summary>Hora en que se guardaron estos datos (para elegir entre el libro y el espejo).</summary>
         public DateTime Guardado { get; set; }
     }
@@ -161,6 +163,12 @@ namespace VinculosMetradoExcel
                 if (g.Items == null) g.Items = new List<ItemRevision>();
             d.PartidasManuales = d.PartidasManuales ?? new List<PartidaManual>();
             d.PerfilId = d.PerfilId ?? "";
+            if (d.PropiedadesNotas != null)
+            {
+                d.PropiedadesNotas.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Nombre));
+                foreach (var x in d.PropiedadesNotas) { x.Opciones = x.Opciones ?? new List<string>(); if (Array.IndexOf(TiposPropiedad.Todos, x.Tipo) < 0) x.Tipo = TiposPropiedad.Texto; }
+            }
+            foreach (var g in d.GruposRevision) g.Incluye = g.Incluye ?? new List<string>();
             d.Proyecto.FuentesDwg = d.Proyecto.FuentesDwg ?? new List<FuenteDwg>();
         }
 

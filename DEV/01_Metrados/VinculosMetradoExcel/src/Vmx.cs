@@ -50,6 +50,13 @@ namespace VinculosMetradoExcel
         /// <summary>Revisión celdas: orden de la lista (MotorRevision.Ordenes) y si va al revés.</summary>
         public string OrdenRevision { get; set; } = MotorRevision.OrdenGrupo;
         public bool OrdenRevisionAlReves { get; set; } = false;
+        /// <summary>Revisión celdas: pintar la celda en Excel con el color de su estado.</summary>
+        public bool PintarRevision { get; set; } = true;
+        /// <summary>Revisión celdas: filtro de la lista (RevisionCeldas.Vistas).</summary>
+        public string VistaRevision { get; set; } = RevisionCeldas.VistaPorRevisar;
+        /// <summary>Sección «Criterio de la regla» y propuestas por criterio (capas, bloques, texto cercano). Desactivada desde la 0.8.0
+        /// mientras se rehace: con false el motor solo usa los objetos elegidos a mano y no se ofrece «Proponer».</summary>
+        public bool CriteriosRegla { get; set; } = false;
 
         /// <summary>Lleva al cliente de AutoCAD las opciones que usa al ir y al traer su ventana.</summary>
         public void AplicarACad()
@@ -79,8 +86,11 @@ namespace VinculosMetradoExcel
 
         public static PreferenciasVmx Cargar()
         {
-            try { if (File.Exists(Ruta)) return JsonSerializer.Deserialize<PreferenciasVmx>(File.ReadAllText(Ruta)) ?? new PreferenciasVmx(); } catch { }
-            return new PreferenciasVmx();
+            PreferenciasVmx p = null;
+            try { if (File.Exists(Ruta)) p = JsonSerializer.Deserialize<PreferenciasVmx>(File.ReadAllText(Ruta)); } catch { }
+            p ??= new PreferenciasVmx();
+            Motor.CriteriosActivos = p.CriteriosRegla;
+            return p;
         }
 
         public void Guardar()
@@ -91,7 +101,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.7.10";
+        public const string Version = "0.8.0";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();

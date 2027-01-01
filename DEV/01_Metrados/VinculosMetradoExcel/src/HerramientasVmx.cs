@@ -282,6 +282,7 @@ namespace VinculosMetradoExcel
                 Esquema = Obj(("partida", "string", "Código de partida"), ("celdas", "string[]", "Celdas concretas"), ("reemplazar", "boolean", "Reemplazar propuestas existentes (nunca las confirmadas)")),
                 Ejecutar = async a =>
                 {
+                    if (!Motor.CriteriosActivos) throw new InvalidOperationException("Los criterios de regla están desactivados en MLINK (Configuración). Elige los objetos a mano con vmt_regla_poner.");
                     var lv = await LibroConCad();
                     if (S(a, "partida") == null && L(a, "celdas").Count == 0) throw new ArgumentException("Indica partida o celdas.");
                     var ds = Seleccion(lv, a);
@@ -495,8 +496,8 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_revision_grupos", Titulo = "Grupos de revisión de celdas", SoloLectura = true,
-                Descripcion = "Lista los grupos de revisión celda por celda guardados en el libro (resumen por estado y sus ítems opcionalmente).",
-                Esquema = Obj(("grupo", "string", "Nombre o id de un grupo concreto (opcional)"), ("conItems", "boolean", "Incluir todos los ítems del grupo")),
+                Descripcion = "Lista los grupos de revisión celda por celda guardados en el libro, con el resumen por estado de celda (Pendiente, Por verificar, Observada, Observada (error), Corregida, Aprobada, No aplica) y, si se pide, sus celdas con el título de su última nota.",
+                Esquema = Obj(("grupo", "string", "Nombre o id de un grupo concreto (opcional)"), ("conItems", "boolean", "Incluir todas las celdas del grupo")),
                 Ejecutar = async a =>
                 {
                     var lv = Libro(); await Task.CompletedTask;
@@ -507,35 +508,46 @@ namespace VinculosMetradoExcel
                         || string.Equals(g.Nombre, filtro, StringComparison.OrdinalIgnoreCase)).ToList();
                     return gs.Select(g =>
                     {
-                        var r = MotorRevision.Resumir(g);
+                        var r = RevisionCeldas.Resumir(g.Items);
                         return new
                         {
-                            id = g.Id, nombre = g.Nombre, partida = g.Partida, hoja = g.Hoja, actualizado = g.Actualizado,
-                            resumen = new { r.Total, r.PorRevisar, r.Aprobadas, r.Directo, r.Supuesto, r.Revisar, r.Alerta, r.NoAplica, r.SinMarca },
-                            items = conItems ? g.Items : null,
+                            id = g.Id, nombre = g.Nombre, partida = g.Partida, hoja = g.Hoja, actualizado = g.Actualizado, reune = g.Incluye,
+                            resumen = new { r.Total, r.PorRevisar, r.Pendiente, r.PorVerificar, r.Observada, r.Error, r.Corregida, r.Aprobada, r.NoAplica, completa = r.Completa },
+                            items = conItems ? g.Items.Select(x => new
+                            {
+                                id = x.Id, x.Etiqueta, x.Partida, x.Elemento, x.Columna, valor = x.ValorTexto, estado = EstadoCelda.Visible(x), sustento = x.Sustento,
+                                ultimaNota = lv.NotasDeCelda(VentanaRevision.ClaveBase(x.Id)).Select(n => n.e.Titulo).FirstOrDefault(),
+                            }).ToList() : null,
                         };
                     }).ToList();
                 },
             },
             new HerramientaVmx
             {
-                Nombre = "vmt_revision_marcar", Titulo = "Marcar estado en grupo de revisión",
-                Descripcion = "Marca el estado (Aprobada, Directo, Supuesto, Revisar, Alerta, No aplica o vacío para quitar marca) y comentario de una o varias celdas en un Grupo de Revisión del libro, y opcionalmente pinta las celdas en Excel.",
-                Esquema = ObjReq(new[] { "grupo", "celdas" }, ("grupo", "string", "Nombre o id del grupo de revisión"), ("celdas", "string[]", "Celdas: F755 o Hoja!F755"),
-                                 ("estado", "string", "Aprobada | Directo | Supuesto | Revisar | Alerta | No aplica | vacío para quitar marca"),
-                                 ("comentario", "string", "Comentario opcional"), ("pintar", "boolean", "Cambiar color de celda en Excel (por defecto true)")),
+                Nombre = "vmt_revision_marcar", Titulo = "Marcar estado de celdas en revisión",
+                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul) o Quitar. El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (una observada debe llevar su motivo). Pinta las celdas salvo pintar=false.",
+                Esquema = ObjReq(new[] { "grupo", "celdas", "estado" }, ("grupo", "string", "Nombre o id del grupo de revisión"), ("celdas", "string[]", "Celdas: F755 o Hoja!F755"),
+                                 ("estado", "string", "Observada | Error | Aprobada | No aplica | Corregida | Quitar"),
+                                 ("nota", "string", "Texto de la nota (Markdown; la primera línea es el título si no se da titulo)"), ("titulo", "string", "Título de la nota"),
+                                 ("sustento", "string", "Directo del plano | Sin cota | Calculado | Supuesto (opcional)"),
+                                 ("pintar", "boolean", "Cambiar color de celda en Excel (por defecto true)")),
                 Ejecutar = async a =>
                 {
                     var lv = Libro();
                     var nom = S(a, "grupo");
                     var g = lv.Internos.GruposRevision.FirstOrDefault(x => string.Equals(x.Id, nom, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Nombre, nom, StringComparison.OrdinalIgnoreCase))
                         ?? throw new ArgumentException("No existe el grupo de revisión: " + nom);
-                    var est = S(a, "estado");
-                    var com = S(a, "comentario");
+                    var est = (S(a, "estado") ?? "").Trim();
+                    var accion = string.Equals(est, "Error", StringComparison.OrdinalIgnoreCase) || string.Equals(est, "Alerta", StringComparison.OrdinalIgnoreCase) ? EstadoCelda.AccionError
+                               : est.Length == 0 || est.StartsWith("Quit", StringComparison.OrdinalIgnoreCase) ? EstadoCelda.AccionQuitar
+                               : EstadoCelda.Normalizar(est);
+                    if (accion.Length == 0) throw new ArgumentException("Estado no válido: " + est + ". Usa Observada, Error, Aprobada, No aplica, Corregida o Quitar.");
+                    var nota = S(a, "nota"); var titulo = S(a, "titulo"); var sustento = S(a, "sustento");
                     bool pintar = S(a, "pintar") != "false";
                     int n = 0;
                     await Vmx.EnMacro(() =>
                     {
+                        var items = new List<ItemRevision>();
                         foreach (var k0 in L(a, "celdas"))
                         {
                             var k = k0.Contains("!") ? k0 : lv.Hoja + "!" + k0;
@@ -543,25 +555,18 @@ namespace VinculosMetradoExcel
                             if (it == null)
                             {
                                 var et = k.Substring(k.LastIndexOf('!') + 1);
-                                it = new ItemRevision { Id = k, Etiqueta = et, Partida = g.Partida };
+                                it = new ItemRevision { Id = k, Etiqueta = et, Partida = g.Partida, Esquema = 2 };
+                                var otra = RevisionCeldas.Apariciones(lv.Internos.GruposRevision, k).FirstOrDefault();
+                                if (otra != null) RevisionCeldas.CopiarEstado(otra, it);
                                 g.Items.Add(it);
                             }
-                            if (pintar && LibroVmt.ParteDeClave(it.Id, out var hoja, out int fi, out int co))
-                            {
-                                try
-                                {
-                                    var rng = (Excel.Range)((Excel.Worksheet)lv.Wb.Worksheets[hoja]).Cells[fi, co];
-                                    if (it.ColorPrevioExcel == null) it.ColorPrevioExcel = Convert.ToInt32(rng.Interior.Pattern) == -4142 ? -1 : Convert.ToInt32(rng.Interior.Color);
-                                    int bgr = EstadoRevisionMetrado.BgrExcel(est);
-                                    if (bgr < 0) rng.Interior.Pattern = -4142; else rng.Interior.Color = bgr;
-                                }
-                                catch { }
-                            }
-                            if (string.IsNullOrWhiteSpace(est)) it.QuitarMarca();
-                            else it.Marcar(est, com, Cliente.Nombre, DateTime.Now, true);
-                            n++;
+                            if (!string.IsNullOrWhiteSpace(sustento)) { it.Sustento = sustento.Trim(); RevisionCeldas.Sincronizar(lv.Internos.GruposRevision, it); }
+                            items.Add(it);
                         }
-                        g.Actualizado = DateTime.Now;
+                        n = RevisionExcel.Marcar(lv, items, accion, Cliente.Nombre, pintar);
+                        if (!string.IsNullOrWhiteSpace(nota))
+                            foreach (var it in items)
+                                lv.AgregarNota(it.Id, new BorradorNota { Titulo = titulo ?? "", Texto = nota, Tipo = TiposNota.Observacion }, null, EstadoCelda.Visible(it), false);
                         lv.Guardar();
                     });
                     VentanaRevision.RefrescarSiAbierta();

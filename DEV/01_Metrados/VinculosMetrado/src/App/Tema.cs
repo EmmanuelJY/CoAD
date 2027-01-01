@@ -393,6 +393,19 @@ namespace VinculosMetrado
     </Style.Triggers>
   </Style>
 
+  <Style TargetType='{x:Type ProgressBar}'>
+    <Setter Property='Background' Value='{DynamicResource Borde}'/>
+    <Setter Property='Foreground' Value='{DynamicResource Acento}'/>
+    <Setter Property='BorderThickness' Value='0'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='ProgressBar'>
+        <Grid>
+          <Border x:Name='PART_Track' Background='{TemplateBinding Background}' CornerRadius='3'/>
+          <Border x:Name='PART_Indicator' Background='{TemplateBinding Foreground}' CornerRadius='3' HorizontalAlignment='Left'/>
+        </Grid>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
   <Style TargetType='{x:Type TabControl}'>
     <Setter Property='Background' Value='Transparent'/>
     <Setter Property='BorderThickness' Value='0'/>

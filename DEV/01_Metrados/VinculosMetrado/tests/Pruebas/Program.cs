@@ -538,6 +538,48 @@ static class Program
         var csvRev = MotorRevision.ExportarCsv(grp, "libro.xlsx");
         Ok(csvRev.Contains("504.A - Losa y Vigas") && csvRev.Contains("F755") && csvRev.Contains("Supuesto"), "exportación CSV de GrupoRevision");
 
+        // Excel 0.8.0: estados de celda
+        {
+            var ra = new ItemRevision { Id = "H!F1", Estado = EstadoRevisionMetrado.Revisar };
+            var rb = new ItemRevision { Id = "H!F2", Estado = EstadoRevisionMetrado.Alerta };
+            var rc = new ItemRevision { Id = "H!F3", Estado = EstadoRevisionMetrado.Directo, ValorTexto = "5" };
+            var rd = new ItemRevision { Id = "H!F4", Estado = EstadoRevisionMetrado.Supuesto, ValorTexto = "" };
+            var re = new ItemRevision { Id = "H!F5", Estado = EstadoRevisionMetrado.Aprobada };
+            foreach (var x in new[] { ra, rb, rc, rd, re }) RevisionCeldas.Migrar(x);
+            Ok(ra.Estado == EstadoCelda.Observada && !ra.Grave && rb.Estado == EstadoCelda.Observada && rb.Grave, "paso de Revisar y Alerta a Observada");
+            Ok(rc.Estado == "" && rc.Sustento == "Directo del plano" && rc.Repintar && rd.Sustento == "Supuesto" && re.Estado == EstadoCelda.Aprobada, "Directo y Supuesto pasan a sustento");
+            Ok(EstadoCelda.Visible(rc) == EstadoCelda.PorVerificar && EstadoCelda.Visible(rd) == EstadoCelda.Pendiente && EstadoCelda.Visible(rb) == EstadoCelda.Error, "etapa visible según el valor");
+            Ok(!RevisionCeldas.Migrar(ra) && ra.Esquema == 2, "el paso se hace una sola vez");
+
+            var it = new ItemRevision { Id = "H!G1", ValorTexto = "10" };
+            RevisionCeldas.ActualizarValor(it, "10");
+            RevisionCeldas.Poner(it, EstadoCelda.Observada, "yo", DateTime.Now);
+            Ok(!RevisionCeldas.ActualizarValor(it, "10.0") && it.Estado == EstadoCelda.Observada, "mismo número no es un cambio");
+            Ok(RevisionCeldas.ActualizarValor(it, "12") && it.Estado == EstadoCelda.Corregida, "observada que cambia pasa a Corregida");
+            RevisionCeldas.Poner(it, EstadoCelda.Aprobada, "yo", DateTime.Now);
+            Ok(RevisionCeldas.ActualizarValor(it, "13") && it.Estado == "" && EstadoCelda.Visible(it) == EstadoCelda.PorVerificar, "aprobada que cambia vuelve a Por verificar");
+            RevisionCeldas.Poner(it, EstadoCelda.AccionError, "yo", DateTime.Now);
+            Ok(it.Estado == EstadoCelda.Observada && it.Grave && EstadoCelda.BgrExcel(it) == EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Alerta), "error pinta en rojo");
+
+            var g1 = new GrupoRevision { Id = "g1", Nombre = "504.A" };
+            var g2 = new GrupoRevision { Id = "g2", Nombre = "505.A" };
+            var todo = new GrupoRevision { Id = "t", Nombre = "Todo P04", Incluye = new List<string> { "g1", "g2", "t" } };
+            g1.Items.Add(new ItemRevision { Id = "H!A1", Etiqueta = "A1" });
+            g2.Items.Add(new ItemRevision { Id = "H!B1", Etiqueta = "B1" });
+            var gs = new List<GrupoRevision> { g1, g2, todo };
+            Ok(RevisionCeldas.Expandir(gs) == 2 && todo.Items.Count == 2 && RevisionCeldas.Expandir(gs) == 0, "grupo que reúne a otros, sin duplicar ni ciclos");
+            var enTodo = todo.Item("H!A1");
+            RevisionCeldas.Poner(enTodo, EstadoCelda.Aprobada, "yo", DateTime.Now);
+            Ok(RevisionCeldas.Sincronizar(gs, enTodo) == 1 && g1.Item("H!A1").Estado == EstadoCelda.Aprobada, "el estado se copia a todos los grupos");
+            g2.Item("H!B1").Estado = EstadoCelda.Observada; g2.Item("H!B1").Fecha = DateTime.Now.AddMinutes(5);
+            Ok(RevisionCeldas.Unificar(gs) == 1 && todo.Item("H!B1").Estado == EstadoCelda.Observada, "vale el estado marcado más tarde");
+            var rs = RevisionCeldas.Resumir(todo.Items);
+            Ok(rs.Total == 2 && rs.Aprobada == 1 && rs.Observada == 1 && !rs.Completa, "resumen por etapa");
+            Ok(RevisionCeldas.Filtrar(todo.Items, RevisionCeldas.VistaPorRevisar, null, "", null).Count == 1
+               && RevisionCeldas.Filtrar(todo.Items, RevisionCeldas.VistaTodas, RevisionCeldas.EnNota, "gancho", null, x => x.Id == "H!A1" ? "Falta el gancho" : "").Count == 1, "filtros por etapa y por nota");
+            Ok(RevisionCeldas.TextoValor(12.5) == "12.5" && RevisionCeldas.TextoValor(null) == "" && !RevisionCeldas.MismoValor("1", "1.001") && RevisionCeldas.MismoValor("1", "1.0000000001"), "texto estable del valor");
+        }
+
         // 0.6.0 / 0.7.0 (MLINK): Multi-DWG (FuentesDwg, Regla.Dwg, DwgEfectivo)
         var prMulti = new Proyecto { Excel = "puente.xlsx", Hoja = "M. PTE 05", Dwg = "PRINCIPAL.dwg" };
         var fSec = prMulti.RegistrarFuente(@"C:\planos\DETALLES_ESTRIBO.dwg", "DET", "ES-02", 0.01, "Detalles en cm");

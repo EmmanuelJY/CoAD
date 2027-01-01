@@ -123,7 +123,7 @@ namespace VinculosMetradoExcel
         /// <summary>Datos que se miden y cuyos objetos se muestran: en vista consolidada, la celda entera y todas sus sub-celdas.</summary>
         List<DatoXl> DatosVista => dato == null ? new List<DatoXl>() : consolidado ? new[] { dato }.Concat(SubCeldas).Where(d => lv.Celda(d) != null || d == dato).Distinct().ToList() : new List<DatoXl> { dato };
         readonly List<string> manuales = new List<string>();
-        readonly CheckBox ckReferencia = new CheckBox { Content = "Solo referencia: listado de objetos de la celda (no compara ni escribe)", Margin = new Thickness(0, 4, 0, 2) };
+        readonly CheckBox ckReferencia = new CheckBox { Content = new TextBlock { Text = "Solo referencia: listado de objetos de la celda (no compara ni escribe)", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 4, 0, 2) };
         bool cargando;
         string formulaOriginal = "";
         readonly DispatcherTimer espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
@@ -160,7 +160,7 @@ namespace VinculosMetradoExcel
         // ---------------- partida y avance
         readonly TextBlock tPartida = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
         readonly ProgressBar barra = new ProgressBar { Height = 6, Margin = new Thickness(0, 6, 0, 2), Maximum = 1 };
-        readonly TextBlock tProgreso = new TextBlock { FontSize = 11.5 };
+        readonly TextBlock tProgreso = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
         readonly ComboBox cbAvance = new ComboBox { Width = 130 };
 
         // ---------------- objetos
@@ -187,9 +187,14 @@ namespace VinculosMetradoExcel
 
         // ---------------- pestañas, notas e índice
         readonly TabControl pestanas = new TabControl { Margin = new Thickness(6, 4, 6, 0) };
-        readonly TabItem tabCelda = new TabItem { Header = "Celda" }, tabNotas = new TabItem { Header = "Notas" }, tabIndice = new TabItem { Header = "Índice" };
+        // Focusable = false: al volver el foco al panel, WPF lo devolvía a la pestaña anterior y esa pestaña se volvía a elegir
+        // (hacían falta dos clics para cambiar de pestaña después de moverse por las celdas).
+        readonly TabItem tabCelda = new TabItem { Header = "Celda", Focusable = false }, tabNotas = new TabItem { Header = "Notas", Focusable = false },
+                         tabRevision = new TabItem { Header = "Revisión", Focusable = false }, tabIndice = new TabItem { Header = "Índice", Focusable = false };
         readonly VistaNotas vNotas = new VistaNotas();
+        readonly VistaRevisionPanel vRevision = new VistaRevisionPanel();
         readonly VistaIndice vIndice = new VistaIndice();
+        TabItem pestanaClic; DateTime horaClic;
         readonly TextBlock tNotasResumen = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
 
         readonly TextBlock tEstado = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5 };
@@ -220,18 +225,29 @@ namespace VinculosMetradoExcel
             raiz.Children.Add(pie);
             tabCelda.Content = new ScrollViewer { Content = cuerpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             tabNotas.Content = vNotas;
+            tabRevision.Content = vRevision;
             tabIndice.Content = vIndice;
-            pestanas.Items.Add(tabCelda); pestanas.Items.Add(tabNotas); pestanas.Items.Add(tabIndice);
+            pestanas.Items.Add(tabCelda); pestanas.Items.Add(tabNotas); pestanas.Items.Add(tabRevision); pestanas.Items.Add(tabIndice);
             // En el panel de tareas de Excel una pestaña de WPF solo cambia si recibe el foco del teclado, y tras hacer clic
             // en una celda Windows devuelve el foco a la última pestaña usada: el clic en las otras se perdía.
             // Se cambia con el propio clic, sin depender del foco.
             pestanas.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((s, e) =>
             {
                 for (var d = e.OriginalSource as DependencyObject; d != null && d != pestanas; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-                    if (d is TabItem ti) { if (ti.Parent == pestanas && !ti.IsSelected) pestanas.SelectedItem = ti; break; }
+                    if (d is TabItem ti) { if (ti.Parent == pestanas) { pestanaClic = ti; horaClic = DateTime.Now; if (!ti.IsSelected) pestanas.SelectedItem = ti; } break; }
             }), true);
+            // si justo después del clic algo devuelve la pestaña anterior (el foco que Windows restaura), gana el clic
+            pestanas.SelectionChanged += (s, e) =>
+            {
+                if (e.OriginalSource != pestanas || pestanaClic == null || pestanas.SelectedItem == pestanaClic) return;
+                if ((DateTime.Now - horaClic).TotalMilliseconds > 600) { pestanaClic = null; return; }
+                var t = pestanaClic;
+                Dispatcher.BeginInvoke(new Action(() => { if (pestanas.SelectedItem != t) pestanas.SelectedItem = t; }), System.Windows.Threading.DispatcherPriority.Input);
+            };
+            vRevision.Estado = Estado;
+            vRevision.Cuenta = n => tabRevision.Header = n == 0 ? "Revisión" : "Revisión (" + n + ")";
             vNotas.Estado = Estado; vIndice.Estado = Estado;
-            vNotas.Cambio = () => { ResumenNotas(lv?.Nota(ClaveNota)); vIndice.MarcarSucio(); };
+            vNotas.Cambio = () => { ResumenNotas(lv?.Nota(ClaveNota)); vIndice.MarcarSucio(); vRevision.MarcarSucio(); };
             raiz.Children.Add(pestanas);
             Content = raiz;
 
@@ -343,12 +359,9 @@ namespace VinculosMetradoExcel
             fa.Children.Add(cbAvance);
             sp.Children.Add(fa);
             var ba = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            ba.Children.Add(Boton("Proponer", async () => await Complemento.Proponer(), "Propone reglas por criterio para las celdas sin regla de la partida"));
-            ba.Children.Add(Boton("Medir partida", async () => await Complemento.MedirPartida(), null));
+            if (Vmx.Pref.CriteriosRegla) ba.Children.Add(Boton("Proponer", async () => await Complemento.Proponer(), "Propone reglas por criterio para las celdas sin regla de la partida"));
+            ba.Children.Add(Boton("Medir partida", async () => await Complemento.MedirPartida(), "Mide en el dibujo las celdas con regla de la partida"));
             sp.Children.Add(ba);
-            var bi = Boton("Ver índice de partidas", async () => { pestanas.SelectedItem = tabIndice; await Task.CompletedTask; }, "Todas las partidas de la hoja con su avance, diferencias y notas; doble clic para ir a una");
-            bi.Margin = new Thickness(0, 6, 0, 0);
-            sp.Children.Add(bi);
             Agregar(Seccion("Partida y avance", sp, true));
 
             // ---- objetos vinculados
@@ -393,11 +406,13 @@ namespace VinculosMetradoExcel
             bo.Children.Add(Boton("Ir a todos", async () => await IrA(null), null));
             bo.Children.Add(Boton("Procesar…", async () => { Complemento.Accion("procesar"); await Task.CompletedTask; }, "Valores de los objetos y fórmula final"));
             so.Children.Add(bo);
+            if (!Vmx.Pref.CriteriosRegla) so.Children.Add(BloqueRegla());
             expObjetos = Seccion("Objetos vinculados", so, true);
             expObjetos.Expanded += async (a, b) => await MedirCelda(false);
             Agregar(expObjetos);
 
-            // ---- regla por criterio
+            // ---- regla por criterio (desactivada desde la 0.8.0: Configuración › Criterios de regla)
+            if (!Vmx.Pref.CriteriosRegla) { ConstruirFormula(); return; }
             var sr = new StackPanel();
             tRegla.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             sr.Children.Add(tRegla);
@@ -435,7 +450,36 @@ namespace VinculosMetradoExcel
             br.Children.Add(Boton("Quitar regla", async () => { await Task.CompletedTask; Probar(() => { if (dato != null && lv.QuitarRegla(dato)) { Estado("Regla quitada."); MostrarDato(); } }); }, null));
             sr.Children.Add(br);
             Agregar(Seccion("Criterio de la regla", sr, false));
+            ConstruirFormula();
+        }
 
+        /// <summary>Con los criterios desactivados: estado de la regla de la celda, dibujo fuente, «solo referencia», Confirmar y Quitar,
+        /// dentro de «Objetos vinculados» (los objetos se eligen a mano).</summary>
+        UIElement BloqueRegla()
+        {
+            var sr = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var sep = new Border { Height = 1, Margin = new Thickness(0, 0, 0, 8) };
+            sep.SetResourceReference(Border.BackgroundProperty, "Borde");
+            sr.Children.Add(sep);
+            tRegla.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            sr.Children.Add(tRegla);
+            var fd = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var bAddDwg = Boton("+ DWG…", async () => { await Task.CompletedTask; AgregarFuenteDwg(); }, "Registrar otro archivo DWG en este libro (Multi-DWG)");
+            DockPanel.SetDock(bAddDwg, Dock.Right);
+            fd.Children.Add(bAddDwg);
+            fd.Children.Add(cbDwgRegla);
+            sr.Children.Add(Campo("Dibujo fuente", fd, "Vacío = DWG principal del libro; elige otro DWG si los objetos están en otro plano"));
+            ckReferencia.ToolTip = "Para fórmulas complejas (varios términos, restas, funciones o referencias): la regla solo lista los objetos de sustento de la celda; no se compara su suma con el Excel ni se escribe.";
+            sr.Children.Add(ckReferencia);
+            var br = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            br.Children.Add(Boton("✔ Confirmar regla", async () => { await Task.CompletedTask; GuardarRegla(EstadoRegla.Confirmada); }, "Solo las reglas confirmadas se escriben en el Excel", "Primario"));
+            br.Children.Add(Boton("Quitar regla", async () => { await Task.CompletedTask; Probar(() => { if (dato != null && lv.QuitarRegla(dato)) { Estado("Regla quitada."); MostrarDato(); } }); }, "Quita la regla y sus objetos de esta celda"));
+            sr.Children.Add(br);
+            return sr;
+        }
+
+        void ConstruirFormula()
+        {
             // ---- fórmula con asistencia
             var sf = new StackPanel();
             var ayudaF = new TextBlock { Text = "Escribe como en Excel. Tab o Enter insertan la función sugerida.", TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
@@ -473,16 +517,6 @@ namespace VinculosMetradoExcel
             sf.Children.Add(bfa);
             expFormula = Seccion("Fórmula con asistencia", sf, true);
             Agregar(expFormula);
-
-            // ---- notas de VMT (el historial completo está en la pestaña Notas)
-            var sn = new StackPanel();
-            tNotasResumen.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            sn.Children.Add(tNotasResumen);
-            var bn = new WrapPanel();
-            bn.Children.Add(Boton("Ver notas", async () => { pestanas.SelectedItem = tabNotas; await Task.CompletedTask; }, "Abre el historial de notas de la celda"));
-            bn.Children.Add(Boton("+ Nueva nota", async () => { pestanas.SelectedItem = tabNotas; vNotas.NuevaNota(); await Task.CompletedTask; }, "Agrega una entrada al historial (una por revisión del metrado)", "Primario"));
-            sn.Children.Add(bn);
-            Agregar(Seccion("Notas de VMT", sn, true));
         }
 
         // ------------------------------------------------------------ piezas de UI
@@ -902,8 +936,9 @@ namespace VinculosMetradoExcel
             ckReferencia.IsChecked = c != null ? c.Regla.Referencia : dato != null && EsCompleja(dato);
             tRegla.Text = c == null ? (dato == null ? "Elige una celda del metrado."
                                       : consolidado ? "Toda la celda: lo que designes aquí queda como listado de objetos de la celda entera (solo referencia). Para un número concreto, elígelo arriba."
-                                      : "Sin regla: escribe un criterio o designa los objetos en AutoCAD.")
+                                      : Vmx.Pref.CriteriosRegla ? "Sin regla: escribe un criterio o designa los objetos en AutoCAD." : "")
                                     : (c.Regla.Estado == EstadoRegla.Confirmada ? "✔ Confirmada" : "Propuesta") + " por " + (string.IsNullOrEmpty(c.Regla.Autor) ? "—" : c.Regla.Autor) + " · " + c.Regla.Resumen();
+            tRegla.Visibility = tRegla.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             cargando = false;
         }
 
@@ -1032,7 +1067,7 @@ namespace VinculosMetradoExcel
             foreach (var o in objetos) o.Origen = o.AMano ? "a mano" : "criterio";
             int nMano = objetos.Count(o => o.AMano), nGuardados = objetos.Count(o => o.Guardado);
             tObjetos.Text = r == null
-                ? (celdaP == null ? (manuales.Count > 0 ? manuales.Count + " objeto(s) elegidos a mano, sin guardar." : "Sin regla. Designa los objetos en AutoCAD o escribe un criterio.")
+                ? (celdaP == null ? (manuales.Count > 0 ? manuales.Count + " objeto(s) elegidos a mano, sin guardar." : (Vmx.Pref.CriteriosRegla ? "Sin regla. Designa los objetos en AutoCAD o escribe un criterio." : "Sin objetos. Desígnalos en AutoCAD o agrega los que ya tengas seleccionados."))
                    : objetos.Count > 0 ? objetos.Count + " objeto(s)" + (nGuardados > 0 ? ", con lo guardado en el libro" + (LibroVmt.Cad.Conectado ? " (midiendo…)" : " (sin AutoCAD)") : "") + ". Valor y Comentario se editan aquí."
                    : (LibroVmt.Cad.Conectado ? "Midiendo…" : "Conecta AutoCAD para ver los objetos."))
                 : r.Objetos + " objeto(s)" + (nMano > 0 ? " · " + nMano + " a mano" : "") + (r.Objetos > objetos.Count ? " · se muestran " + objetos.Count : "") +
@@ -1626,6 +1661,7 @@ namespace VinculosMetradoExcel
             PartidaXl p = dato?.Partida ?? (lv != null && lv.Analizado && string.Equals(hojaSel, lv.Hoja, StringComparison.OrdinalIgnoreCase) ? lv.PartidaDe(fila) : null);
             ResumenNotas(lv?.Nota(ClaveNota));
             vNotas.Cargar(lv, ClaveNota, RefXl.Ref(fila, col), p, dato?.Valor);
+            vRevision.Cargar(lv, ClaveNota);
             vIndice.Cargar(lv, p);
         }
 

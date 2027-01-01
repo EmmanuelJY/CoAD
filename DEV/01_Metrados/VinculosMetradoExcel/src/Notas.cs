@@ -6,11 +6,63 @@ using System.Linq;
 
 namespace VinculosMetradoExcel
 {
+    /// <summary>Categoría de la nota (se guarda en EntradaNota.Tipo). Revisión y Pendiente son de versiones anteriores:
+    /// se conservan en las notas que ya los tienen, pero no se ofrecen para notas nuevas.</summary>
     public static class TiposNota
     {
         public const string Revision = "Revisión", Observacion = "Observación", Supuesto = "Supuesto",
-                            Pendiente = "Pendiente", Referencia = "Referencia", Medicion = "Medición";
-        public static readonly string[] Todos = { Revision, Observacion, Supuesto, Pendiente, Referencia, Medicion };
+                            Pendiente = "Pendiente", Referencia = "Referencia", Medicion = "Medición",
+                            Criterio = "Criterio de metrado", Consulta = "Consulta";
+        /// <summary>Las que se ofrecen al escribir una nota.</summary>
+        public static readonly string[] Categorias = { Observacion, Criterio, Supuesto, Consulta, Referencia, Medicion };
+        /// <summary>Todas las conocidas, para filtrar.</summary>
+        public static readonly string[] Todos = { Observacion, Criterio, Supuesto, Consulta, Referencia, Medicion, Revision, Pendiente };
+
+        public static string Color(string tipo)
+        {
+            switch (tipo)
+            {
+                case Observacion: return "#FFE08A";
+                case Criterio: return "#A9CCF4";
+                case Supuesto: return "#D9C8F0";
+                case Consulta: return "#F7C6A3";
+                case Referencia: return "#A8E0D8";
+                case Medicion: return "#B6E3B0";
+                case Pendiente: return "#FFD79A";
+                default: return "#D5DAE0";
+            }
+        }
+    }
+
+    /// <summary>Tipos de propiedad de una nota, como en Notion.</summary>
+    public static class TiposPropiedad
+    {
+        public const string Texto = "Texto", Numero = "Número", Fecha = "Fecha", Casilla = "Casilla", Seleccion = "Selección", Etiquetas = "Etiquetas";
+        public static readonly string[] Todos = { Texto, Numero, Fecha, Casilla, Seleccion, Etiquetas };
+    }
+
+    /// <summary>Una propiedad que pueden tener las notas del libro (además de título y categoría).</summary>
+    public sealed class DefPropiedad
+    {
+        public string Nombre { get; set; } = "";
+        public string Tipo { get; set; } = TiposPropiedad.Texto;
+        public List<string> Opciones { get; set; } = new List<string>();
+
+        public static List<DefPropiedad> PorDefecto() => new List<DefPropiedad>
+        {
+            new DefPropiedad { Nombre = "Etiquetas", Tipo = TiposPropiedad.Etiquetas },
+            new DefPropiedad { Nombre = "Plano o lámina", Tipo = TiposPropiedad.Texto },
+            new DefPropiedad { Nombre = "Consultar a", Tipo = TiposPropiedad.Seleccion, Opciones = new List<string> { "Proyectista", "Supervisión", "Especialista" } },
+            new DefPropiedad { Nombre = "Prioridad", Tipo = TiposPropiedad.Seleccion, Opciones = new List<string> { "Alta", "Media", "Baja" } },
+        };
+
+        public static List<DefPropiedad> Copiar(IEnumerable<DefPropiedad> l) =>
+            (l ?? Enumerable.Empty<DefPropiedad>()).Select(d => new DefPropiedad { Nombre = d.Nombre, Tipo = d.Tipo, Opciones = (d.Opciones ?? new List<string>()).ToList() }).ToList();
+
+        /// <summary>Valores de etiquetas guardados como "a; b; c".</summary>
+        public static List<string> Partir(string v) =>
+            (v ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+        public static string Unir(IEnumerable<string> l) => string.Join("; ", (l ?? Enumerable.Empty<string>()).Select(x => (x ?? "").Trim()).Where(x => x.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase));
     }
 
     /// <summary>Una entrada del historial de notas de una celda. El texto admite markdown.</summary>
@@ -25,6 +77,13 @@ namespace VinculosMetradoExcel
         public bool Resuelta { get; set; }
         /// <summary>Valor de la celda cuando se escribió la entrada (para ver cómo cambió entre revisiones).</summary>
         public double? Valor { get; set; }
+        /// <summary>Estado de la celda en la revisión cuando se escribió la entrada (Observada, Aprobada…).</summary>
+        public string EstadoCelda { get; set; }
+        /// <summary>Propiedades propias de la nota (Etiquetas, Plano o lámina, Consultar a, Prioridad y las que agregue el usuario).
+        /// Las etiquetas se guardan como "a; b".</summary>
+        public Dictionary<string, string> Propiedades { get; set; }
+
+        public string Propiedad(string nombre) => Propiedades != null && Propiedades.TryGetValue(nombre ?? "", out var v) ? v ?? "" : "";
 
         public static string NuevoId() => Guid.NewGuid().ToString("N").Substring(0, 8);
 
@@ -71,6 +130,12 @@ namespace VinculosMetradoExcel
                 if (string.IsNullOrEmpty(e.Id) || !vistos.Add(e.Id)) { e.Id = EntradaNota.NuevoId(); vistos.Add(e.Id); }
                 e.Texto = e.Texto ?? ""; e.Titulo = e.Titulo ?? ""; e.Autor = e.Autor ?? "";
                 if (string.IsNullOrEmpty(e.Tipo)) e.Tipo = TiposNota.Observacion;
+                if (e.Propiedades != null)
+                {
+                    e.Propiedades = new Dictionary<string, string>(e.Propiedades.Where(kv => !string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+                                                                   .ToDictionary(kv => kv.Key.Trim(), kv => kv.Value.Trim()), StringComparer.OrdinalIgnoreCase);
+                    if (e.Propiedades.Count == 0) e.Propiedades = null;
+                }
             }
             Resumir();
         }

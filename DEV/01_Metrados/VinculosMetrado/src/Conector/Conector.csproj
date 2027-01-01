@@ -52,6 +52,7 @@
     <Compile Include="..\Nucleo\Proyecto.cs" Link="Nucleo\Proyecto.cs" />
     <Compile Include="..\Nucleo\Revisiones.cs" Link="Nucleo\Revisiones.cs" />
     <Compile Include="..\Nucleo\GruposRevision.cs" Link="Nucleo\GruposRevision.cs" />
+    <Compile Include="..\Nucleo\RevisionCeldas.cs" Link="Nucleo\RevisionCeldas.cs" />
     <Compile Include="..\Nucleo\Foco.cs" Link="Nucleo\Foco.cs" />
   </ItemGroup>
   <ItemGroup>

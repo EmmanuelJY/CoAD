@@ -39,7 +39,57 @@ namespace VinculosMetradoExcel
         {
             Wb = wb;
             (Internos, Origen) = Almacen.Leer(wb);
+            try { MigrarRevision(); } catch (Exception ex) { Registro.Log("migrar revisión: " + ex); }
         }
+
+        /// <summary>Cambios de la revisión de este libro hechos al abrirlo y aún no guardados (solo en memoria).</summary>
+        public int CambiosMigracion;
+
+        /// <summary>
+        /// Pasa los datos de versiones anteriores a la 0.8.0, solo en memoria (se guardan con el siguiente cambio):
+        /// estados de la paleta antigua a estados de celda, comentarios de la revisión a notas, un solo estado por celda en
+        /// todos los grupos y celdas de los grupos que reúnen a otros. Se puede repetir sin duplicar nada.
+        /// </summary>
+        public int MigrarRevision()
+        {
+            int n = RevisionCeldas.MigrarTodo(Internos.GruposRevision);
+            n += ComentariosANotas();
+            n += RevisionCeldas.Unificar(Internos.GruposRevision);
+            n += RevisionCeldas.Expandir(Internos.GruposRevision);
+            CambiosMigracion += n;
+            return n;
+        }
+
+        /// <summary>Los comentarios de la revisión pasan a ser notas de la celda (si no hay ya una con el mismo texto o título).</summary>
+        int ComentariosANotas()
+        {
+            int n = 0;
+            foreach (var it in Internos.GruposRevision.SelectMany(g => g.Items))
+            {
+                var com = (it.Comentario ?? "").Trim();
+                if (com.Length == 0) continue;
+                var ya = NotasDeCelda(VentanaRevision.ClaveBase(it.Id)).Any(x => (x.e.Texto ?? "").Trim() == com || (x.e.Titulo ?? "").Trim() == com);
+                if (!ya)
+                {
+                    var e = NotaParaEscribir(it.Id).Agregar(null, TiposNota.Observacion, com, string.IsNullOrEmpty(it.Autor) ? Environment.UserName : it.Autor);
+                    if (it.Fecha.HasValue) e.Fecha = it.Fecha.Value;
+                    e.EstadoCelda = EstadoCelda.Visible(it);
+                    n++;
+                }
+                it.Comentario = "";
+            }
+            return n;
+        }
+
+        /// <summary>Propiedades de las notas del libro (las de siempre si el libro no tiene otras).</summary>
+        public List<DefPropiedad> EsquemaNotas => Internos.PropiedadesNotas ??= DefPropiedad.PorDefecto();
+
+        /// <summary>Todas las entradas de notas del libro.</summary>
+        public IEnumerable<EntradaNota> TodasLasNotas() => Internos.Notas.Values.SelectMany(n => n.Entradas);
+
+        /// <summary>Texto de las notas de una celda (títulos, textos y propiedades) para buscar.</summary>
+        public string TextoNotas(string claveBase) =>
+            string.Join(" ", NotasDeCelda(claveBase).Select(x => x.e.Titulo + " " + x.e.Texto + " " + x.e.Tipo + " " + string.Join(" ", (x.e.Propiedades ?? new Dictionary<string, string>()).Values)));
 
         // ======================================================= análisis
 
@@ -337,6 +387,29 @@ namespace VinculosMetradoExcel
             var e = NotaParaEscribir(clave).Agregar(titulo, tipo, texto, autor ?? Environment.UserName, valor);
             if (guardar) Guardar();
             return e;
+        }
+
+        /// <summary>Agrega una nota completa (con propiedades) y guarda. estadoCelda: estado de la revisión en ese momento.</summary>
+        public EntradaNota AgregarNota(string clave, BorradorNota b, double? valor, string estadoCelda, bool guardar = true)
+        {
+            var e = NotaParaEscribir(clave).Agregar(b.Titulo, b.Tipo, b.Texto, Environment.UserName, valor);
+            b.Aplicar(e);
+            e.EstadoCelda = string.IsNullOrEmpty(estadoCelda) ? null : estadoCelda;
+            Nota(clave)?.Resumir();
+            if (guardar) Guardar();
+            return e;
+        }
+
+        /// <summary>Cambia título, categoría, texto y propiedades de una entrada. Devuelve false si ya no existe.</summary>
+        public bool CambiarEntrada(string clave, string id, BorradorNota b)
+        {
+            var n = Nota(clave);
+            var e = n?.Entrada(id);
+            if (e == null) return false;
+            b.Aplicar(e);
+            n.Resumir();
+            Guardar();
+            return true;
         }
 
         /// <summary>Cambia una entrada (título, tipo, texto, resuelta). Devuelve false si ya no existe.</summary>
