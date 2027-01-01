@@ -549,7 +549,12 @@ static class Program
             Ok(ra.Estado == EstadoCelda.Observada && !ra.Grave && rb.Estado == EstadoCelda.Observada && rb.Grave, "paso de Revisar y Alerta a Observada");
             Ok(rc.Estado == "" && rc.Repintar && rd.Estado == "" && rd.Repintar && re.Estado == EstadoCelda.Aprobada, "Directo y Supuesto pasan a sustento");
             Ok(EstadoCelda.Visible(rc) == EstadoCelda.PorVerificar && EstadoCelda.Visible(rd) == EstadoCelda.Pendiente && EstadoCelda.Visible(rb) == EstadoCelda.Error, "etapa visible según el valor");
-            Ok(!RevisionCeldas.Migrar(ra) && ra.Esquema == 2, "el paso se hace una sola vez");
+            Ok(!RevisionCeldas.Migrar(ra) && ra.Esquema == 3, "el paso se hace una sola vez");
+            var rf = new ItemRevision { Id = "H!F6", Estado = "", ValorTexto = "2.5", Esquema = 2 };
+            var rg = new ItemRevision { Id = "H!F7", Estado = EstadoCelda.Aprobada, ValorTexto = "2.5", Esquema = 2 };
+            Ok(RevisionCeldas.Migrar(rf) && rf.Repintar && rf.Esquema == 3 && RevisionCeldas.Migrar(rg) && !rg.Repintar, "0.8.5: las por verificar de 0.8.0 se pintan una vez; las aprobadas no");
+            Ok(EstadoCelda.BgrExcel(rf) == EstadoCelda.BgrPorVerificar && EstadoCelda.BgrExcel(rd) == EstadoCelda.BgrPendiente && EstadoCelda.EsRellenoMlink(EstadoCelda.BgrPendiente), "Pendiente y Por verificar tienen color");
+            Ok(RevisionCeldas.Filtrar(new[] { rb, ra }, RevisionCeldas.VistaError, null, "", null).Count == 1 && RevisionCeldas.Filtrar(new[] { rb, ra, re }, "Por revisar", null, "", null).Count == 2, "filtro Error y el nombre anterior «Por revisar»");
 
             var it = new ItemRevision { Id = "H!G1", ValorTexto = "10" };
             RevisionCeldas.ActualizarValor(it, "10");

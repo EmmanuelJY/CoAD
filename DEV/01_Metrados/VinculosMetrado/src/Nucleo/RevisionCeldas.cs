@@ -82,16 +82,24 @@ namespace VinculosMetrado
                 case Corregida: return "#1E6FD9";
                 case Aprobada: return "#2E8B57";
                 case NoAplica: return "#6B7280";
-                case PorVerificar: return "#5B6B7F";
-                default: return "#8A939E";
+                case PorVerificar: return "#7E57C2";
+                default: return "#E07B39";       // Pendiente
             }
         }
 
-        /// <summary>Relleno de la celda en Excel como BGR (Interior.Color); -1 = sin relleno (Pendiente, Por verificar).</summary>
+        // rellenos propios de 0.8.5 (BGR): Pendiente naranja claro (#F8CBAD) y Por verificar lila (#E4D7F5)
+        public const int BgrPendiente = 0xADCBF8, BgrPorVerificar = 0xF5D7E4;
+
+        /// <summary>El relleno es uno de los que pone MLINK (estados nuevos o paleta antigua): no es el color original de la celda.</summary>
+        public static bool EsRellenoMlink(int bgr) => bgr == BgrPendiente || bgr == BgrPorVerificar || EstadoRevisionMetrado.DesdeBgrExcel(bgr).Length > 0;
+
+        /// <summary>Relleno de la celda en Excel como BGR (Interior.Color). Desde 0.8.5 todos los estados tienen color.</summary>
         public static int BgrExcel(ItemRevision it)
         {
             switch (Visible(it))
             {
+                case Pendiente: return BgrPendiente;                                                  // naranja claro
+                case PorVerificar: return BgrPorVerificar;                                            // lila
                 case Observada: return EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Revisar);   // amarillo
                 case Error: return EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Alerta);        // rojo
                 case Corregida: return EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Directo);   // azul
@@ -128,12 +136,16 @@ namespace VinculosMetrado
 
     public static class RevisionCeldas
     {
-        public const string VistaPorRevisar = "Por revisar", VistaTodas = "Todas", VistaConNotas = "Con notas", VistaSinNotas = "Sin notas";
+        // filtro de la lista: los mismos nombres que los botones de estado. «Sin cerrar» = todo lo que no es Aprobada ni No aplica.
+        public const string VistaPorRevisar = "Sin cerrar", VistaTodas = "Todas", VistaConNotas = "Con notas", VistaSinNotas = "Sin notas", VistaError = "Error";
         public static readonly string[] Vistas =
         {
-            VistaPorRevisar, EstadoCelda.Pendiente, EstadoCelda.PorVerificar, EstadoCelda.Observada, EstadoCelda.Error,
-            EstadoCelda.Corregida, EstadoCelda.Aprobada, EstadoCelda.NoAplica, VistaTodas,
+            VistaTodas, VistaPorRevisar, EstadoCelda.Pendiente, EstadoCelda.PorVerificar, EstadoCelda.Observada, VistaError,
+            EstadoCelda.Corregida, EstadoCelda.Aprobada, EstadoCelda.NoAplica,
         };
+
+        /// <summary>Nombre en el filtro de un estado visible (la observada grave se llama Error, como su botón).</summary>
+        public static string VistaDe(string visible) => visible == EstadoCelda.Error ? VistaError : visible;
 
         public const string EnTodo = MotorRevision.EnTodo, EnCelda = MotorRevision.EnCelda, EnElemento = MotorRevision.EnElemento, EnNota = "Nota";
         public static readonly string[] Campos = { EnTodo, EnCelda, EnElemento, EnNota };
@@ -147,7 +159,15 @@ namespace VinculosMetrado
         /// </summary>
         public static bool Migrar(ItemRevision it)
         {
-            if (it == null || it.Esquema >= 2) return false;
+            if (it == null || it.Esquema >= 3) return false;
+            if (it.Esquema == 2)
+            {
+                // 0.8.5: Pendiente y Por verificar también tienen color; se pintan una vez
+                it.Esquema = 3;
+                var vv = EstadoCelda.Visible(it);
+                if (vv == EstadoCelda.Pendiente || vv == EstadoCelda.PorVerificar) it.Repintar = true;
+                return true;
+            }
             var antes = it.Estado ?? "";
             it.Sustento = it.Sustento ?? "";
             switch (EstadoRevisionMetrado.Normalizar(antes))
@@ -162,7 +182,9 @@ namespace VinculosMetrado
                 case EstadoRevisionMetrado.NoAplica: it.Estado = EstadoCelda.NoAplica; break;
                 default: it.Estado = EstadoCelda.Normalizar(antes); break;
             }
-            it.Esquema = 2;
+            it.Esquema = 3;
+            var vis = EstadoCelda.Visible(it);
+            if (vis == EstadoCelda.Pendiente || vis == EstadoCelda.PorVerificar) it.Repintar = true;
             return true;
         }
 
@@ -279,7 +301,7 @@ namespace VinculosMetrado
                 if (!string.IsNullOrWhiteSpace(autor)) it.Autor = autor.Trim();
             }
             it.ValorMarcado = it.ValorTexto ?? "";
-            it.Esquema = 2;
+            it.Esquema = 3;
         }
 
         /// <summary>
@@ -364,8 +386,8 @@ namespace VinculosMetrado
             {
                 var v = EstadoCelda.Visible(it);
                 bool ok = vista == null || vista == "" || vista == VistaTodas ? true
-                        : vista == VistaPorRevisar ? !EstadoCelda.Cerrada(it)
-                        : v == vista;
+                        : vista == VistaPorRevisar || vista == "Por revisar" ? !EstadoCelda.Cerrada(it)
+                        : v == vista || VistaDe(v) == vista;
                 if (!ok) return false;
                 if (notas == VistaConNotas && tieneNotas != null && !tieneNotas(it)) return false;
                 if (notas == VistaSinNotas && tieneNotas != null && tieneNotas(it)) return false;

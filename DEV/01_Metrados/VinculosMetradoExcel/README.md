@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.4: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.5: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.5:** todos los estados tienen color: **Pendiente** en naranja claro y **Por verificar** en lila, además de los que ya tenían. Las celdas que ya estaban en revisión se pintan solas la primera vez que se abre la ventana Revisión. Al quitar una celda de todos sus grupos vuelve su color de antes. El filtro de la lista usa los nombres de los botones: **Todas**, **Sin cerrar** (antes «Por revisar»), Pendiente, Por verificar, Observada, **Error** (antes «Observada (error)»), Corregida, Aprobada y No aplica. `=VMT.ESTADO` ya no responde «Propuesta». No cambia el conector de AutoCAD (0.7.4).
 
 > **0.8.4:** en la vista compacta de **Revisión**, el avance muestra el ícono y la cantidad de cada estado, como la 0.7. En el panel, la etiqueta junto a la celda muestra su **estado de revisión** (Por verificar, Observada, Aprobada…, o «Sin revisión» si no está en ningún grupo) en lugar del estado de la regla antigua (Propuesta, Confirmada). No cambia el conector de AutoCAD (0.7.4).
 
@@ -116,8 +118,8 @@ Revisión celda por celda, por **grupos** (una partida, p. ej. `504.A`, o un gru
 
 | Estado | Color en Excel | Quién lo pone |
 |---|---|---|
-| Pendiente | ninguno | MLINK: la celda aún no tiene dato. |
-| Por verificar | ninguno | MLINK: tiene dato y nadie lo revisó. El botón **Por verificar** vuelve a este estado. |
+| Pendiente | naranja claro | MLINK: la celda aún no tiene dato. |
+| Por verificar | lila | MLINK: tiene dato y nadie lo revisó. El botón **Por verificar** vuelve a este estado. |
 | Observada | amarillo (duda) o rojo (error) | El revisor. |
 | Corregida | azul | MLINK, cuando cambia el valor de una celda observada; también el revisor. Falta volver a revisarla. |
 | Aprobada | verde | El revisor. Si después cambia su valor, vuelve a Por verificar. |
@@ -135,7 +137,7 @@ La revisión aprueba o no el **valor** de la celda. Una partida queda **Completa
 - En la vista completa también se arrastra el divisor entre la lista y el detalle.
 - **Teclas:** 1 Observada, 2 Error, 3 Aprobada, 4 No aplica, 5 Corregida, 0 Por verificar, N nota nueva.
 - **⋯ Grupos:** crear desde la partida activa o desde la selección de Excel, grupo vacío, grupo que reúne otros, renombrar, editar los grupos reunidos, quitar celdas, exportar CSV (con estado y última nota) y borrar.
-- **Pasar a la siguiente al marcar** y **Encuadrar en AutoCAD** se recuerdan. Pintar la celda con el color de su estado se activa en Configuración › Revisión. **Por verificar** devuelve a la celda el color que tenía.
+- **Pasar a la siguiente al marcar** y **Encuadrar en AutoCAD** se recuerdan. Pintar la celda con el color de su estado se activa en Configuración › Revisión. Al quitar una celda de todos sus grupos vuelve el color que tenía antes de la revisión.
 - **Libros anteriores:** al abrirlos, Revisar pasa a Observada, Alerta a Observada con error, y Directo o Supuesto quedan sin marca (se les quita el azul o naranja); los comentarios pasan a notas.
 
 ### Ventana Rangos de partida
@@ -233,7 +235,7 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 | `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.REVISION`, `VMX.RANGOS`, `VMX.GUIA`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
 | `VMX.CAPTURA` | Excel (Alt+F8) | Guarda una imagen del panel completo en `%TEMP%\VMX_panel.png`, para soporte. |
 | `=VMT.MEDIDO(celda)` | Hoja | Valor medido en el dibujo. Da `#N/D` si la celda no se midió. |
-| `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Propuesta, Sin objetos o Sin regla. |
+| `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Sin objetos o Sin regla. |
 | `=VMT.NOTA(celda)` | Hoja | Nota de VMT de la celda. |
 | `=VMT.AVANCE(celda)` | Hoja | Avance de la partida a la que pertenece la celda. |
 
@@ -305,6 +307,8 @@ Los formatos de configuración de cada cliente cambian con sus versiones: si uno
 Las herramientas del metrado por partidas no escriben en las celdas (la única que escribe es `vmt_secciones_aplicar`): los valores los escribe el usuario con **Escribir confirmadas**. El panel se actualiza al momento con lo que hace Claude.
 
 ## Pruebas
+
+**0.8.5**, 2027-01-01: núcleo 234/234 (suma colores de Pendiente y Por verificar, paso a esquema 3 y filtro Error), `Probar-Revision.ps1` 17/17, `Probar-Datos.ps1` 5/5 y `Probar-Secciones.ps1` 20/20.
 
 **0.8.4**, 2027-01-01: `Probar-Revision.ps1` 17/17; avance compacto y etiqueta del panel revisados en pantalla.
 
@@ -408,6 +412,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.5 | 2027-01-01 | Color para Pendiente (naranja claro) y Por verificar (lila); al quitar una celda de sus grupos vuelve su color; filtro con los nombres de los botones (Todas, Sin cerrar, Error); `VMT.ESTADO` sin «Propuesta». |
 | 0.8.4 | 2027-01-01 | Avance con íconos y cantidades en la vista compacta de Revisión; la etiqueta del panel muestra el estado de revisión de la celda en lugar del de la regla. |
 | 0.8.3 | 2027-01-01 | Ventana Revisión: filas chatas de una línea como la 0.7; la compacta conserva todos los filtros y botones, más chicos; editor de notas con formato en vivo en la compacta; se quita la casilla Pintar la celda de la ventana. |
 | 0.8.2 | 2027-01-01 | Ventana Revisión: la vista compacta muestra la lista de revisión con la celda debajo (divisor arrastrable, también en la completa); nota rápida en las dos vistas; la última nota se abre sola al entrar a la celda. |

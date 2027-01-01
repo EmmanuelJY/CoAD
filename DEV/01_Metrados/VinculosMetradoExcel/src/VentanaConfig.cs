@@ -52,7 +52,7 @@ namespace VinculosMetradoExcel
         readonly CheckBox ckReintentar = Casilla("Reintentar cuando AutoCAD quede libre (sin preguntar)",
             "Si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, no se muestra la ventana de opciones: el último pedido (ir a objetos, designar) se repite solo en cuanto AutoCAD quede libre (hasta 3 min). Desactivado, se pregunta qué hacer: cancelar el comando, traer AutoCAD, reintentar o esperar.");
         readonly CheckBox ckPintarRevision = Casilla("Pintar en Excel el estado de las celdas revisadas",
-            "Observada (amarillo o rojo), Corregida (azul), Aprobada (verde) y No aplica (gris). Al quitar la marca vuelve el color que tenía la celda.");
+            "Pendiente (naranja claro), Por verificar (lila), Observada (amarillo o rojo), Corregida (azul), Aprobada (verde) y No aplica (gris). Al quitar la celda de sus grupos vuelve el color que tenía.");
         readonly TextBox edPuerto = new TextBox { Width = 70, HorizontalAlignment = HorizontalAlignment.Left };
         readonly TextBlock tAviso = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 6, 0, 0) };
 

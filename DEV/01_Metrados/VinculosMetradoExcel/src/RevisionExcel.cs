@@ -38,17 +38,30 @@ namespace VinculosMetradoExcel
                         int pat = Convert.ToInt32(rng.Interior.Pattern);
                         it.ColorPrevioExcel = pat == SinRelleno ? -1 : Convert.ToInt32(rng.Interior.Color);
                         // el relleno actual es de una marca anterior de MLINK: no es el color original
-                        if (it.ColorPrevioExcel >= 0 && EstadoRevisionMetrado.DesdeBgrExcel(it.ColorPrevioExcel.Value).Length > 0) it.ColorPrevioExcel = -1;
+                        if (it.ColorPrevioExcel >= 0 && EstadoCelda.EsRellenoMlink(it.ColorPrevioExcel.Value)) it.ColorPrevioExcel = -1;
                     }
                 }
                 int bgr = EstadoCelda.BgrExcel(it);
                 if (bgr >= 0) rng.Interior.Color = bgr;
-                else if (it.ColorPrevioExcel == null || it.ColorPrevioExcel < 0 || EstadoRevisionMetrado.DesdeBgrExcel(it.ColorPrevioExcel.Value).Length > 0) rng.Interior.Pattern = SinRelleno;
+                else if (it.ColorPrevioExcel == null || it.ColorPrevioExcel < 0 || EstadoCelda.EsRellenoMlink(it.ColorPrevioExcel.Value)) rng.Interior.Pattern = SinRelleno;
                 else rng.Interior.Color = it.ColorPrevioExcel.Value;
                 if (mismas != null) foreach (var x in mismas) if (x.ColorPrevioExcel == null) x.ColorPrevioExcel = it.ColorPrevioExcel;
                 it.Repintar = false;
             }
             catch (Exception ex) { Registro.Log("pintar " + it.Id + ": " + ex.Message); }
+        }
+
+        /// <summary>Devuelve a la celda el relleno que tenía antes de la revisión (al quitarla de todos los grupos).</summary>
+        public static void Restaurar(Excel.Workbook wb, ItemRevision it)
+        {
+            var rng = Celda(wb, it.Id);
+            if (rng == null || it.ColorPrevioExcel == null) return;
+            try
+            {
+                if (it.ColorPrevioExcel < 0 || EstadoCelda.EsRellenoMlink(it.ColorPrevioExcel.Value)) rng.Interior.Pattern = SinRelleno;
+                else rng.Interior.Color = it.ColorPrevioExcel.Value;
+            }
+            catch (Exception ex) { Registro.Log("restaurar " + it.Id + ": " + ex.Message); }
         }
 
         /// <summary>Pone un estado (Observada, Error, Aprobada, No aplica, Corregida o Quitar) en las celdas y en todos sus grupos. No guarda.</summary>
@@ -124,6 +137,7 @@ namespace VinculosMetradoExcel
                     var antes = EstadoCelda.Visible(principal);
                     bool cambio = RevisionCeldas.ActualizarValor(principal, txt);
                     foreach (var x in l) if (!ReferenceEquals(x, principal)) { RevisionCeldas.CopiarEstado(principal, x); x.ValorTexto = principal.ValorTexto; }
+                    if (!cambio && antes != EstadoCelda.Visible(principal)) foreach (var x in l) x.Repintar = true;   // Pendiente ↔ Por verificar
                     if (cambio)
                     {
                         cambios.Add(principal.Etiqueta + ": " + antes + " → " + EstadoCelda.Visible(principal));

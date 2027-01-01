@@ -576,7 +576,7 @@ namespace VinculosMetradoExcel
             b.ToolTip = Explicacion(visible) + "\nClic: ver solo estas celdas.";
             b.SetResourceReference(Border.BorderBrushProperty, "Borde");
             b.SetResourceReference(Border.BackgroundProperty, "Superficie2");
-            b.MouseLeftButtonUp += (s, e) => cbVista.SelectedItem = (cbVista.SelectedItem as string) == visible ? RevisionCeldas.VistaPorRevisar : visible;
+            b.MouseLeftButtonUp += (s, e) => cbVista.SelectedItem = (cbVista.SelectedItem as string) == RevisionCeldas.VistaDe(visible) ? RevisionCeldas.VistaPorRevisar : RevisionCeldas.VistaDe(visible);
             return b;
         }
 
@@ -584,7 +584,7 @@ namespace VinculosMetradoExcel
         {
             foreach (var b in pResumen.Children.OfType<Border>())
             {
-                bool on = (b.Tag as string) == (cbVista.SelectedItem as string);
+                bool on = RevisionCeldas.VistaDe(b.Tag as string) == (cbVista.SelectedItem as string);
                 if (on) { b.SetResourceReference(Border.BackgroundProperty, "Seleccion"); b.SetResourceReference(Border.BorderBrushProperty, "Acento"); }
                 else { b.SetResourceReference(Border.BackgroundProperty, "Superficie2"); b.SetResourceReference(Border.BorderBrushProperty, "Borde"); }
             }
@@ -594,8 +594,8 @@ namespace VinculosMetradoExcel
         {
             switch (visible)
             {
-                case EstadoCelda.Pendiente: return "Pendiente: la celda aún no tiene dato. Lo pone MLINK.";
-                case EstadoCelda.PorVerificar: return "Por verificar: tiene dato y nadie lo ha revisado. Lo pone MLINK.";
+                case EstadoCelda.Pendiente: return "Pendiente: la celda aún no tiene dato (naranja claro). Lo pone MLINK.";
+                case EstadoCelda.PorVerificar: return "Por verificar: tiene dato y nadie lo ha revisado (lila). Lo pone MLINK.";
                 case EstadoCelda.Observada: return "Observada: hay una duda sobre el valor (amarillo).";
                 case EstadoCelda.Error: return "Observada con error: el valor está mal (rojo).";
                 case EstadoCelda.Corregida: return "Corregida: se corrigió el valor de una celda observada (azul). MLINK la pone sola al cambiar el valor; falta volver a revisarla.";
@@ -1325,7 +1325,7 @@ namespace VinculosMetradoExcel
             m.Items.Add(new Separator());
             Item("Renombrar grupo…", null, () => _ = RenombrarGrupo(), hay);
             if (hay && grupo.Incluye.Count > 0) Item("Elegir los grupos que reúne…", null, () => _ = CrearGrupoCompuesto(grupo));
-            Item("Quitar del grupo las celdas elegidas", "No cambia su color ni sus notas", () => _ = QuitarItems(), hay && lista.SelectedItems.Count > 0);
+            Item("Quitar del grupo las celdas elegidas", "No cambia sus notas; si la celda no queda en otro grupo, vuelve a su color de antes", () => _ = QuitarItems(), hay && lista.SelectedItems.Count > 0);
             Item("Exportar el grupo a CSV", "Guarda junto al libro un CSV con cada celda, su estado, sustento y su última nota", ExportarCsv, hay);
             m.Items.Add(new Separator());
             Item("Borrar grupo…", "Elimina el grupo; no cambia los colores ni las notas de las celdas", () => _ = BorrarGrupo(), hay);
@@ -1385,7 +1385,7 @@ namespace VinculosMetradoExcel
                     var it = new ItemRevision
                     {
                         Id = clave, Etiqueta = RefXl.Ref(d.Fila, d.Col), Partida = p.Codigo, Elemento = d.Descripcion, Columna = d.Encabezado,
-                        ValorTexto = val, ValorMarcado = val, Handles = hs, Estado = est, Grave = grave, EstadoInicial = est, ColorPrevioExcel = colorPrev, Esquema = 2,
+                        ValorTexto = val, ValorMarcado = val, Handles = hs, Estado = est, Grave = grave, EstadoInicial = est, ColorPrevioExcel = colorPrev, Esquema = 3, Repintar = true,
                     };
                     var otra = RevisionCeldas.Apariciones(lv.Internos.GruposRevision, clave).FirstOrDefault();
                     if (otra != null) RevisionCeldas.CopiarEstado(otra, it);       // la celda ya se revisa en otro grupo: mismo estado
@@ -1444,7 +1444,7 @@ namespace VinculosMetradoExcel
                         var it = new ItemRevision
                         {
                             Id = clave, Etiqueta = r, Partida = grp.Partida, Elemento = elem.Trim(), ValorTexto = val, ValorMarcado = val,
-                            Handles = HandlesDeCelda(clave), Estado = est, Grave = grave, EstadoInicial = est, ColorPrevioExcel = colorPrev, Esquema = 2,
+                            Handles = HandlesDeCelda(clave), Estado = est, Grave = grave, EstadoInicial = est, ColorPrevioExcel = colorPrev, Esquema = 3, Repintar = true,
                         };
                         var otra = RevisionCeldas.Apariciones(lv.Internos.GruposRevision, clave).FirstOrDefault();
                         if (otra != null) RevisionCeldas.CopiarEstado(otra, it);
@@ -1559,7 +1559,18 @@ namespace VinculosMetradoExcel
             if (lv == null || grupo == null || l.Count == 0) return;
             var ids = new HashSet<string>(l.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
             var g = grupo;
-            await Vmx.EnMacro(() => { g.Items.RemoveAll(x => ids.Contains(x.Id)); g.Actualizado = DateTime.Now; lv.Guardar(); });
+            bool pintar = Vmx.Pref.PintarRevision;
+            await Vmx.EnMacro(() =>
+            {
+                var quitados = g.Items.Where(x => ids.Contains(x.Id)).ToList();
+                g.Items.RemoveAll(x => ids.Contains(x.Id));
+                // si la celda ya no está en ningún grupo, vuelve a su color de antes
+                if (pintar)
+                    foreach (var x in quitados)
+                        if (!lv.Internos.GruposRevision.Any(gg => gg.Items.Any(y => string.Equals(y.Id, x.Id, StringComparison.OrdinalIgnoreCase))))
+                            RevisionExcel.Restaurar(lv.Wb, x);
+                g.Actualizado = DateTime.Now; lv.Guardar();
+            });
             await CargarLibroAsync();
             Pie(l.Count + " celda(s) quitadas del grupo.");
         }

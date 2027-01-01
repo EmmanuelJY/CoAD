@@ -315,7 +315,7 @@ namespace VinculosMetradoExcel
                         if (r.Medida == Medida.Auto) r.Medida = d.MedidaSugerida;
                         var (dib, cfg) = await lv.OrigenDe(new CeldaProyecto { Regla = r });
                         var res = (await LibroVmt.Cad.Evaluar(new[] { (d.Clave, r, d.MedidaSugerida) }, cfg, B(a, "detalle"), dibujo: dib)).FirstOrDefault();
-                        return new { celda = d.Etiqueta, dibujo = dib, excel = d.Valor, medido = res?.Valor, objetos = res?.Objetos, avisos = res?.Avisos, capas = res?.Capas, detalle = res?.Detalle, estado = Comparar.Texto(Comparar.Estado(d.Valor, res?.Valor, r, lv.Cfg)) };
+                        return new { celda = d.Etiqueta, dibujo = dib, excel = d.Valor, medido = res?.Valor, objetos = res?.Objetos, avisos = res?.Avisos, capas = res?.Capas, detalle = res?.Detalle, estado = Comparar.Texto(LibroVmt.Comparacion(d.Valor, res?.Valor, r, lv.Cfg)) };
                     }
                     lv.RefrescarValores(ds);
                     await lv.Evaluar(ds, B(a, "detalle"));
@@ -530,7 +530,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_revision_marcar", Titulo = "Marcar estado de celdas en revisión",
-                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul) o Quitar. El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (opcional: el estado no depende de las notas). Pinta las celdas salvo pintar=false.",
+                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul) o Quitar (vuelve a Pendiente, naranja, o Por verificar, lila). El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (opcional: el estado no depende de las notas). Pinta las celdas salvo pintar=false.",
                 Esquema = ObjReq(new[] { "grupo", "celdas", "estado" }, ("grupo", "string", "Nombre o id del grupo de revisión"), ("celdas", "string[]", "Celdas: F755 o Hoja!F755"),
                                  ("estado", "string", "Observada | Error | Aprobada | No aplica | Corregida | Quitar"),
                                  ("nota", "string", "Texto de la nota (Markdown; la primera línea es el título si no se da titulo)"), ("titulo", "string", "Título de la nota"),
@@ -559,7 +559,7 @@ namespace VinculosMetradoExcel
                             if (it == null)
                             {
                                 var et = k.Substring(k.LastIndexOf('!') + 1);
-                                it = new ItemRevision { Id = k, Etiqueta = et, Partida = g.Partida, Esquema = 2 };
+                                it = new ItemRevision { Id = k, Etiqueta = et, Partida = g.Partida, Esquema = 3, Repintar = true };
                                 var otra = RevisionCeldas.Apariciones(lv.Internos.GruposRevision, k).FirstOrDefault();
                                 if (otra != null) RevisionCeldas.CopiarEstado(otra, it);
                                 g.Items.Add(it);

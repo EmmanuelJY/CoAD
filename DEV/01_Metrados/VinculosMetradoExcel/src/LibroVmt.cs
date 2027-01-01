@@ -311,8 +311,17 @@ namespace VinculosMetradoExcel
         {
             var c = Celda(d);
             Resultados.TryGetValue(d.Clave, out var r);
-            if (c != null && r == null) return c.Regla.Estado == EstadoRegla.Propuesta ? EstadoDato.Propuesta : EstadoDato.SinObjetos;
-            return Comparar.Estado(d.Valor, r?.Valor, c?.Regla, Cfg);
+            if (c != null && r == null) return EstadoDato.SinObjetos;
+            return Comparacion(d.Valor, r?.Valor, c?.Regla, Cfg);
+        }
+
+        /// <summary>Como Comparar.Estado, sin «Propuesta»: desde 0.8.1 no hay reglas por confirmar y solo cuenta si el dibujo coincide.</summary>
+        public static EstadoDato Comparacion(double excel, double? medido, Regla r, Config cfg)
+        {
+            if (r == null) return EstadoDato.SinRegla;
+            if (medido == null) return EstadoDato.SinObjetos;
+            if (r.Referencia) return EstadoDato.Ok;
+            return Math.Abs(medido.Value - excel) <= cfg.Tolerancia(excel) ? EstadoDato.Ok : EstadoDato.Difiere;
         }
 
         /// <summary>Vuelve a leer del Excel abierto los valores de los datos (el usuario pudo cambiarlos después del análisis).</summary>

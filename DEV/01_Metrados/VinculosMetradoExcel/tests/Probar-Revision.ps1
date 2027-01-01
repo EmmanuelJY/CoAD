@@ -23,7 +23,7 @@ function Llamar($nombre, $arg = @{}) {
 function Celdas($grupo) { ((Llamar 'vmt_revision_grupos' @{ grupo = $grupo; conItems = $true }) | ConvertFrom-Json)[0].items }
 function Celda($grupo, $ref) { Celdas $grupo | Where-Object { $_.Etiqueta -eq $ref } | Select-Object -First 1 }
 $H = 'M. PRUEBA'
-$AMARILLO = 10284031; $ROJO = 13551615; $AZUL = 16247773; $VERDE = 14348258
+$AMARILLO = 10284031; $ROJO = 13551615; $AZUL = 16247773; $VERDE = 14348258; $LILA = 16111588; $NARANJA = 11389944
 
 Add-Type -Namespace Vmx -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);'
 $xl = New-Object -ComObject Excel.Application
@@ -90,7 +90,7 @@ try {
 
     # ---- la ventana de revisión lee los valores y vuelve a pintar
     [void]$xl.Run('VMX.REVISION'); Start-Sleep 6
-    Ok ($ws.Range('E6').Interior.ColorIndex -eq -4142) "el azul antiguo de Directo se quita ($($ws.Range('E6').Interior.Color))"
+    Ok ($ws.Range('E6').Interior.Color -eq $LILA) "el azul antiguo de Directo se quita y queda en lila, Por verificar ($($ws.Range('E6').Interior.Color))"
     Ok ($ws.Range('C6').Interior.Color -eq $AMARILLO -and $ws.Range('D6').Interior.Color -eq $ROJO) 'Observada queda en amarillo y el error en rojo'
 
     # ---- marcar y cambiar valores
@@ -103,11 +103,11 @@ try {
     [void]$xl.Run('VMX.REVISION'); Start-Sleep 5     # al volver a la ventana se releen los valores
     $c8 = Celda '501.A' 'C8'; $c7 = Celda 'Todo' 'C7'
     Ok ($c8.estado -eq 'Corregida' -and $ws.Range('C8').Interior.Color -eq $AZUL) "al cambiar el valor, la observada pasa a Corregida en azul ($($c8.estado))"
-    Ok ($c7.estado -eq 'Por verificar' -and $ws.Range('C7').Interior.ColorIndex -eq -4142) "al cambiar el valor, la aprobada vuelve a Por verificar sin color ($($c7.estado))"
+    Ok ($c7.estado -eq 'Por verificar' -and $ws.Range('C7').Interior.Color -eq $LILA) "al cambiar el valor, la aprobada vuelve a Por verificar en lila ($($c7.estado))"
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('C8'); estado = 'Aprobada' }
     Ok ((Celda 'Todo' 'C8') -eq $null -and (Celda '501.A' 'C8').estado -eq 'Aprobada' -and $ws.Range('C8').Interior.Color -eq $VERDE) 'aprobar la corregida la deja en verde'
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('D6'); estado = 'Quitar' }
-    Ok ((Celda '501.A' 'D6').estado -in 'Por verificar', 'Pendiente' -and $ws.Range('D6').Interior.ColorIndex -eq -4142) 'volver a Por verificar devuelve el color que tenía la celda'
+    Ok ((Celda '501.A' 'D6').estado -in 'Por verificar', 'Pendiente' -and $ws.Range('D6').Interior.Color -in $LILA, $NARANJA) 'volver a Por verificar la pinta de lila'
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('E7'); estado = 'Corregida' }
     Ok ((Celda '501.A' 'E7').estado -eq 'Corregida' -and $ws.Range('E7').Interior.Color -eq $AZUL) 'Corregida también se marca a mano'
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('E8'); estado = 'Error' }
@@ -117,7 +117,7 @@ try {
     # ---- se guarda en el libro
     $wb.Save()
     $xml = ''; foreach ($p in $wb.CustomXMLParts) { if ($p.XML -match 'vinculosmetrado:1') { $xml += $p.XML } }
-    Ok ($xml -match '"Esquema":2' -and $xml -notmatch '"Comentario":"Falta' -and $xml -match 'Longitud dudosa') 'el libro guarda los estados nuevos y las notas, sin comentarios'
+    Ok ($xml -match '"Esquema":3' -and $xml -notmatch '"Esquema":[012][,}]' -and $xml -notmatch '"Comentario":"Falta' -and $xml -match 'Longitud dudosa') 'el libro guarda los estados nuevos y las notas, sin comentarios'
     if ($Mantener) { Write-Host "Excel queda abierto con $libro"; $xl = $null; $pidExcel = 0 }
 }
 finally {
