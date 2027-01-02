@@ -236,10 +236,14 @@ Se aplica cuando el metrado sale de muchas secciones (por defecto, **20 o más**
 1. Un recuadro de línea gruesa alrededor de cada sección, por fuera del marco que ya tenga, con el nombre de la sección y el estado **escrito**. El color solo no basta: el plano puede tener marcos verdes o rojos con otro significado.
 2. Junto al nombre, una línea por partida con su cantidad y su propio estado. El recuadro toma el más desfavorable.
 3. El motivo de cada `REVISAR` y `ERROR` se escribe en la sección (`95-OBS-ABIERTA`) y en el Excel.
-4. Las capas de estado no se imprimen.
-5. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
+4. Los textos del recuadro no superan la altura del título de la sección (en secciones de 40 × 25 m: rótulo 0.50 m, motivo y nota 0.40 m) y cada uno empieza donde termina el anterior, según su alto real. Con posiciones fijas, un motivo de tres líneas tapa la nota.
+5. Si en una copia hay varias partidas, el rótulo lleva el código de la partida. Un recuadro se compara solo con el Excel de esa partida.
+6. Las capas de estado no se imprimen.
+7. Una sección que sí mide algo pero cuyo alcance puede estar en otro plano no es `ERROR`: se respeta lo dibujado, queda en `REVISAR` y el usuario confirma.
 6. Los elementos que recortan una medida (muros, alcantarillas) se buscan en todas las capas del dibujo, no solo en las previstas.
 7. Una instrucción que el usuario deja en una sección se busca en todas las demás antes de aplicarla. Se informa cuántas cambian y cuánto cambia la cantidad.
+8. Las áreas rotuladas junto a cada sección se contrastan con el dibujo antes de exportarlas. Un rótulo puede estar en 0.00, repetir el de otra partida o sumar dos capas en todo un corredor. La hoja guarda el rótulo tal como está, el valor usado y el motivo cuando no coinciden.
+9. Antes de sumar un área nueva se comprueba qué incluye ya el rótulo vecino, para no contarla dos veces.
 
 **Controles mínimos por sección**
 
@@ -284,6 +288,7 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 - 2026-12-31: el grupo de revisión de MLINK pasa a ser obligatorio cuando la partida tiene observaciones o datos por revisar (§1.3).
 - 2026-12-31: se agrega a la lista la directiva de vigas metálicas (`1003.A`, `1015.A`, `1016.A` y `1215.A`), con su criterio de metrado y las mejoras propuestas para la planilla.
 - 2026-12-29: los respaldos y el registro de cambios pasan a `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md` (secciones 2.1, 2.4, 3.1 y 3.5).
+- 2026-12-29: contraste de las áreas rotuladas con el dibujo (sección 3.6).
 - 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
 
 - 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).

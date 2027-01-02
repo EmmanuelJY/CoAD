@@ -301,7 +301,7 @@
       "tipo": "lisp",
       "area": "01_Metrados",
       "ruta": "DEV/01_Metrados/MetradoPerfilado",
-      "version": "1.2",
+      "version": "1.4",
       "estado": "beta",
       "prefijo": "MPF",
       "comandos": [
@@ -310,19 +310,23 @@
         "MPFCAMBIA",
         "MPFCONTROL",
         "MPFBORRA",
+        "MPFMEJ",
+        "MPFMEJBORRA",
         "MPFAYUDA"
       ],
-      "proposito": "Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes.",
+      "proposito": "Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. Con MPFMEJ, sombrea y anota el corte por mejoramiento bajo la subrasante.",
       "archivos": [
         "MetradoPerfilado.lsp",
-        "plantilla_datos.txt"
+        "plantilla_datos.txt",
+        "plantilla_datos_mej.txt"
       ],
       "requiere": [],
-      "datos_dwg": "XDATA MPF en los objetos creados; lee y actualiza VMT_REVISION",
+      "datos_dwg": "XDATA MPF y MCM en los objetos creados; lee y actualiza VMT_REVISION",
       "acad": [
+        "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; lectura de marcas (1.2) por consola en dibujos de prueba (2026-12-24); comandos interactivos sin probar",
+      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; lectura de marcas (1.2) por consola en dibujos de prueba (2026-12-24); corte por mejoramiento (1.4) en 14 dibujos por consola y uno abierto en AutoCAD 2026 (2026-12-29); comandos interactivos sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md"
       ]
