@@ -635,7 +635,7 @@ namespace VinculosMetradoExcel
         static void Sumar(ResumenCeldas a, ResumenCeldas b)
         {
             a.Total += b.Total; a.Pendiente += b.Pendiente; a.PorVerificar += b.PorVerificar; a.Observada += b.Observada; a.Error += b.Error;
-            a.Corregida += b.Corregida; a.Aprobada += b.Aprobada; a.NoAplica += b.NoAplica;
+            a.Corregida += b.Corregida; a.Aprobada += b.Aprobada; a.NoAplica += b.NoAplica; a.SinEstado += b.SinEstado;
         }
 
         public void Refrescar()

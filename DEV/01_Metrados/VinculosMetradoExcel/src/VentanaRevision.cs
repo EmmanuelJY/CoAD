@@ -422,6 +422,12 @@ namespace VinculosMetradoExcel
             }
         }
 
+        static IEnumerable<(string v, int n)> Conteos(ResumenCeldas r) => new[]
+        {
+            (EstadoCelda.SinEstado, r.SinEstado), (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada),
+            (EstadoCelda.Error, r.Error), (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica),
+        };
+
         /// <summary>Saca un control de su panel y lo pone en otro (índice -1 = al final; en un DockPanel el orden decide el acomodo).</summary>
         static void Mover(UIElement el, Panel destino, int indice)
         {
@@ -487,6 +493,7 @@ namespace VinculosMetradoExcel
                 case Key.D5: case Key.NumPad5: accion = EstadoCelda.Corregida; break;
                 case Key.D0: case Key.NumPad0: accion = EstadoCelda.AccionQuitar; break;
                 case Key.D6: case Key.NumPad6: accion = EstadoCelda.Pendiente; break;
+                case Key.D7: case Key.NumPad7: accion = EstadoCelda.SinEstado; break;
                 case Key.Up: case Key.Down: if (compacta) { e.Handled = true; Mover(e.Key == Key.Up ? -1 : 1); } return;
                 case Key.N: if (Elegidos().Count == 1) { e.Handled = true; NuevaNota(); } return;
             }
@@ -660,9 +667,8 @@ namespace VinculosMetradoExcel
             var r = RevisionCeldas.Resumir(grupo.Items);
             barra.Resumen = r;
             ActualizarAvanceGrupos();
-            foreach (var (v, n) in new[] { (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error),
-                                             (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica) })
-                pResumen.Children.Add(ChipResumen(v, n));
+            foreach (var (v, n) in Conteos(r))
+                if (n > 0 || v != EstadoCelda.SinEstado) pResumen.Children.Add(ChipResumen(v, n));      // «Sin estado» solo si hay alguna
             var partida = TextoPartidas(EstadosPartidas(grupo));
             if (compacta)
             {
@@ -670,8 +676,7 @@ namespace VinculosMetradoExcel
                 tAvance.Inlines.Clear();
                 var c2 = TryFindResource("Texto2") as Brush ?? Brushes.Gray;
                 tAvance.Inlines.Add(new System.Windows.Documents.Run(r.Total + " celdas") { Foreground = c2 });
-                foreach (var (v, n) in new[] { (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error),
-                                                 (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica) })
+                foreach (var (v, n) in Conteos(r))
                 {
                     if (n == 0) continue;
                     tAvance.Inlines.Add(new System.Windows.Documents.Run("   " + EstadoCelda.Icono(v) + " ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(v)), FontWeight = FontWeights.Bold });
@@ -744,6 +749,7 @@ namespace VinculosMetradoExcel
                 case EstadoCelda.Corregida: return "Corregida: se corrigió el valor de una celda observada (azul). MLINK la pone sola al cambiar el valor; falta volver a revisarla.";
                 case EstadoCelda.Aprobada: return "Aprobada: revisada y conforme (verde). Si cambia su valor vuelve a Por verificar.";
                 case EstadoCelda.NoAplica: return "No aplica: la celda no corresponde a este metrado (gris).";
+                case EstadoCelda.SinEstado: return "Sin estado: sigue en el grupo, pero sin etapa ni color de MLINK (vuelve su relleno original). No cuenta como cerrada.";
                 default: return visible;
             }
         }
@@ -902,7 +908,7 @@ namespace VinculosMetradoExcel
             var n = (lista.ItemsSource as List<FilaRevision>)?.Count ?? 0;
             sp.Children.Add(NotaUi.Texto(n == 0 ? "Ninguna celda cumple el filtro" : "Elige una celda de la lista", 16, "Texto", FontWeights.SemiBold));
             var t = NotaUi.Texto(n == 0 ? "Cambia el filtro (arriba de la lista) o elige «Todas»."
-                : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 6 Pendiente · 0 Por verificar · N nota nueva.", 12.5, "Texto2");
+                : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 6 Pendiente · 7 Sin estado · 0 Por verificar · N nota nueva.", 12.5, "Texto2");
             t.Margin = new Thickness(0, 6, 0, 0);
             sp.Children.Add(t);
             if (!compacta) { sp.Children.Add(NotaUi.Separador(16, 10)); sp.Children.Add(Leyenda()); }
@@ -1008,6 +1014,7 @@ namespace VinculosMetradoExcel
             bool oscuro = ct.R * 0.3 + ct.G * 0.59 + ct.B * 0.11 > 128;          // texto claro = tema oscuro
             foreach (var (accion, visible, texto, tecla) in new[]
             {
+                (EstadoCelda.SinEstado, EstadoCelda.SinEstado, "Sin estado", "7"),
                 (EstadoCelda.Pendiente, EstadoCelda.Pendiente, "Pendiente", "6"),
                 (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar, "Por verificar", "0"),
                 (EstadoCelda.Observada, EstadoCelda.Observada, "Observada", "1"),
@@ -1040,20 +1047,19 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Botón de estado con plantilla propia (el tema no le cambia el color al pasar el ratón ni lo apaga).</summary>
-        /// <summary>0.9.0: todos los botones de estado iguales: relleno sólido del color del estado y texto blanco, compactos.
-        /// El estado actual se distingue con un ✓ y un anillo del color del texto del tema; los demás van un poco atenuados.</summary>
+        /// <summary>0.9.1: todos los botones de estado iguales y sin relleno: el recuadro, el símbolo y el texto van del color del estado
+        /// (un poco más claro en el tema oscuro). El estado actual lleva ✓, recuadro más grueso y letra negrita.</summary>
         internal static Button BotonEstadoUi(string texto, string hex, bool activo, bool oscuro, bool chico = false)
         {
             var c = (Color)ColorConverter.ConvertFromString(hex);
-            var fondo = new SolidColorBrush(c);
-            var hover = new SolidColorBrush(Color.FromRgb((byte)(c.R + (255 - c.R) * 0.15), (byte)(c.G + (255 - c.G) * 0.15), (byte)(c.B + (255 - c.B) * 0.15)));
-            var anillo = activo ? (oscuro ? Brushes.White : Brushes.Black) : new SolidColorBrush(c);
+            var claro = oscuro ? Color.FromRgb((byte)(c.R + (255 - c.R) * 0.3), (byte)(c.G + (255 - c.G) * 0.3), (byte)(c.B + (255 - c.B) * 0.3)) : c;
+            var fondo = Brushes.Transparent;
+            var hover = new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B));          // solo al pasar el ratón
             var borde = new FrameworkElementFactory(typeof(Border), "b");
             borde.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
-            borde.SetValue(Border.BorderThicknessProperty, new Thickness(activo ? 2 : 1));
-            borde.SetValue(Border.BorderBrushProperty, anillo);
+            borde.SetValue(Border.BorderThicknessProperty, new Thickness(activo ? 2.2 : 1));
+            borde.SetValue(Border.BorderBrushProperty, new SolidColorBrush(claro));
             borde.SetValue(Border.BackgroundProperty, fondo);
-            borde.SetValue(UIElement.OpacityProperty, activo ? 1.0 : 0.82);
             borde.SetValue(Border.PaddingProperty, new Thickness(3, 4, 3, 4));
             var cp = new FrameworkElementFactory(typeof(ContentPresenter));
             cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -1062,15 +1068,14 @@ namespace VinculosMetradoExcel
             var plantilla = new ControlTemplate(typeof(Button)) { VisualTree = borde };
             var tr = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
             tr.Setters.Add(new Setter(Border.BackgroundProperty, hover, "b"));
-            tr.Setters.Add(new Setter(UIElement.OpacityProperty, 1.0, "b"));
             plantilla.Triggers.Add(tr);
             var tp = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
             tp.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8, "b"));
             plantilla.Triggers.Add(tp);
             return new Button
             {
-                Template = plantilla, Margin = new Thickness(0, 0, 4, 4), FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand, FontSize = chico ? 10.5 : 11.5,
-                Content = new TextBlock { Text = (activo ? "✓ " : "") + texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White },
+                Template = plantilla, Margin = new Thickness(0, 0, 4, 4), FontWeight = activo ? FontWeights.Bold : FontWeights.Normal, Cursor = Cursors.Hand, FontSize = chico ? 10.5 : 11.5,
+                Content = new TextBlock { Text = (activo ? "✓ " : "") + texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(claro) },
             };
         }
 

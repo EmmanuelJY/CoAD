@@ -37,7 +37,7 @@ namespace VinculosMetradoExcel
         public static IEnumerable<(string estado, int n)> Tramos(ResumenCeldas r) => new[]
         {
             (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica), (EstadoCelda.Corregida, r.Corregida),
-            (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Pendiente, r.Pendiente),
+            (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.SinEstado, r.SinEstado),
         };
 
         void Construir()

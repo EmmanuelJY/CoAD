@@ -899,7 +899,7 @@ namespace VinculosMetradoExcel
             ComboBoxItem elegido = null;
             foreach (var (accion, visible) in new[]
             {
-                (EstadoCelda.Pendiente, EstadoCelda.Pendiente), (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar),
+                (EstadoCelda.SinEstado, EstadoCelda.SinEstado), (EstadoCelda.Pendiente, EstadoCelda.Pendiente), (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar),
                 (EstadoCelda.Observada, EstadoCelda.Observada), (EstadoCelda.AccionError, EstadoCelda.Error),
                 (EstadoCelda.Corregida, EstadoCelda.Corregida), (EstadoCelda.Aprobada, EstadoCelda.Aprobada),
                 (EstadoCelda.NoAplica, EstadoCelda.NoAplica),

@@ -18,11 +18,13 @@ namespace VinculosMetrado
         // visibles: los dos primeros salen del valor de la celda; Error es una observada grave
         public const string Pendiente = "Pendiente", PorVerificar = "Por verificar", Error = "Observada (error)";
         // 0.9.0: Pendiente también se puede poner a mano (p. ej. una celda con dato que aún falta sustentar); se guarda como «Pendiente»
+        // 0.9.1: Sin estado: la celda sigue en el grupo pero sin ninguna etapa ni color de MLINK (vuelve su relleno original); no cuenta como cerrada
+        public const string SinEstado = "Sin estado";
         // acciones del revisor
         public const string AccionError = "Error", AccionQuitar = "Quitar";
 
         /// <summary>Orden de etapas para listas y leyendas.</summary>
-        public static readonly string[] Visibles = { Pendiente, PorVerificar, Observada, Error, Corregida, Aprobada, NoAplica };
+        public static readonly string[] Visibles = { SinEstado, Pendiente, PorVerificar, Observada, Error, Corregida, Aprobada, NoAplica };
 
         /// <summary>Estado guardado canónico ("" = sin marca). Acepta también los nombres de la paleta antigua.</summary>
         public static string Normalizar(string s)
@@ -32,6 +34,7 @@ namespace VinculosMetrado
             if (n.StartsWith("obs") || n.StartsWith("rev") || n.StartsWith("aler") || n.StartsWith("err")) return Observada;
             if (n.StartsWith("corr")) return Corregida;
             if (n.StartsWith("pend")) return Pendiente;
+            if (n.StartsWith("sin est") || n == "ninguno" || n == "ninguna") return SinEstado;
             if (n.StartsWith("apro") || n.StartsWith("conf")) return Aprobada;
             if (n == "no aplica" || n == "noaplica" || n == "na") return NoAplica;
             return "";
@@ -54,6 +57,7 @@ namespace VinculosMetrado
                 case Aprobada: return Aprobada;
                 case NoAplica: return NoAplica;
                 case Pendiente: return Pendiente;           // marcada a mano
+                case SinEstado: return SinEstado;
                 default: return ValorVacio(it.ValorTexto) ? Pendiente : PorVerificar;
             }
         }
@@ -71,6 +75,7 @@ namespace VinculosMetrado
                 case Corregida: return "↻";
                 case Aprobada: return "✔";
                 case NoAplica: return "—";
+                case SinEstado: return "◌";
                 default: return "○";
             }
         }
@@ -86,6 +91,7 @@ namespace VinculosMetrado
                 case Aprobada: return "#2E8B57";
                 case NoAplica: return "#6B7280";
                 case PorVerificar: return "#7E57C2";
+                case SinEstado: return "#8A94A6";
                 default: return "#E07B39";       // Pendiente
             }
         }
@@ -108,7 +114,7 @@ namespace VinculosMetrado
                 case Corregida: return EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Directo);   // azul
                 case Aprobada: return EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Aprobada);   // verde
                 case NoAplica: return EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.NoAplica);   // gris
-                default: return -1;
+                default: return -1;                                                                     // Sin estado: su relleno original
             }
         }
 
@@ -130,7 +136,7 @@ namespace VinculosMetrado
 
     public sealed class ResumenCeldas
     {
-        public int Total, Pendiente, PorVerificar, Observada, Error, Corregida, Aprobada, NoAplica;
+        public int Total, Pendiente, PorVerificar, Observada, Error, Corregida, Aprobada, NoAplica, SinEstado;
         public int Cerradas => Aprobada + NoAplica;
         public int PorRevisar => Total - Cerradas;
         public double PctCerrado => Total == 0 ? 0 : (double)Cerradas / Total;
@@ -143,7 +149,7 @@ namespace VinculosMetrado
         public const string VistaPorRevisar = "Sin cerrar", VistaTodas = "Todas", VistaConNotas = "Con notas", VistaSinNotas = "Sin notas", VistaError = "Error";
         public static readonly string[] Vistas =
         {
-            VistaTodas, VistaPorRevisar, EstadoCelda.Pendiente, EstadoCelda.PorVerificar, EstadoCelda.Observada, VistaError,
+            VistaTodas, VistaPorRevisar, EstadoCelda.SinEstado, EstadoCelda.Pendiente, EstadoCelda.PorVerificar, EstadoCelda.Observada, VistaError,
             EstadoCelda.Corregida, EstadoCelda.Aprobada, EstadoCelda.NoAplica,
         };
 
@@ -371,6 +377,7 @@ namespace VinculosMetrado
                     case EstadoCelda.Corregida: r.Corregida++; break;
                     case EstadoCelda.Aprobada: r.Aprobada++; break;
                     case EstadoCelda.NoAplica: r.NoAplica++; break;
+                    case EstadoCelda.SinEstado: r.SinEstado++; break;
                 }
             }
             return r;

@@ -560,6 +560,9 @@ static class Program
             Ok(rp.Estado == EstadoCelda.Pendiente && EstadoCelda.Visible(rp) == EstadoCelda.Pendiente && !EstadoCelda.Cerrada(rp) && EstadoCelda.BgrExcel(rp) == EstadoCelda.BgrPendiente, "0.9.0: Pendiente se pone a mano aunque la celda tenga dato");
             RevisionCeldas.Poner(rp, EstadoCelda.AccionQuitar, "yo", DateTime.Now);
             Ok(EstadoCelda.Visible(rp) == EstadoCelda.PorVerificar, "quitar la marca de una Pendiente con dato la deja Por verificar");
+            RevisionCeldas.Poner(rp, EstadoCelda.SinEstado, "yo", DateTime.Now);
+            var rsE = RevisionCeldas.Resumir(new[] { rp });
+            Ok(EstadoCelda.Visible(rp) == EstadoCelda.SinEstado && EstadoCelda.BgrExcel(rp) < 0 && rsE.SinEstado == 1 && rsE.Cerradas == 0 && !rsE.Completa, "0.9.1: Sin estado no pinta, se cuenta aparte y no cierra");
 
             var it = new ItemRevision { Id = "H!G1", ValorTexto = "10" };
             RevisionCeldas.ActualizarValor(it, "10");
