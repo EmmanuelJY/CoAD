@@ -132,7 +132,9 @@ namespace VinculosMetradoExcel
         // ---------------- cabecera
         readonly TextBlock tCelda = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold };
         // 0.8.8: estado de revisión de la celda desde el panel, con los mismos seis botones de la ventana Revisión
-        readonly StackPanel pRevision = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        readonly StackPanel pRevision = new StackPanel { Margin = new Thickness(0, 2, 0, 0), Visibility = Visibility.Collapsed };
+        // 0.9.0: el estado de revisión se muestra y se cambia en una sola lista desplegable, en la línea de la celda
+        readonly Border cajaEstado = new Border { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
         readonly Border badge = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 9, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock tBadge = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Black };
         readonly TextBlock tQue = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
@@ -322,10 +324,14 @@ namespace VinculosMetradoExcel
             // ---- cabecera de la celda
             var cab = Tarjeta();
             var sc = new StackPanel();
-            var l1 = new StackPanel { Orientation = Orientation.Horizontal };
+            var l1 = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(tCelda, Dock.Left);
             l1.Children.Add(tCelda);
             badge.Child = tBadge;
+            badge.HorizontalAlignment = HorizontalAlignment.Left;
+            DockPanel.SetDock(badge, Dock.Left);
             l1.Children.Add(badge);
+            l1.Children.Add(cajaEstado);
             sc.Children.Add(l1);
             tQue.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             sc.Children.Add(tQue);
@@ -835,6 +841,7 @@ namespace VinculosMetradoExcel
                 tValores.Text = "";
                 badge.Visibility = Visibility.Collapsed;
                 pRevision.Visibility = Visibility.Collapsed;
+                cajaEstado.Visibility = Visibility.Collapsed;
                 return;
             }
             if (consolidado) { CabeceraConsolidada(); return; }
@@ -870,12 +877,7 @@ namespace VinculosMetradoExcel
                 badge.ToolTip = "La celda no está en ningún grupo de la ventana Revisión.";
                 return;
             }
-            var vis = EstadoCelda.Visible(it);
-            bool sinColor = vis == EstadoCelda.Pendiente || vis == EstadoCelda.PorVerificar;
-            badge.Background = sinColor ? Tema.B("Hover") : NotaUi.Pincel(EstadoCelda.HexFuerte(vis));
-            tBadge.Text = EstadoCelda.Icono(vis) + "  " + vis;
-            tBadge.Foreground = sinColor ? Tema.B("Texto") : Brushes.White;
-            badge.ToolTip = VentanaRevision.Explicacion(vis);
+            badge.Visibility = Visibility.Collapsed;          // con grupo, el estado lo muestra la lista desplegable
         }
 
         /// <summary>Los seis estados del revisor para la celda activa (solo si está en algún grupo de revisión). El estado es uno solo por celda
@@ -883,33 +885,43 @@ namespace VinculosMetradoExcel
         void PonerBotonesRevision(ItemRevision it)
         {
             pRevision.Children.Clear();
-            if (it == null) { pRevision.Visibility = Visibility.Collapsed; return; }
+            cajaEstado.Child = null;
+            if (it == null) { pRevision.Visibility = Visibility.Collapsed; cajaEstado.Visibility = Visibility.Collapsed; return; }
             pRevision.Visibility = Visibility.Visible;
+            cajaEstado.Visibility = Visibility.Visible;
             var grupos = lv.Internos.GruposRevision.Where(g => g.Items.Any(i => string.Equals(i.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
-            var t = new TextBlock { Text = "Estado de revisión · " + string.Join(", ", grupos), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 5) };
+            var t = new TextBlock { Text = (grupos.Count == 1 ? "Grupo " : "Grupos ") + string.Join(", ", grupos), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "El estado es uno solo por celda y se copia a todos sus grupos." };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             pRevision.Children.Add(t);
-            // 0.8.9: una lista desplegable con todos los estados posibles; el primero es el que pone MLINK según el valor (Pendiente o Por verificar)
+            // los siete estados; el seleccionado se ve con el relleno de su color, como en la ventana Revisión
             var vis = EstadoCelda.Visible(it);
-            var auto = EstadoCelda.ValorVacio(it.ValorTexto) ? EstadoCelda.Pendiente : EstadoCelda.PorVerificar;
-            var cb = new ComboBox { HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "Estado de la celda. Se copia a todos los grupos que la tienen." };
+            var cb = new ComboBox { MinWidth = 150, MaxWidth = 210, HorizontalAlignment = HorizontalAlignment.Right, HorizontalContentAlignment = HorizontalAlignment.Stretch, FontSize = 12, ToolTip = "Estado de revisión de la celda. Elige otro para cambiarlo." };
             ComboBoxItem elegido = null;
-            foreach (var (accion, visible, texto) in new[]
+            foreach (var (accion, visible) in new[]
             {
-                (EstadoCelda.AccionQuitar, auto, auto + (auto == EstadoCelda.Pendiente ? " (sin dato)" : " (sin marca)")),
-                (EstadoCelda.Observada, EstadoCelda.Observada, "Observada"), (EstadoCelda.AccionError, EstadoCelda.Error, "Error"),
-                (EstadoCelda.Corregida, EstadoCelda.Corregida, "Corregida"), (EstadoCelda.Aprobada, EstadoCelda.Aprobada, "Aprobada"),
-                (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica"),
+                (EstadoCelda.Pendiente, EstadoCelda.Pendiente), (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar),
+                (EstadoCelda.Observada, EstadoCelda.Observada), (EstadoCelda.AccionError, EstadoCelda.Error),
+                (EstadoCelda.Corregida, EstadoCelda.Corregida), (EstadoCelda.Aprobada, EstadoCelda.Aprobada),
+                (EstadoCelda.NoAplica, EstadoCelda.NoAplica),
             })
             {
-                var tb = new TextBlock();
-                tb.Inlines.Add(new System.Windows.Documents.Run(EstadoCelda.Icono(visible) + "  ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(visible)), FontWeight = FontWeights.Bold });
-                tb.Inlines.Add(new System.Windows.Documents.Run(texto));
-                var ci = new ComboBoxItem { Content = tb, Tag = accion, ToolTip = VentanaRevision.Explicacion(visible) };
+                var hex = EstadoCelda.HexFuerte(visible);
+                var punto = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = NotaUi.Pincel(hex), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+                var fila = new StackPanel { Orientation = Orientation.Horizontal };
+                fila.Children.Add(punto);
+                fila.Children.Add(new TextBlock { Text = visible == EstadoCelda.Error ? "Error" : visible, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold });
+                var ci = new ComboBoxItem { Content = fila, Tag = accion, ToolTip = visible == EstadoCelda.PorVerificar ? "Quita la marca: queda Por verificar (o Pendiente si la celda no tiene dato)." : VentanaRevision.Explicacion(visible) };
                 cb.Items.Add(ci);
-                if (vis == visible || (accion == EstadoCelda.AccionQuitar && (vis == EstadoCelda.Pendiente || vis == EstadoCelda.PorVerificar))) elegido = ci;
+                if (vis == visible) elegido = ci;
             }
             cb.SelectedItem = elegido;
+            // borde y fondo suave del color del estado actual: se lee de un vistazo sin el indicador aparte
+            var cAct = (Color)ColorConverter.ConvertFromString(EstadoCelda.HexFuerte(vis));
+            cajaEstado.BorderBrush = new SolidColorBrush(cAct);
+            cajaEstado.BorderThickness = new Thickness(0, 0, 0, 0);
+            cb.BorderBrush = new SolidColorBrush(cAct);
+            cb.BorderThickness = new Thickness(1.5);
+            cajaEstado.Child = cb;
             var item = it; var libro = lv;
             cb.SelectionChanged += async (s, e) =>
             {
@@ -922,7 +934,6 @@ namespace VinculosMetradoExcel
                 vIndice.MarcarSucio();
                 Mostrar();
             };
-            pRevision.Children.Add(cb);
         }
 
         /// <summary>Sus objetos están en el dibujo, aunque la regla no les saque una medida.</summary>

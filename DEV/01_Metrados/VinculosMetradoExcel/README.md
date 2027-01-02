@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.9: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.9.0: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.9.0:** **Pendiente** también se elige a mano (botón, tecla 6, lista del panel y `vmt_revisar` con estado Pendiente), aunque la celda tenga dato; sin dato, MLINK la sigue poniendo sola. En el panel, el estado se muestra y se cambia en una sola lista desplegable en la línea de la celda (sin el indicador aparte), con los siete estados y un punto de color. En la ventana Revisión los siete botones de estado son iguales: relleno sólido del color del estado, texto blanco, más compactos y del mismo tamaño en las dos vistas; el actual lleva ✓ y un anillo.
 
 > **0.8.9:** la pestaña de la cinta y el panel se llaman solo **MLINK**. En el panel, el estado de revisión se elige en una **lista desplegable** con todos los estados (el primero es Pendiente o Por verificar, según el valor). En la vista completa de la ventana Revisión, el botón **⋯ Grupos** va junto al recuadro de grupos, cada grupo muestra también su porcentaje cerrado, y el resumen por estado (contadores y barra) pasa encima del detalle de la celda. El título **Notas**, sus botones y la nota rápida quedan fijos: solo se desplazan las tarjetas de notas. **⧉ Nota en ventana** abre una ventana con el editor completo (Markdown en vivo, categoría y propiedades) para escribir una nota nueva, y **⧉ En ventana** en cada nota la edita allí. El combo de grupo de la compacta ya no recorta el avance. En el **Índice** se quita «Con alertas»: las notas solo se cuentan (no son alerta); la única alerta es que el dibujo difiera. Columnas: Partida, Avance, Estados, Cerradas, Nombre, Und, Notas y Dif.
 
@@ -316,6 +318,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.9.0**, 2027-01-02: núcleo 236/236 (Pendiente a mano); `Probar-Revision.ps1` 21/21; en pantalla: botones rellenos en completa y compacta, marcar Pendiente pinta la celda de naranja y la lista del panel lo muestra.
+
 **0.8.9**, 2027-01-02: `Probar-Revision.ps1` 21/21; revisión en pantalla de la vista completa (grupos con ⋯ Grupos, resumen sobre el detalle, notas con cabecera fija), la ventana de nota, la compacta (combo sin recorte), la cinta «MLINK» y la lista de estados del panel.
 
 **0.8.8**, 2027-01-01: `Probar-Revision.ps1` 21/21; revisión en pantalla del recuadro de grupos sobre la lista y de los botones de estado en el panel (el clic en el panel no se probó en pantalla: usa el mismo marcado que la ventana Revisión, cubierto por la prueba).
@@ -428,6 +432,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.9.0 | 2027-01-02 | Pendiente elegible; estado del panel en una lista en la línea de la celda; botones de estado rellenos y compactos. |
 | 0.8.9 | 2027-01-02 | Cinta «MLINK»; estado en lista desplegable en el panel; ⋯ Grupos junto al recuadro y resumen sobre el detalle; notas con cabecera fija y ventana de edición; Índice sin alertas de notas. |
 | 0.8.8 | 2027-01-01 | Estado de revisión desde el panel lateral; recuadro de grupos encima de la lista con barra y cerradas/total en una línea. |
 | 0.8.7 | 2027-01-01 | Avance cerradas/total en la lista de grupos; recuadro de grupos en la vista completa; celda y estados fijos con notas desplazables; botones de estado uniformes. |

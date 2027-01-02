@@ -486,6 +486,7 @@ namespace VinculosMetradoExcel
                 case Key.D4: case Key.NumPad4: accion = EstadoCelda.NoAplica; break;
                 case Key.D5: case Key.NumPad5: accion = EstadoCelda.Corregida; break;
                 case Key.D0: case Key.NumPad0: accion = EstadoCelda.AccionQuitar; break;
+                case Key.D6: case Key.NumPad6: accion = EstadoCelda.Pendiente; break;
                 case Key.Up: case Key.Down: if (compacta) { e.Handled = true; Mover(e.Key == Key.Up ? -1 : 1); } return;
                 case Key.N: if (Elegidos().Count == 1) { e.Handled = true; NuevaNota(); } return;
             }
@@ -901,7 +902,7 @@ namespace VinculosMetradoExcel
             var n = (lista.ItemsSource as List<FilaRevision>)?.Count ?? 0;
             sp.Children.Add(NotaUi.Texto(n == 0 ? "Ninguna celda cumple el filtro" : "Elige una celda de la lista", 16, "Texto", FontWeights.SemiBold));
             var t = NotaUi.Texto(n == 0 ? "Cambia el filtro (arriba de la lista) o elige «Todas»."
-                : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 0 Por verificar · N nota nueva.", 12.5, "Texto2");
+                : "Con ↑ ↓ o «Siguiente» recorres la lista; la celda se selecciona en Excel y, si AutoCAD está conectado, se encuadran sus objetos. Teclas: 1 Observada · 2 Error · 3 Aprobada · 4 No aplica · 5 Corregida · 6 Pendiente · 0 Por verificar · N nota nueva.", 12.5, "Texto2");
             t.Margin = new Thickness(0, 6, 0, 0);
             sp.Children.Add(t);
             if (!compacta) { sp.Children.Add(NotaUi.Separador(16, 10)); sp.Children.Add(Leyenda()); }
@@ -1001,12 +1002,13 @@ namespace VinculosMetradoExcel
         {
             var sp = new StackPanel();
             sp.Children.Add(NotaUi.Texto("Estado", 12, "Texto2"));
-            var ug = new UniformGrid { Columns = 3, Margin = new Thickness(0, 6, 0, 0) };
+            var ug = new UniformGrid { Columns = 4, Margin = new Thickness(0, 6, 0, 0) };
             var vis = it == null ? null : EstadoCelda.Visible(it);
             var ct = (TryFindResource("Texto") as SolidColorBrush)?.Color ?? Colors.Black;
             bool oscuro = ct.R * 0.3 + ct.G * 0.59 + ct.B * 0.11 > 128;          // texto claro = tema oscuro
             foreach (var (accion, visible, texto, tecla) in new[]
             {
+                (EstadoCelda.Pendiente, EstadoCelda.Pendiente, "Pendiente", "6"),
                 (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar, "Por verificar", "0"),
                 (EstadoCelda.Observada, EstadoCelda.Observada, "Observada", "1"),
                 (EstadoCelda.AccionError, EstadoCelda.Error, "Error", "2"),
@@ -1015,10 +1017,10 @@ namespace VinculosMetradoExcel
                 (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica", "4"),
             })
             {
-                bool activo = vis == visible || (visible == EstadoCelda.PorVerificar && vis == EstadoCelda.Pendiente);
-                var col = NotaUi.Pincel(EstadoCelda.HexFuerte(visible));
+                bool activo = vis == visible;
                 var tip = visible == EstadoCelda.PorVerificar
-                    ? "Vuelve a revisión: quita la marca (queda Por verificar, o Pendiente si no tiene dato) y devuelve a la celda su color anterior."
+                    ? "Quita la marca: queda Por verificar (o Pendiente si la celda no tiene dato)."
+                    : visible == EstadoCelda.Pendiente ? "Pendiente: falta revisarla o sustentarla, aunque ya tenga dato. Sin dato, MLINK la pone sola."
                     : Explicacion(visible);
                 // 0.8.7: todos con el mismo estilo: fondo del tema con texto y recuadro del color del estado; el estado actual, relleno y en blanco
                 var b = BotonEstadoUi(EstadoCelda.Icono(visible) + "  " + texto, EstadoCelda.HexFuerte(visible), activo, oscuro);
@@ -1038,19 +1040,21 @@ namespace VinculosMetradoExcel
         }
 
         /// <summary>Botón de estado con plantilla propia (el tema no le cambia el color al pasar el ratón ni lo apaga).</summary>
+        /// <summary>0.9.0: todos los botones de estado iguales: relleno sólido del color del estado y texto blanco, compactos.
+        /// El estado actual se distingue con un ✓ y un anillo del color del texto del tema; los demás van un poco atenuados.</summary>
         internal static Button BotonEstadoUi(string texto, string hex, bool activo, bool oscuro, bool chico = false)
         {
             var c = (Color)ColorConverter.ConvertFromString(hex);
-            // en tema oscuro el texto va un poco más claro para que se lea igual en todos (el rojo y el gris se veían apagados)
-            var claro = oscuro ? Color.FromRgb((byte)(c.R + (255 - c.R) * 0.35), (byte)(c.G + (255 - c.G) * 0.35), (byte)(c.B + (255 - c.B) * 0.35)) : c;
-            var fondo = activo ? new SolidColorBrush(c) : new SolidColorBrush(Color.FromArgb(0x1F, c.R, c.G, c.B));
-            var hover = activo ? new SolidColorBrush(c) : new SolidColorBrush(Color.FromArgb(0x3A, c.R, c.G, c.B));
+            var fondo = new SolidColorBrush(c);
+            var hover = new SolidColorBrush(Color.FromRgb((byte)(c.R + (255 - c.R) * 0.15), (byte)(c.G + (255 - c.G) * 0.15), (byte)(c.B + (255 - c.B) * 0.15)));
+            var anillo = activo ? (oscuro ? Brushes.White : Brushes.Black) : new SolidColorBrush(c);
             var borde = new FrameworkElementFactory(typeof(Border), "b");
-            borde.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-            borde.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
-            borde.SetValue(Border.BorderBrushProperty, new SolidColorBrush(c));
+            borde.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            borde.SetValue(Border.BorderThicknessProperty, new Thickness(activo ? 2 : 1));
+            borde.SetValue(Border.BorderBrushProperty, anillo);
             borde.SetValue(Border.BackgroundProperty, fondo);
-            borde.SetValue(Border.PaddingProperty, chico ? new Thickness(2, 4, 2, 4) : new Thickness(6, 7, 6, 7));
+            borde.SetValue(UIElement.OpacityProperty, activo ? 1.0 : 0.82);
+            borde.SetValue(Border.PaddingProperty, new Thickness(3, 4, 3, 4));
             var cp = new FrameworkElementFactory(typeof(ContentPresenter));
             cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
@@ -1058,14 +1062,15 @@ namespace VinculosMetradoExcel
             var plantilla = new ControlTemplate(typeof(Button)) { VisualTree = borde };
             var tr = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
             tr.Setters.Add(new Setter(Border.BackgroundProperty, hover, "b"));
+            tr.Setters.Add(new Setter(UIElement.OpacityProperty, 1.0, "b"));
             plantilla.Triggers.Add(tr);
             var tp = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
             tp.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8, "b"));
             plantilla.Triggers.Add(tp);
             return new Button
             {
-                Template = plantilla, Margin = chico ? new Thickness(0, 0, 4, 4) : new Thickness(0, 0, 6, 6), FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand, FontSize = chico ? 10.5 : 12.5,
-                Content = new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = activo ? Brushes.White : new SolidColorBrush(claro) },
+                Template = plantilla, Margin = new Thickness(0, 0, 4, 4), FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand, FontSize = chico ? 10.5 : 11.5,
+                Content = new TextBlock { Text = (activo ? "✓ " : "") + texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White },
             };
         }
 

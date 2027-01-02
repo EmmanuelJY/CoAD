@@ -555,6 +555,11 @@ static class Program
             Ok(RevisionCeldas.Migrar(rf) && rf.Repintar && rf.Esquema == 3 && RevisionCeldas.Migrar(rg) && !rg.Repintar, "0.8.5: las por verificar de 0.8.0 se pintan una vez; las aprobadas no");
             Ok(EstadoCelda.BgrExcel(rf) == EstadoCelda.BgrPorVerificar && EstadoCelda.BgrExcel(rd) == EstadoCelda.BgrPendiente && EstadoCelda.EsRellenoMlink(EstadoCelda.BgrPendiente), "Pendiente y Por verificar tienen color");
             Ok(RevisionCeldas.Filtrar(new[] { rb, ra }, RevisionCeldas.VistaError, null, "", null).Count == 1 && RevisionCeldas.Filtrar(new[] { rb, ra, re }, "Por revisar", null, "", null).Count == 2, "filtro Error y el nombre anterior «Por revisar»");
+            var rp = new ItemRevision { Id = "H!F8", ValorTexto = "3.2" };
+            RevisionCeldas.Poner(rp, EstadoCelda.Pendiente, "yo", DateTime.Now);
+            Ok(rp.Estado == EstadoCelda.Pendiente && EstadoCelda.Visible(rp) == EstadoCelda.Pendiente && !EstadoCelda.Cerrada(rp) && EstadoCelda.BgrExcel(rp) == EstadoCelda.BgrPendiente, "0.9.0: Pendiente se pone a mano aunque la celda tenga dato");
+            RevisionCeldas.Poner(rp, EstadoCelda.AccionQuitar, "yo", DateTime.Now);
+            Ok(EstadoCelda.Visible(rp) == EstadoCelda.PorVerificar, "quitar la marca de una Pendiente con dato la deja Por verificar");
 
             var it = new ItemRevision { Id = "H!G1", ValorTexto = "10" };
             RevisionCeldas.ActualizarValor(it, "10");

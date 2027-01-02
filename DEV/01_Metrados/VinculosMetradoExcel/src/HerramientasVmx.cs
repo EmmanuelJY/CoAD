@@ -538,7 +538,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_revision_marcar", Titulo = "Marcar estado de celdas en revisión",
-                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul) o Quitar (vuelve a Pendiente, naranja, o Por verificar, lila). El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (opcional: el estado no depende de las notas). Pinta las celdas salvo pintar=false.",
+                Descripcion = "Pone el estado de una o varias celdas de un grupo de revisión: Observada (duda, amarillo), Error (observada grave, rojo), Aprobada (verde), No aplica (gris), Corregida (azul), Pendiente (naranja, a mano aunque tenga dato) o Quitar (vuelve a Pendiente si no tiene dato, o Por verificar, lila). El estado es uno solo por celda y se copia a todos los grupos que la tengan. Con nota, agrega una nota a la celda (opcional: el estado no depende de las notas). Pinta las celdas salvo pintar=false.",
                 Esquema = ObjReq(new[] { "grupo", "celdas", "estado" }, ("grupo", "string", "Nombre o id del grupo de revisión"), ("celdas", "string[]", "Celdas: F755 o Hoja!F755"),
                                  ("estado", "string", "Observada | Error | Aprobada | No aplica | Corregida | Quitar"),
                                  ("nota", "string", "Texto de la nota (Markdown; la primera línea es el título si no se da titulo)"), ("titulo", "string", "Título de la nota"),
@@ -553,7 +553,7 @@ namespace VinculosMetradoExcel
                     var accion = string.Equals(est, "Error", StringComparison.OrdinalIgnoreCase) || string.Equals(est, "Alerta", StringComparison.OrdinalIgnoreCase) ? EstadoCelda.AccionError
                                : est.Length == 0 || est.StartsWith("Quit", StringComparison.OrdinalIgnoreCase) ? EstadoCelda.AccionQuitar
                                : EstadoCelda.Normalizar(est);
-                    if (accion.Length == 0) throw new ArgumentException("Estado no válido: " + est + ". Usa Observada, Error, Aprobada, No aplica, Corregida o Quitar.");
+                    if (accion.Length == 0) throw new ArgumentException("Estado no válido: " + est + ". Usa Observada, Error, Aprobada, No aplica, Corregida, Pendiente o Quitar.");
                     var nota = S(a, "nota"); var titulo = S(a, "titulo");
                     bool pintar = S(a, "pintar") != "false";
                     int n = 0;

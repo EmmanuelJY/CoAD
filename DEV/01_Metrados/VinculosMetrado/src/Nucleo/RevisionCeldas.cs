@@ -17,6 +17,7 @@ namespace VinculosMetrado
         public const string Observada = "Observada", Corregida = "Corregida", Aprobada = EstadoRevisionMetrado.Aprobada, NoAplica = EstadoRevisionMetrado.NoAplica;
         // visibles: los dos primeros salen del valor de la celda; Error es una observada grave
         public const string Pendiente = "Pendiente", PorVerificar = "Por verificar", Error = "Observada (error)";
+        // 0.9.0: Pendiente también se puede poner a mano (p. ej. una celda con dato que aún falta sustentar); se guarda como «Pendiente»
         // acciones del revisor
         public const string AccionError = "Error", AccionQuitar = "Quitar";
 
@@ -30,6 +31,7 @@ namespace VinculosMetrado
             if (n.Length == 0) return "";
             if (n.StartsWith("obs") || n.StartsWith("rev") || n.StartsWith("aler") || n.StartsWith("err")) return Observada;
             if (n.StartsWith("corr")) return Corregida;
+            if (n.StartsWith("pend")) return Pendiente;
             if (n.StartsWith("apro") || n.StartsWith("conf")) return Aprobada;
             if (n == "no aplica" || n == "noaplica" || n == "na") return NoAplica;
             return "";
@@ -51,6 +53,7 @@ namespace VinculosMetrado
                 case Corregida: return Corregida;
                 case Aprobada: return Aprobada;
                 case NoAplica: return NoAplica;
+                case Pendiente: return Pendiente;           // marcada a mano
                 default: return ValorVacio(it.ValorTexto) ? Pendiente : PorVerificar;
             }
         }
