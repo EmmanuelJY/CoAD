@@ -65,6 +65,7 @@ Las versiones históricas antiguas de rutinas LISP se conservan en el tag de Git
 | 07_Productividad | [CopyLayers](DEV/07_Productividad/CopyLayers) | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | 07_Productividad | [GRAB](DEV/07_Productividad/GRAB) | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
 | 07_Productividad | [Observacion](DEV/07_Productividad/Observacion) | `OBS` | Bloque de observacion con codigo, estado y nombre, vinculado a un objeto y senalado con flecha. |
+| 07_Productividad | [LispManager](DEV/07_Productividad/LispManager) | `LSM`, `LSMSCAN`… | Panel acoplable y panel de cinta que listan las rutinas LISP y sus comandos, marcan las nuevas y actualizadas y permiten cargarlas y ejecutarlas. |
 | 08_IA | [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | `MCPSTART`, `MCPSTOP`… | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
 <!-- FIN_TABLA_HERRAMIENTAS -->
 
