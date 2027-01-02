@@ -1234,6 +1234,41 @@
       "area": "07_Productividad"
     },
     {
+      "id": "Civil3D-MCP",
+      "tipo": "plugin-net",
+      "ruta": "DEV/08_IA/Civil3D-MCP",
+      "version": "1.0.0",
+      "estado": "beta",
+      "prefijo": "C3M",
+      "comandos": [
+        "C3MSTART",
+        "C3MSTOP",
+        "C3MSTATUS",
+        "C3MLOG",
+        "C3MHELP"
+      ],
+      "proposito": "Servidor MCP dentro de Civil 3D (localhost:7786/mcp en 2026) para que un agente de IA consulte, cree y edite puntos, superficies, ejes, perfiles, corredores, secciones, volumenes y redes, y llame al resto de la API.",
+      "archivos": [
+        "src/Civil3DMcp/Plugin.cs",
+        "src/Civil3DMcp/Civ.cs",
+        "src/Civil3DMcp/Reflect.cs",
+        "src/Civil3DMcp/Tools/ToolCatalog.cs"
+      ],
+      "requiere": [
+        "Civil 3D",
+        "Cliente o agente MCP",
+        "AutoCAD-MCP (solo para compilar)"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-30, Civil 3D 2026: 31 de 31 comprobaciones; 2027 sin probar",
+      "docs": [],
+      "area": "08_IA"
+    },
+    {
       "id": "AutoCAD-MCP",
       "tipo": "plugin-net",
       "ruta": "DEV/08_IA/AutoCAD-MCP",
