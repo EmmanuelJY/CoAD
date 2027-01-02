@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.9.3: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.9.4: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.9.4:** la observada grave se muestra solo como **Error** en todas las vistas, contadores, filtros y en las respuestas MCP (se sigue guardando como Observada grave). El combo de grupo de la compacta usa filas como datos con plantilla y el tema estira el contenido elegido (`HorizontalContentAlignment`), así el avance «x/y» ya no se recorta después de elegir otro grupo.
 
 > **0.9.3:** en la ventana Revisión (compacta y completa), la celda, su estado, su valor y su elemento (columna · elemento; en la completa también objetos y otros grupos) comparten una sola fila, con rótulos pequeños encima (CELDA · ESTADO · VALOR · ELEMENTO). El elemento se corta con «…» y se ve entero en el tooltip. Los rótulos se ocultan en **⋯ Grupos › Mostrar rótulos de la celda** (activados por defecto).
 
@@ -324,6 +326,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.9.4**, 2027-01-02: núcleo 237/237; `Probar-Revision.ps1` 21/21; `Probar-Datos.ps1` 5/5; `Probar-Secciones.ps1` 20/20; en pantalla: «Error» en lista y leyenda, combo de la compacta con el avance completo.
+
 **0.9.3**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: fila única con rótulos en completa y compacta.
 
 **0.9.2**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: cabecera en una fila, botones con íconos nuevos sin doble check, íconos en lista, contadores y panel. La lista del panel en una celda sin grupo no se probó en pantalla (no se pudo elegir esa celda en segundo plano).
@@ -444,6 +448,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.9.4 | 2027-01-02 | «Observada (error)» pasa a «Error»; combo de grupo sin recorte. |
 | 0.9.3 | 2027-01-02 | Fila de la celda con elemento y rótulos ocultables. |
 | 0.9.2 | 2027-01-02 | Lista de estados del panel para toda celda; cabecera de celda en una fila; íconos de Windows. |
 | 0.9.1 | 2027-01-02 | Estado «Sin estado»; botones de estado sin relleno. |

@@ -83,7 +83,7 @@ try {
     # ---- migración al abrir
     $c6 = Celda '501.A' 'C6'; $d6 = Celda '501.A' 'D6'; $e6 = Celda '501.A' 'E6'
     Ok ($c6.estado -eq 'Observada') "Revisar pasa a Observada ($($c6.estado))"
-    Ok ($d6.estado -eq 'Observada (error)') "Alerta pasa a Observada (error) ($($d6.estado))"
+    Ok ($d6.estado -eq 'Error') "Alerta pasa a Error ($($d6.estado))"
     Ok ($e6.estado -in 'Por verificar', 'Pendiente' -and -not $e6.sustento) "Directo deja de ser estado y no queda como sustento ($($e6.estado))"
     Ok ($c6.ultimaNota -eq 'Falta la cota en el plano') "el comentario pasa a ser una nota ($($c6.ultimaNota))"
     $c7a = Celda '501.A' 'C7'; $c7t = Celda 'Todo' 'C7'
@@ -114,7 +114,7 @@ try {
     Ok ((Celda '501.A' 'E7').estado -eq 'Corregida' -and $ws.Range('E7').Interior.Color -eq $AZUL) 'Corregida también se marca a mano'
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('E8'); estado = 'Error' }
     $e8 = Celda '501.A' 'E8'
-    Ok ($e8.estado -eq 'Observada (error)' -and -not $e8.ultimaNota) "una observada no necesita nota ($($e8.estado) · $($e8.ultimaNota) · $r)"
+    Ok ($e8.estado -eq 'Error' -and -not $e8.ultimaNota) "una observada no necesita nota ($($e8.estado) · $($e8.ultimaNota) · $r)"
 
     # ---- partida repetida: cada aparición de 501.A cuenta solo las celdas de su rango, aunque el grupo 501.A reúna las dos
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('C23', 'C24'); estado = 'Aprobada' }

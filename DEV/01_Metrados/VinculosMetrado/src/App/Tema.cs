@@ -246,7 +246,7 @@ namespace VinculosMetrado
       <ControlTemplate TargetType='ComboBox'>
         <Grid>
           <ToggleButton Style='{StaticResource BotonCombo}' IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}'/>
-          <ContentPresenter IsHitTestVisible='False' Margin='9,3,26,3' VerticalAlignment='Center' HorizontalAlignment='Left'
+          <ContentPresenter IsHitTestVisible='False' Margin='9,3,26,3' VerticalAlignment='Center' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}'
                             Content='{TemplateBinding SelectionBoxItem}' ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}' ContentTemplateSelector='{TemplateBinding ItemTemplateSelector}'/>
           <Popup IsOpen='{TemplateBinding IsDropDownOpen}' Placement='Bottom' AllowsTransparency='True' Focusable='False' PopupAnimation='Fade'>
             <Border Background='{DynamicResource Superficie}' BorderBrush='{DynamicResource Borde}' BorderThickness='1' CornerRadius='6' Margin='0,3,6,6' Padding='3'

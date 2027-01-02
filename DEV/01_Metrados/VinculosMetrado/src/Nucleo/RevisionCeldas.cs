@@ -16,7 +16,7 @@ namespace VinculosMetrado
         // guardados en ItemRevision.Estado
         public const string Observada = "Observada", Corregida = "Corregida", Aprobada = EstadoRevisionMetrado.Aprobada, NoAplica = EstadoRevisionMetrado.NoAplica;
         // visibles: los dos primeros salen del valor de la celda; Error es una observada grave
-        public const string Pendiente = "Pendiente", PorVerificar = "Por verificar", Error = "Observada (error)";
+        public const string Pendiente = "Pendiente", PorVerificar = "Por verificar", Error = "Error";               // 0.9.4: se muestra solo «Error» (se guarda como Observada grave)
         // 0.9.0: Pendiente también se puede poner a mano (p. ej. una celda con dato que aún falta sustentar); se guarda como «Pendiente»
         // 0.9.1: Sin estado: la celda sigue en el grupo pero sin ninguna etapa ni color de MLINK (vuelve su relleno original); no cuenta como cerrada
         public const string SinEstado = "Sin estado";

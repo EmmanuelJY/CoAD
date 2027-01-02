@@ -96,7 +96,6 @@ namespace VinculosMetradoExcel
         readonly ListBox lbGrupos = new ListBox { BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
         readonly Border panelGrupos = new Border();
         readonly TextBlock tGrupoEt = new TextBlock { Text = "Grupo", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        readonly List<FrameworkElement> filasCombo = new List<FrameworkElement>();
         // 0.8.9: resumen por estado (chips, barra y texto) y botón de grupos: se mueven según la vista
         readonly StackPanel bloqueResumen = new StackPanel();
         readonly DockPanel cabGrupos = new DockPanel { Margin = new Thickness(2, 0, 0, 0) };
@@ -204,7 +203,7 @@ namespace VinculosMetradoExcel
             DockPanel.SetDock(tLibro, Dock.Right);
             gGrupo.Children.Add(tLibro);
             cbGrupo.Margin = new Thickness(8, 0, 10, 0);
-            cbGrupo.SizeChanged += (s, e) => { foreach (var f in filasCombo) f.Width = Math.Max(120, cbGrupo.ActualWidth - 48); };
+
             gGrupo.Children.Add(cbGrupo);
             fila1.Children.Add(gGrupo);
             spCab.Children.Add(fila1);
@@ -555,12 +554,12 @@ namespace VinculosMetradoExcel
             var gs = lv.Internos.GruposRevision;
             grupo = gs.FirstOrDefault(x => x.Id == idPrev) ?? gs.FirstOrDefault();
             cargando = true;
-            cbGrupo.Items.Clear(); lbGrupos.Items.Clear(); avanceGrupos.Clear(); filasCombo.Clear();
+            cbGrupo.Items.Clear(); lbGrupos.Items.Clear(); avanceGrupos.Clear();
             foreach (var g in gs)
             {
                 var tip = g.Incluye.Count > 0 ? "Reúne: " + string.Join(", ", g.Incluye.Select(i => gs.FirstOrDefault(x => x.Id == i)?.Nombre).Where(x => x != null)) : null;
                 var nombre = (g.Incluye.Count > 0 ? "⊕ " : "") + g.Nombre;
-                cbGrupo.Items.Add(new ComboBoxItem { Content = FilaGrupo(g.Id, nombre, false), Tag = g.Id, IsSelected = g.Id == grupo?.Id, ToolTip = tip });
+                cbGrupo.Items.Add(new ComboBoxItem { Content = DatoCombo(g.Id, nombre), ContentTemplate = PlantillaCombo, HorizontalContentAlignment = HorizontalAlignment.Stretch, Tag = g.Id, IsSelected = g.Id == grupo?.Id, ToolTip = tip });
                 lbGrupos.Items.Add(new ListBoxItem { Content = FilaGrupo(g.Id, nombre, true), Tag = g.Id, IsSelected = g.Id == grupo?.Id, ToolTip = tip, Padding = new Thickness(6, 5, 6, 5) });
             }
             cargando = false;
@@ -584,12 +583,7 @@ namespace VinculosMetradoExcel
             tn.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             Grid.SetColumn(tn, conBarra ? 2 : 1);
             dp.Children.Add(tn);
-            if (!conBarra)
-            {
-                // el tema no estira el contenido elegido del combo: se le da el ancho del combo para que el avance quede a la derecha
-                dp.Width = Math.Max(120, cbGrupo.ActualWidth - 48);
-                filasCombo.Add(dp);
-            }
+            // 0.9.4: el combo estira su contenido (el tema respeta HorizontalContentAlignment): sin ancho fijo, el nombre cede y el avance nunca se recorta
             TextBlock tPct = null;
             if (conBarra)
             {
@@ -612,6 +606,50 @@ namespace VinculosMetradoExcel
                 tNom.ToolTip = nombre + "\n" + r.Total + " celdas: " + string.Join(" · ", BarraEstados.Tramos(r).Where(x => x.n > 0).Select(x => x.n + " " + x.estado.ToLowerInvariant()));
             });
             return sp;
+        }
+
+        /// <summary>0.9.4: fila del combo de grupo como dato (no como control), para que el contenido elegido se estire como la lista y el avance nunca se recorte.</summary>
+        sealed class FilaCombo : System.ComponentModel.INotifyPropertyChanged
+        {
+            string avance = "";
+            public string Nombre { get; set; } = "";
+            public string Avance { get => avance; set { avance = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Avance))); } }
+            public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        }
+
+        static DataTemplate plantillaCombo;
+        static DataTemplate PlantillaCombo
+        {
+            get
+            {
+                if (plantillaCombo != null) return plantillaCombo;
+                var g = new FrameworkElementFactory(typeof(Grid));
+                var c0 = new FrameworkElementFactory(typeof(ColumnDefinition)); c0.SetValue(ColumnDefinition.WidthProperty, new GridLength(1, GridUnitType.Star));
+                var c1 = new FrameworkElementFactory(typeof(ColumnDefinition)); c1.SetValue(ColumnDefinition.WidthProperty, GridLength.Auto);
+                g.AppendChild(c0); g.AppendChild(c1);
+                var tN = new FrameworkElementFactory(typeof(TextBlock));
+                tN.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Nombre"));
+                tN.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+                tN.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+                g.AppendChild(tN);
+                var tA = new FrameworkElementFactory(typeof(TextBlock));
+                tA.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Avance"));
+                tA.SetValue(Grid.ColumnProperty, 1);
+                tA.SetValue(TextBlock.MarginProperty, new Thickness(10, 0, 0, 0));
+                tA.SetValue(TextBlock.FontSizeProperty, 12.0);
+                tA.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+                tA.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+                g.AppendChild(tA);
+                return plantillaCombo = new DataTemplate { VisualTree = g };
+            }
+        }
+
+        FilaCombo DatoCombo(string id, string nombre)
+        {
+            var f = new FilaCombo { Nombre = nombre };
+            if (!avanceGrupos.TryGetValue(id, out var l)) avanceGrupos[id] = l = new List<Action<ResumenCeldas>>();
+            l.Add(r => f.Avance = r.Cerradas + "/" + r.Total);
+            return f;
         }
 
         /// <summary>Pone al día el «cerradas/total» y la barra de cada grupo (tras marcar o leer valores).</summary>
@@ -756,7 +794,7 @@ namespace VinculosMetradoExcel
                 case EstadoCelda.Pendiente: return "Pendiente: la celda aún no tiene dato (naranja claro). Lo pone MLINK.";
                 case EstadoCelda.PorVerificar: return "Por verificar: tiene dato y nadie lo ha revisado (lila). Lo pone MLINK.";
                 case EstadoCelda.Observada: return "Observada: hay una duda sobre el valor (amarillo).";
-                case EstadoCelda.Error: return "Observada con error: el valor está mal (rojo).";
+                case EstadoCelda.Error: return "Error: el valor está mal (rojo).";
                 case EstadoCelda.Corregida: return "Corregida: se corrigió el valor de una celda observada (azul). MLINK la pone sola al cambiar el valor; falta volver a revisarla.";
                 case EstadoCelda.Aprobada: return "Aprobada: revisada y conforme (verde). Si cambia su valor vuelve a Por verificar.";
                 case EstadoCelda.NoAplica: return "No aplica: la celda no corresponde a este metrado (gris).";

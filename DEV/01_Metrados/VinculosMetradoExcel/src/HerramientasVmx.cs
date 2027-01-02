@@ -509,7 +509,7 @@ namespace VinculosMetradoExcel
             new HerramientaVmx
             {
                 Nombre = "vmt_revision_grupos", Titulo = "Grupos de revisión de celdas", SoloLectura = true,
-                Descripcion = "Lista los grupos de revisión celda por celda guardados en el libro, con el resumen por estado de celda (Pendiente, Por verificar, Observada, Observada (error), Corregida, Aprobada, No aplica) y, si se pide, sus celdas con el título de su última nota.",
+                Descripcion = "Lista los grupos de revisión celda por celda guardados en el libro, con el resumen por estado de celda (Pendiente, Por verificar, Observada, Error, Corregida, Aprobada, No aplica) y, si se pide, sus celdas con el título de su última nota.",
                 Esquema = Obj(("grupo", "string", "Nombre o id de un grupo concreto (opcional)"), ("conItems", "boolean", "Incluir todas las celdas del grupo")),
                 Ejecutar = async a =>
                 {
