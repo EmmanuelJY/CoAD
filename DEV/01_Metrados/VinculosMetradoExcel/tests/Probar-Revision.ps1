@@ -1,7 +1,8 @@
 ﻿# Prueba de los estados de celda (MLINK 0.8.0) sin AutoCAD: crea un libro de metrado ficticio en una carpeta temporal con grupos de
 # revisión guardados a la antigua (Revisar, Alerta, Directo y un comentario), abre su propio Excel con el complemento y comprueba:
 # el paso a los estados nuevos, el comentario convertido en nota, el color en Excel, Observada → Corregida al cambiar el valor,
-# Aprobada → Por verificar al cambiar el valor, el estado único de una celda en dos grupos, y que el sistema de reglas ya no se ofrece.
+# Aprobada → Por verificar al cambiar el valor, el estado único de una celda en dos grupos, que el sistema de reglas ya no se ofrece
+# y que una partida con el código repetido lleva su propio avance (0.8.6).
 #   .\Probar-Revision.ps1 -Xll ..\dist\VinculosMetradoExcel.xll            (-Mantener deja Excel abierto para mirar las ventanas)
 param([Parameter(Mandatory)][string]$Xll, [int]$Puerto = 7893, [switch]$Mantener)
 $ErrorActionPreference = 'Stop'
@@ -38,7 +39,8 @@ try {
     $ws = $wb.Worksheets.Item(1); $ws.Name = $H
     $ws.Cells.Item(1, 1).Value2 = 'METRADO DE PRUEBA (datos ficticios)'
     $fila = 3
-    foreach ($p in @(@('501.A', 'CONCRETO EN ZAPATAS', 4), @('501.B', 'CONCRETO EN MUROS', 3))) {
+    # la tercera repite el código 501.A (otra estructura): lleva su propio avance (filas 23 a 25)
+    foreach ($p in @(@('501.A', 'CONCRETO EN ZAPATAS', 4), @('501.B', 'CONCRETO EN MUROS', 3), @('501.A', 'CONCRETO EN ZAPATAS', 3))) {
         $ws.Cells.Item($fila, 1).Value2 = $p[0]; $ws.Cells.Item($fila, 2).Value2 = $p[1]
         $e = $fila + 1
         $i = 1; foreach ($t in 'ELEMENTO', 'N° VECES', 'LONGITUD', 'ANCHO', 'ALTO', 'PARCIAL') { $ws.Cells.Item($e, $i).Value2 = $t; $i++ }
@@ -113,6 +115,14 @@ try {
     $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('E8'); estado = 'Error' }
     $e8 = Celda '501.A' 'E8'
     Ok ($e8.estado -eq 'Observada (error)' -and -not $e8.ultimaNota) "una observada no necesita nota ($($e8.estado) · $($e8.ultimaNota) · $r)"
+
+    # ---- partida repetida: cada aparición de 501.A cuenta solo las celdas de su rango, aunque el grupo 501.A reúna las dos
+    $r = Llamar 'vmt_revision_marcar' @{ grupo = '501.A'; celdas = @('C23', 'C24'); estado = 'Aprobada' }
+    $ps = @(@((Llamar 'vmt_partidas') | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object { $_.codigo -eq '501.A' })
+    Ok ($ps.Count -eq 2 -and $ps[0].etiqueta -eq '501.A (1)' -and $ps[1].etiqueta -eq '501.A (2)') "el código repetido sale dos veces, numerado ($($ps.etiqueta -join ', '))"
+    Ok ($ps[1].revision.celdas -eq 2 -and $ps[1].revision.aprobada -eq 2 -and $ps[0].revision.celdas -ge 5 -and $ps[0].revision.aprobada -lt $ps[0].revision.celdas) "cada 501.A cuenta sus propias celdas ($($ps[0].revision.celdas) y $($ps[1].revision.celdas))"
+    Ok ($ps[1].avance -eq 'Completa' -and $ps[0].avance -ne 'Completa') "la segunda 501.A queda Completa sola ($($ps[0].avance) / $($ps[1].avance))"
+    Ok ((Celdas '501.A').Count -ge 7) 'el grupo 501.A sigue reuniendo las celdas de las dos'
 
     # ---- se guarda en el libro
     $wb.Save()

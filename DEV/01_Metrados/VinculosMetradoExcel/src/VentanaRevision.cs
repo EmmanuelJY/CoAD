@@ -94,7 +94,7 @@ namespace VinculosMetradoExcel
         readonly ComboBox cbGrupo = new ComboBox { MinWidth = 220, FontWeight = FontWeights.SemiBold };
         readonly TextBlock tLibro = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         readonly WrapPanel pResumen = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        readonly ProgressBar barra = new ProgressBar { Height = 5, Maximum = 1, Margin = new Thickness(0, 6, 0, 0) };
+        readonly BarraEstados barra = new BarraEstados(8) { Margin = new Thickness(0, 7, 0, 1) };     // avance por estado, un tramo de color por estado
         readonly TextBlock tAvance = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 3, 0, 0) };
         readonly ComboBox cbVista = new ComboBox { Width = 150, ToolTip = "Qué celdas se muestran" };
         readonly ComboBox cbCampo = new ComboBox { Width = 96, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Dónde buscar el texto" };
@@ -198,7 +198,6 @@ namespace VinculosMetradoExcel
                 ActualizarResumenYLista();
             };
             spCab.Children.Add(pResumen);
-            barra.SetResourceReference(ForegroundProperty, "Ok");
             spCab.Children.Add(barra);
             tAvance.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             spCab.Children.Add(tAvance);
@@ -342,9 +341,9 @@ namespace VinculosMetradoExcel
             spDet.Margin = compacta ? new Thickness(10, 2, 10, 8) : new Thickness(8, 10, 14, 8);
             if (lado)
             {
-                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.85, GridUnitType.Star), MinWidth = 300 });
+                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star), MinWidth = 340 });     // 0.8.6: lista más ancha
                 cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
-                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star), MinWidth = 380 });
+                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star), MinWidth = 380 });
                 Grid.SetColumn(panelLista, 0); Grid.SetRow(panelLista, 0);
                 Grid.SetColumn(divisor, 1); Grid.SetRow(divisor, 0);
                 Grid.SetColumn(panelDetalle, 2); Grid.SetRow(panelDetalle, 0);
@@ -387,8 +386,9 @@ namespace VinculosMetradoExcel
             }
             else
             {
-                MinWidth = 460; Width = Math.Min(Math.Max(anchoCompleto, 900), area.Width - 40); Height = Math.Min(Math.Max(altoCompleto, 640), area.Height - 20);
+                MinWidth = 460; Width = Math.Min(Math.Max(anchoCompleto, 980), area.Width - 40); Height = Math.Min(Math.Max(altoCompleto, 640), area.Height - 20);
             }
+            FilaCeldaUi.Compacta = compacta;
             Acomodar();
             ActualizarResumenYLista();
         }
@@ -517,18 +517,18 @@ namespace VinculosMetradoExcel
             pResumen.Children.Clear();
             if (grupo == null)
             {
-                barra.Value = 0;
+                barra.Resumen = null;
                 tAvance.Text = "";
                 lista.ItemsSource = null;
                 Detalle();
                 return;
             }
             var r = RevisionCeldas.Resumir(grupo.Items);
-            barra.Value = r.PctCerrado;
+            barra.Resumen = r;
             foreach (var (v, n) in new[] { (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error),
                                              (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica) })
                 pResumen.Children.Add(ChipResumen(v, n));
-            var partida = string.IsNullOrEmpty(grupo.Partida) ? "" : EstadoPartida(grupo.Partida);
+            var partida = TextoPartidas(EstadosPartidas(grupo));
             if (compacta)
             {
                 // compacta: ícono y cantidad de cada estado, como la 0.7
@@ -542,25 +542,33 @@ namespace VinculosMetradoExcel
                     tAvance.Inlines.Add(new System.Windows.Documents.Run("   " + EstadoCelda.Icono(v) + " ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(v)), FontWeight = FontWeights.Bold });
                     tAvance.Inlines.Add(new System.Windows.Documents.Run(n.ToString(CultureInfo.CurrentCulture)) { ToolTip = v });
                 }
-                tAvance.Inlines.Add(new System.Windows.Documents.Run("   · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado" + (partida.Length > 0 ? " · " + partida : "")) { Foreground = c2 });
-                tAvance.ToolTip = r.PorRevisar + " por revisar" + (partida.Length > 0 ? " · partida " + grupo.Partida + ": " + partida : "");
+                tAvance.Inlines.Add(new System.Windows.Documents.Run("   · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado") { Foreground = c2 });
+                tAvance.ToolTip = r.PorRevisar + " sin cerrar" + (partida.Length > 0 ? " · " + partida : "");
                 ResaltarResumen();
                 Listar();
                 return;
             }
             tAvance.ToolTip = null;
-            tAvance.Text = r.Total + " celdas · " + r.PorRevisar + " por revisar · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado"
-                         + (partida.Length > 0 ? " · partida " + grupo.Partida + ": " + partida : "")
-                         + (r.Completa && partida != EstadosAvance.Revisada ? "  ✓ Todo aprobado: marca la partida como Revisada en el panel cuando la hayas revisado." : "");
+            var eps = EstadosPartidas(grupo);
+            tAvance.Text = r.Total + " celdas · " + r.PorRevisar + " sin cerrar · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado"
+                         + (partida.Length > 0 ? " · " + partida : "")
+                         + (r.Completa && eps.Count > 0 && eps.Any(x => x.est != EstadosAvance.Revisada) ? "  ✓ Todo aprobado: marca la partida como Revisada en el panel cuando la hayas revisado." : "");
             ResaltarResumen();
             Listar();
         }
 
-        string EstadoPartida(string codigo)
+        /// <summary>Avance de cada partida que tiene celdas en el grupo, según el rango de cada una (un código repetido va aparte).</summary>
+        List<(PartidaXl p, string est)> EstadosPartidas(GrupoRevision g)
         {
-            if (lv == null || !lv.Analizado) return "";
-            var p = lv.Partidas.FirstOrDefault(x => string.Equals(x.Codigo, codigo, StringComparison.OrdinalIgnoreCase));
-            return p == null ? "" : lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente;
+            if (lv == null || !lv.Analizado || g == null) return new List<(PartidaXl, string)>();
+            return lv.PartidasDe(g).Select(p => (p, lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente)).ToList();
+        }
+
+        string TextoPartidas(List<(PartidaXl p, string est)> l)
+        {
+            if (l.Count == 0) return "";
+            if (l.Count == 1) return "partida " + lv.EtiquetaPartida(l[0].p) + ": " + l[0].est;
+            return l.Count + " partidas: " + string.Join(", ", l.GroupBy(x => x.est).Select(x => x.Count() + " " + x.Key.ToLowerInvariant()));
         }
 
         /// <summary>Contador por estado; clic = filtrar la lista por ese estado (otro clic vuelve a «Por revisar»).</summary>
@@ -1170,7 +1178,7 @@ namespace VinculosMetradoExcel
             bool pintar = Vmx.Pref.PintarRevision;
             var libro = lv; var grp = grupo;
             var antes = IdsEnLista();
-            var partidaAntes = string.IsNullOrEmpty(grp.Partida) ? "" : EstadoPartida(grp.Partida);
+            var partidaAntes = EstadosPartidas(grp).ToDictionary(x => x.p, x => x.est);
             await Vmx.EnMacro(() =>
             {
                 RevisionExcel.Marcar(libro, l, accion, Environment.UserName, pintar);
@@ -1179,9 +1187,15 @@ namespace VinculosMetradoExcel
             Vmx.EnUi(() => { Vmx.Panel?.Mostrar(); return Task.CompletedTask; });
             ActualizarResumenYLista();
 
-            var partida = string.IsNullOrEmpty(grp.Partida) ? "" : EstadoPartida(grp.Partida);
-            var msgPartida = partida != partidaAntes && partida == EstadosAvance.Completa ? " La partida " + grp.Partida + " quedó Completa: márcala como Revisada en el panel cuando la hayas revisado."
-                           : partida != partidaAntes && partidaAntes == EstadosAvance.Completa ? " La partida " + grp.Partida + " volvió a En proceso." : "";
+            // aviso por cada partida (según su rango) que quedó Completa o volvió a En proceso
+            var msgPartida = "";
+            foreach (var (pp, est) in EstadosPartidas(grp))
+            {
+                partidaAntes.TryGetValue(pp, out var ant);
+                if (est == ant) continue;
+                if (est == EstadosAvance.Completa) msgPartida += " La partida " + lv.EtiquetaPartida(pp) + " quedó Completa: márcala como Revisada en el panel cuando la hayas revisado.";
+                else if (ant == EstadosAvance.Completa) msgPartida += " La partida " + lv.EtiquetaPartida(pp) + " volvió a En proceso.";
+            }
             var quien = l.Count == 1 ? l[0].Etiqueta : l.Count + " celdas";
             var nombre = accion == EstadoCelda.AccionQuitar ? "por verificar" : accion == EstadoCelda.AccionError ? "observada con error" : accion.ToLowerInvariant();
 
@@ -1349,7 +1363,7 @@ namespace VinculosMetradoExcel
             p = p ?? lv.Partidas.FirstOrDefault();
             if (p == null) { Pie("No se detectaron partidas en la hoja. Revisa «Rangos de partida» en la cinta."); return; }
 
-            var nombre = PedirTexto("Crear grupo desde partida", "Nombre del grupo de revisión:", p.Codigo + " - " + p.Nombre);
+            var nombre = PedirTexto("Crear grupo desde partida", "Nombre del grupo de revisión:", lv.EtiquetaPartida(p) + " - " + p.Nombre);
             if (string.IsNullOrWhiteSpace(nombre)) return;
 
             var nuevo = new GrupoRevision { Nombre = nombre.Trim(), Partida = p.Codigo, Hoja = lv.Hoja };
@@ -1628,12 +1642,17 @@ namespace VinculosMetradoExcel
         }
     }
 
-    /// <summary>Una fila de la lista de revisión: icono del estado, celda, columna, título de la última nota (o el elemento) y valor.</summary>
+    /// <summary>
+    /// Una fila de la lista de revisión: icono del estado, celda, columna, elemento, última nota y valor.
+    /// Compacta: una sola línea chata, como la 0.7. Completa (0.8.6): dos líneas más altas, la celda arriba y el elemento y la nota abajo.
+    /// </summary>
     sealed class FilaCeldaUi : Border
     {
+        public static bool Compacta = true;
+
         public FilaCeldaUi()
         {
-            Padding = new Thickness(4, 2, 6, 2);
+            Padding = Compacta ? new Thickness(4, 2, 6, 2) : new Thickness(6, 6, 8, 6);
             Background = Brushes.Transparent;
             DataContextChanged += (a, b) => Construir(DataContext as FilaRevision);
         }
@@ -1644,6 +1663,8 @@ namespace VinculosMetradoExcel
             if (f == null) return;
             var it = f.It;
             var vis = EstadoCelda.Visible(it);
+            Padding = Compacta ? new Thickness(4, 2, 6, 2) : new Thickness(6, 6, 8, 6);
+            if (!Compacta) { Child = DosLineas(f, it, vis); return; }
             var dp = new DockPanel();
             var ic = new TextBlock
             {
@@ -1672,6 +1693,46 @@ namespace VinculosMetradoExcel
                        + (f.Nota.Length > 0 ? "\nÚltima nota: " + f.Nota : "");
             dp.Children.Add(l1);
             Child = dp;
+        }
+
+        UIElement DosLineas(FilaRevision f, ItemRevision it, string vis)
+        {
+            var c2 = TryFindResource("Texto2") as Brush ?? Brushes.Gray;
+            var dp = new DockPanel();
+            var ic = new TextBlock
+            {
+                Text = EstadoCelda.Icono(vis), Width = 24, FontSize = 15, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(vis)), ToolTip = VentanaRevision.Explicacion(vis),
+            };
+            DockPanel.SetDock(ic, Dock.Left);
+            dp.Children.Add(ic);
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            // línea 1: celda · columna ............ valor
+            var f1 = new DockPanel();
+            if (!string.IsNullOrEmpty(it.ValorTexto))
+            {
+                var tv = NotaUi.Texto(RevisionCeldas.ParaMostrar(it.ValorTexto), 13, "Texto");
+                tv.TextWrapping = TextWrapping.NoWrap; tv.Margin = new Thickness(8, 0, 0, 0); tv.FontWeight = FontWeights.SemiBold;
+                tv.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+                DockPanel.SetDock(tv, Dock.Right);
+                f1.Children.Add(tv);
+            }
+            var l1 = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, FontSize = 13 };
+            l1.Inlines.Add(new System.Windows.Documents.Run(it.Etiqueta) { FontWeight = FontWeights.SemiBold });
+            if (!string.IsNullOrEmpty(it.Columna)) l1.Inlines.Add(new System.Windows.Documents.Run(" · " + it.Columna) { Foreground = c2 });
+            l1.Inlines.Add(new System.Windows.Documents.Run("   " + vis) { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(vis)), FontSize = 11.5 });
+            f1.Children.Add(l1);
+            sp.Children.Add(f1);
+            // línea 2: elemento «última nota»
+            var l2 = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, FontSize = 12, Foreground = c2, Margin = new Thickness(0, 2, 0, 0) };
+            l2.Inlines.Add(new System.Windows.Documents.Run(string.IsNullOrEmpty(it.Elemento) ? "—" : it.Elemento));
+            if (f.Nota.Length > 0)
+                l2.Inlines.Add(new System.Windows.Documents.Run("  «" + f.Nota + "»" + (f.Notas > 1 ? " (+" + (f.Notas - 1) + ")" : "")) { FontStyle = FontStyles.Italic });
+            sp.Children.Add(l2);
+            dp.Children.Add(sp);
+            dp.ToolTip = it.Etiqueta + (string.IsNullOrEmpty(it.Columna) ? "" : " · " + it.Columna) + (string.IsNullOrEmpty(it.Elemento) ? "" : "\n" + it.Elemento)
+                       + (f.Nota.Length > 0 ? "\nÚltima nota: " + f.Nota : "");
+            return dp;
         }
     }
 }

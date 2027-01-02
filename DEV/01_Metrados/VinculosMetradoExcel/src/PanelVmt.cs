@@ -159,8 +159,10 @@ namespace VinculosMetradoExcel
 
         // ---------------- partida y avance
         readonly TextBlock tPartida = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
-        readonly ProgressBar barra = new ProgressBar { Height = 6, Margin = new Thickness(0, 6, 0, 2), Maximum = 1 };
+        readonly BarraEstados barra = new BarraEstados(8) { Margin = new Thickness(0, 7, 0, 3) };          // avance por estado
         readonly TextBlock tProgreso = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock tEstadosPartida = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) };
+        readonly TextBlock tGruposPartida = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         readonly ComboBox cbAvance = new ComboBox { Width = 130 };
 
         // ---------------- objetos
@@ -346,12 +348,16 @@ namespace VinculosMetradoExcel
             var sp = new StackPanel();
             sp.Children.Add(tPartida);
             sp.Children.Add(barra);
+            tEstadosPartida.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            sp.Children.Add(tEstadosPartida);
             tProgreso.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             sp.Children.Add(tProgreso);
+            tGruposPartida.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            sp.Children.Add(tGruposPartida);
             var fa = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             fa.Children.Add(new TextBlock { Text = "Avance", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Opacity = 0.8 });
             foreach (var e in EstadosAvance.Todos) cbAvance.Items.Add(e);
-            cbAvance.SelectionChanged += (a, b) => { if (!cargando && cbAvance.SelectedItem is string e && dato?.Partida != null) Probar(() => { lv.PonerAvance(dato.Partida, e); Estado("Avance de " + dato.Partida.Codigo + ": " + e + " (guardado en el libro)."); vIndice.MarcarSucio(); }); };
+            cbAvance.SelectionChanged += (a, b) => { if (!cargando && cbAvance.SelectedItem is string e && dato?.Partida != null) Probar(() => { lv.PonerAvance(dato.Partida, e); Estado("Avance de " + lv.EtiquetaPartida(dato.Partida) + ": " + e + " (guardado en el libro)."); vIndice.MarcarSucio(); }); };
             fa.Children.Add(cbAvance);
             sp.Children.Add(fa);
             var ba = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -910,19 +916,26 @@ namespace VinculosMetradoExcel
             if (p == null)
             {
                 tPartida.Text = lv?.Analizado == true ? "La celda no está dentro de una partida." : "—";
-                barra.Value = 0; tProgreso.Text = "";
+                barra.Resumen = null; tProgreso.Text = ""; tEstadosPartida.Inlines.Clear(); tGruposPartida.Text = "";
                 cbAvance.SelectedItem = null; cbAvance.IsEnabled = false;
             }
             else
             {
-                tPartida.Text = p.Codigo + " · " + p.Nombre + (string.IsNullOrEmpty(p.Unidad) ? "" : " (" + p.Unidad + ")");
-                // avance de la revisión: estados de celda de la partida (un solo estado por celda aunque esté en varios grupos)
-                var items = lv.Internos.GruposRevision.SelectMany(g => g.Items).Where(i => string.Equals(i.Partida, p.Codigo, StringComparison.OrdinalIgnoreCase))
-                    .GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderByDescending(i => i.Fecha ?? DateTime.MinValue).First()).ToList();
+                var etq = lv.EtiquetaPartida(p);
+                tPartida.Text = etq + " · " + p.Nombre + (string.IsNullOrEmpty(p.Unidad) ? "" : " (" + p.Unidad + ")");
+                tPartida.ToolTip = etq != p.Codigo ? "El código " + p.Codigo + " se repite en la hoja: esta aparición (filas " + p.FilaIni + "–" + p.FilaFin + ") lleva su propio avance." : "Filas " + p.FilaIni + "–" + p.FilaFin;
+                // avance de la revisión: solo las celdas dentro del rango de ESTA partida (un estado por celda aunque esté en varios grupos)
+                var items = lv.RevisionDe(p);
                 var r = RevisionCeldas.Resumir(items);
-                barra.Value = r.PctCerrado;
+                barra.Resumen = r;
+                BarraEstados.PonerLeyenda(tEstadosPartida, r);
                 tProgreso.Text = r.Total == 0 ? "Sin celdas en revisión: créalas en la ventana Revisión."
-                    : r.Total + " celdas · " + r.Aprobada + " aprobadas · " + r.NoAplica + " no aplica · " + (r.Observada + r.Error) + " observadas · " + r.Corregida + " corregidas · " + (r.Pendiente + r.PorVerificar) + " por verificar";
+                    : r.Total + " celdas en revisión · " + r.Cerradas + " cerradas (" + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + ") · " + r.PorRevisar + " sin cerrar";
+                // grupos de revisión que tienen celdas de esta partida (no son exclusivos: una celda puede estar en varios)
+                var ids = new HashSet<string>(items.Select(i => i.Id), StringComparer.OrdinalIgnoreCase);
+                var grupos = lv.Internos.GruposRevision.Where(g => g.Items.Any(i => ids.Contains(i.Id)))
+                    .Select(g => g.Nombre + " (" + g.Items.Count(i => ids.Contains(i.Id)) + ")").ToList();
+                tGruposPartida.Text = grupos.Count == 0 ? "" : "En los grupos: " + string.Join(" · ", grupos);
                 cbAvance.IsEnabled = true;
                 cbAvance.SelectedItem = lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente;
             }

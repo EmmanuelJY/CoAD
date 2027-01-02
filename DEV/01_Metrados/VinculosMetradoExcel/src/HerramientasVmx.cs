@@ -181,10 +181,18 @@ namespace VinculosMetradoExcel
                 {
                     var lv = Libro();
                     await Task.CompletedTask;
+                    var rev = lv.RevisionPorPartida();
                     return lv.Partidas.Select(p =>
                     {
                         var (datos, conRegla, conf, ok) = lv.Progreso(p);
-                        return new { codigo = p.Codigo, nombre = p.Nombre, unidad = p.Unidad, filas = p.FilaIni + "-" + p.FilaFin, datos, conRegla, confirmadas = conf, ok, avance = lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente };
+                        rev.TryGetValue(p, out var its);
+                        var r = RevisionCeldas.Resumir(its ?? new List<ItemRevision>());
+                        return new
+                        {
+                            codigo = p.Codigo, etiqueta = lv.EtiquetaPartida(p), nombre = p.Nombre, unidad = p.Unidad, filas = p.FilaIni + "-" + p.FilaFin, datos, conRegla, confirmadas = conf, ok,
+                            avance = lv.Avance(p)?.Estado ?? EstadosAvance.Pendiente,
+                            revision = new { celdas = r.Total, pendiente = r.Pendiente, porVerificar = r.PorVerificar, observada = r.Observada, error = r.Error, corregida = r.Corregida, aprobada = r.Aprobada, noAplica = r.NoAplica, cerrado = Math.Round(r.PctCerrado, 3) },
+                        };
                     }).ToList();
                 },
             },

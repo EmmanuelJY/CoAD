@@ -158,14 +158,11 @@ namespace VinculosMetradoExcel
         public static void RevisarCompletas(LibroVmt lv)
         {
             if (!lv.Analizado || lv.Partidas.Count == 0) return;
-            var porPartida = lv.Internos.GruposRevision.SelectMany(g => g.Items)
-                .Where(x => !string.IsNullOrEmpty(x.Partida) && LibroVmt.ParteDeClave(x.Id, out var h, out _, out _) && string.Equals(h, lv.Hoja, StringComparison.OrdinalIgnoreCase))
-                .GroupBy(x => x.Partida, StringComparer.OrdinalIgnoreCase);
-            foreach (var g in porPartida)
+            // cada partida por su rango de filas: dos partidas con el mismo código llevan su propio avance
+            foreach (var kv in lv.RevisionPorPartida())
             {
-                var p = lv.Partidas.FirstOrDefault(x => string.Equals(x.Codigo, g.Key, StringComparison.OrdinalIgnoreCase));
-                if (p == null) continue;
-                var celdas = g.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
+                var p = kv.Key;
+                var celdas = kv.Value;
                 bool completa = celdas.Count > 0 && celdas.All(EstadoCelda.Cerrada);
                 var a = lv.Avance(p);
                 var est = a?.Estado ?? EstadosAvance.Pendiente;

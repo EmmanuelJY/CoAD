@@ -302,6 +302,51 @@ namespace VinculosMetradoExcel
 
         public PartidaXl PartidaDe(int fila) => Partidas.FirstOrDefault(p => fila >= p.FilaIni && fila <= p.FilaFin);
 
+        /// <summary>Código de la partida para mostrar; si el código se repite en la hoja, lleva su número de aparición: «501.A (2)».</summary>
+        public string EtiquetaPartida(PartidaXl p)
+        {
+            if (p == null) return "";
+            var mismas = Partidas.Where(x => string.Equals(x.Codigo, p.Codigo, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.FilaIni).ToList();
+            return mismas.Count < 2 ? p.Codigo : p.Codigo + " (" + (mismas.IndexOf(p) + 1) + ")";
+        }
+
+        // ------------------------------------------------------------ revisión por partida
+        // Una revisión es de una sola celda; los grupos de revisión reúnen celdas sin exclusividad y no dependen de las partidas.
+        // El avance de una partida sale de las celdas que están dentro de SU rango de filas, aunque otra partida tenga el mismo código.
+
+        /// <summary>Un ítem por celda en revisión (el estado es uno solo aunque la celda esté en varios grupos).</summary>
+        public List<ItemRevision> ItemsRevision() =>
+            Internos.GruposRevision.SelectMany(g => g.Items)
+                .GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(i => i.Fecha ?? DateTime.MinValue).First()).ToList();
+
+        /// <summary>Partida (por rango de filas en la hoja analizada) de una celda en revisión; null si está fuera de todas.</summary>
+        public PartidaXl PartidaDeItem(ItemRevision it) =>
+            it != null && Analizado && ParteDeClave(it.Id, out var h, out var fila, out _) && string.Equals(h, Hoja, StringComparison.OrdinalIgnoreCase) ? PartidaDe(fila) : null;
+
+        /// <summary>Celdas en revisión de cada partida según su rango (cada aparición de un código repetido va aparte).</summary>
+        public Dictionary<PartidaXl, List<ItemRevision>> RevisionPorPartida()
+        {
+            var r = new Dictionary<PartidaXl, List<ItemRevision>>();
+            if (!Analizado) return r;
+            foreach (var it in ItemsRevision())
+            {
+                var p = PartidaDeItem(it);
+                if (p == null) continue;
+                if (!r.TryGetValue(p, out var l)) r[p] = l = new List<ItemRevision>();
+                l.Add(it);
+            }
+            return r;
+        }
+
+        public List<ItemRevision> RevisionDe(PartidaXl p) =>
+            p == null ? new List<ItemRevision>() : ItemsRevision().Where(it => PartidaDeItem(it) == p).ToList();
+
+        /// <summary>Partidas que tienen celdas en un grupo de revisión, en el orden de la hoja.</summary>
+        public List<PartidaXl> PartidasDe(GrupoRevision g) =>
+            g == null || !Analizado ? new List<PartidaXl>()
+            : g.Items.Select(PartidaDeItem).Where(p => p != null).Distinct().OrderBy(p => p.FilaIni).ToList();
+
         public IEnumerable<DatoXl> DatosDe(PartidaXl p) =>
             Datos.Values.Where(d => d.Partida == p).OrderBy(d => d.Fila).ThenBy(d => d.Col).ThenBy(d => d.Sub);
 

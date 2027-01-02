@@ -458,6 +458,8 @@ namespace VinculosMetradoExcel
         /// <summary>Celdas de la partida en revisión y cuántas están Aprobadas o No aplica.</summary>
         public int EnRevision { get; set; }
         public int Revisadas { get; set; }
+        /// <summary>Estados de las celdas en revisión dentro del rango de esta partida (barra por estado).</summary>
+        public ResumenCeldas Rev { get; set; }
         public double Pct => EnRevision == 0 ? 0 : (double)Revisadas / EnRevision;
         public string Vinculos => EnRevision == 0 ? "" : Revisadas + "/" + EnRevision;
         public string PctTxt => Datos == 0 ? "" : Pct.ToString("P0", CultureInfo.CurrentCulture);
@@ -480,7 +482,7 @@ namespace VinculosMetradoExcel
         public Action<string> Estado = s => { };
 
         readonly TextBlock tResumen = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        readonly ProgressBar barra = new ProgressBar { Height = 6, Margin = new Thickness(0, 6, 0, 2), Maximum = 1 };
+        readonly BarraEstados barra = new BarraEstados(8) { Margin = new Thickness(0, 7, 0, 3) };
         readonly TextBlock tFiltro = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
         readonly TextBox edBuscar = new TextBox { ToolTip = "Buscar por código o nombre de partida" };
         readonly ComboBox cbAvance = new ComboBox { Width = 104, Margin = new Thickness(4, 0, 0, 0) };
@@ -521,6 +523,7 @@ namespace VinculosMetradoExcel
             gv.Columns.Add(Col("Partida", "Codigo", "Codigo", 60));
             gv.Columns.Add(Col("Avance", "AvanceTxt", "OrdenAvance", 108));
             gv.Columns.Add(Col("Revisadas", "Vinculos", "Pct", 66));
+            gv.Columns.Add(ColEstados("Estados", 86));
             gv.Columns.Add(ColAlerta("Dif.", "DifTxt", "Difieren", 36));
             gv.Columns.Add(ColAlerta("Notas", "NotasTxt", "Notas", 54));
             gv.Columns.Add(Col("Nombre", "Nombre", "Nombre", 240));
@@ -573,6 +576,17 @@ namespace VinculosMetradoExcel
             return new GridViewColumn { Header = h, DisplayMemberBinding = new Binding(texto), Width = ancho };
         }
 
+        /// <summary>Columna con la barra de estados de la revisión de cada partida.</summary>
+        static GridViewColumn ColEstados(string titulo, double ancho)
+        {
+            var h = new GridViewColumnHeader { Content = titulo, Tag = "Pct" };
+            var f = new FrameworkElementFactory(typeof(BarraEstados));
+            f.SetBinding(BarraEstados.ResumenProperty, new Binding("Rev"));
+            f.SetValue(FrameworkElement.WidthProperty, ancho - 14);
+            f.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            return new GridViewColumn { Header = h, Width = ancho, CellTemplate = new DataTemplate { VisualTree = f } };
+        }
+
         /// <summary>Columna de alertas: en naranja cuando la partida tiene diferencias o notas pendientes, sea cual sea su avance.</summary>
         static GridViewColumn ColAlerta(string titulo, string texto, string orden, double ancho)
         {
@@ -617,6 +631,12 @@ namespace VinculosMetradoExcel
 
         public void MarcarSucio() { sucio = true; if (IsVisible) Refrescar(); }
 
+        static void Sumar(ResumenCeldas a, ResumenCeldas b)
+        {
+            a.Total += b.Total; a.Pendiente += b.Pendiente; a.PorVerificar += b.PorVerificar; a.Observada += b.Observada; a.Error += b.Error;
+            a.Corregida += b.Corregida; a.Aprobada += b.Aprobada; a.NoAplica += b.NoAplica;
+        }
+
         public void Refrescar()
         {
             if (!sucio) return;
@@ -625,29 +645,29 @@ namespace VinculosMetradoExcel
             {
                 filas = new List<FilaIndice>();
                 lvIndice.ItemsSource = null; vista = null;
-                tResumen.Text = ""; barra.Value = 0; tFiltro.Text = "";
+                tResumen.Text = ""; barra.Resumen = null; tFiltro.Text = "";
                 vacio.Visibility = Visibility.Visible;
                 vacio.Text = "Analiza la hoja (pestaña Metrados → Analizar hoja) para ver el índice de partidas.";
                 return;
             }
             var res = lv.ResumenPartidas();
             var nts = lv.NotasPorPartida();
-            // estados de celda por partida (un solo estado por celda aunque esté en varios grupos)
-            var rev = lv.Internos.GruposRevision.SelectMany(g => g.Items).Where(i => !string.IsNullOrEmpty(i.Partida))
-                .GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderByDescending(i => i.Fecha ?? DateTime.MinValue).First())
-                .GroupBy(i => i.Partida, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => RevisionCeldas.Resumir(g), StringComparer.OrdinalIgnoreCase);
+            // estados de celda por partida según su rango de filas: una partida repetida lleva su propio avance
+            var rev = lv.RevisionPorPartida().ToDictionary(kv => kv.Key, kv => RevisionCeldas.Resumir(kv.Value));
+            var total = new ResumenCeldas();
             var nuevo = new List<FilaIndice>(lv.Partidas.Count);
             foreach (var p in lv.Partidas)
             {
                 res.TryGetValue(p, out var r);
                 nts.TryGetValue(p, out var n);
                 lv.Internos.Avance.TryGetValue(LibroVmt.ClaveAvance(p, lv.Hoja), out var av);
-                rev.TryGetValue(p.Codigo ?? "", out var rc);
+                rev.TryGetValue(p, out var rc);
+                if (rc != null) Sumar(total, rc);
                 nuevo.Add(new FilaIndice
                 {
-                    P = p, Codigo = p.Codigo, Nombre = p.Nombre, Unidad = p.Unidad, Avance = av?.Estado ?? EstadosAvance.Pendiente, Fila = p.FilaIni,
+                    P = p, Codigo = lv.EtiquetaPartida(p), Nombre = p.Nombre, Unidad = p.Unidad, Avance = av?.Estado ?? EstadosAvance.Pendiente, Fila = p.FilaIni,
                     Datos = r.datos, ConRegla = r.conRegla, Confirmadas = r.confirmadas, Coinciden = r.ok, Difieren = r.difieren, Notas = n.entradas, Pendientes = n.pendientes,
-                    EnRevision = rc?.Total ?? 0, Revisadas = rc?.Cerradas ?? 0,
+                    EnRevision = rc?.Total ?? 0, Revisadas = rc?.Cerradas ?? 0, Rev = rc,
                 });
             }
             filas = nuevo;
@@ -655,7 +675,7 @@ namespace VinculosMetradoExcel
             int completas = filas.Count(x => x.Avance == EstadosAvance.Completa || x.Avance == EstadosAvance.Revisada);
             tResumen.Text = filas.Count + " partidas · " + completas + " completas o revisadas · " + datos + " datos · " + revisadas + " de " + enRev + " celdas en revisión aprobadas o no aplica"
                             + (dif > 0 ? " · " + dif + " difieren del dibujo" : "") + (pend > 0 ? " · " + pend + " pendientes de nota" : "");
-            barra.Value = enRev == 0 ? 0 : (double)revisadas / enRev;
+            barra.Resumen = total;
             lvIndice.ItemsSource = filas;
             vista = CollectionViewSource.GetDefaultView(filas);
             vista.Filter = Pasa;
