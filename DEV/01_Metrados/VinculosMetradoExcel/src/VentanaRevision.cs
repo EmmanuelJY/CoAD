@@ -91,7 +91,12 @@ namespace VinculosMetradoExcel
 
         // ------------------------------------------------------------------ controles
 
-        readonly ComboBox cbGrupo = new ComboBox { MinWidth = 220, FontWeight = FontWeights.SemiBold };
+        readonly ComboBox cbGrupo = new ComboBox { MinWidth = 220, FontWeight = FontWeights.SemiBold, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        // 0.8.7: en la vista completa los grupos van en un recuadro a la izquierda, con su avance (cerradas/total) y la barra de estados
+        readonly ListBox lbGrupos = new ListBox { BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        readonly Border panelGrupos = new Border();
+        readonly TextBlock tGrupoEt = new TextBlock { Text = "Grupo", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        readonly Dictionary<string, List<Action<ResumenCeldas>>> avanceGrupos = new Dictionary<string, List<Action<ResumenCeldas>>>();
         readonly TextBlock tLibro = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         readonly WrapPanel pResumen = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         readonly BarraEstados barra = new BarraEstados(8) { Margin = new Thickness(0, 7, 0, 1) };     // avance por estado, un tramo de color por estado
@@ -182,20 +187,28 @@ namespace VinculosMetradoExcel
             bModo.Click += (s, e) => { compacta = !compacta; Vmx.Pref.RevisionCompacta = compacta; Vmx.Pref.Guardar(); AplicarModo(); };
             DockPanel.SetDock(ckFijar, Dock.Right); DockPanel.SetDock(bAct, Dock.Right); DockPanel.SetDock(bMenu, Dock.Right); DockPanel.SetDock(bModo, Dock.Right);
             fila1.Children.Add(ckFijar); fila1.Children.Add(bAct); fila1.Children.Add(bMenu); fila1.Children.Add(bModo);
-            var gGrupo = new StackPanel { Orientation = Orientation.Horizontal };
-            gGrupo.Children.Add(NotaUi.Texto("Grupo", 12, "Texto2"));
+            // el combo del grupo se estira a todo el ancho libre (0.8.7); el libro va a su derecha
+            var gGrupo = new DockPanel { LastChildFill = true };
+            tGrupoEt.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            DockPanel.SetDock(tGrupoEt, Dock.Left);
+            gGrupo.Children.Add(tGrupoEt);
+            tLibro.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            tLibro.MaxWidth = 240;
+            DockPanel.SetDock(tLibro, Dock.Right);
+            gGrupo.Children.Add(tLibro);
             cbGrupo.Margin = new Thickness(8, 0, 10, 0);
             gGrupo.Children.Add(cbGrupo);
-            tLibro.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            gGrupo.Children.Add(tLibro);
             fila1.Children.Add(gGrupo);
             spCab.Children.Add(fila1);
             cbGrupo.SelectionChanged += (s, e) =>
             {
                 if (cargando || !(cbGrupo.SelectedItem is ComboBoxItem it)) return;
-                grupo = lv?.Internos.GruposRevision.FirstOrDefault(x => x.Id == (string)it.Tag);
-                hueco = 0;
-                ActualizarResumenYLista();
+                ElegirGrupo((string)it.Tag);
+            };
+            lbGrupos.SelectionChanged += (s, e) =>
+            {
+                if (cargando || !(lbGrupos.SelectedItem is ListBoxItem it)) return;
+                ElegirGrupo((string)it.Tag);
             };
             spCab.Children.Add(pResumen);
             spCab.Children.Add(barra);
@@ -306,6 +319,23 @@ namespace VinculosMetradoExcel
             spD.Children.Add(marcoDet);
             panelDetalle.Child = spD;
 
+            var spG = new DockPanel { Margin = new Thickness(12, 10, 0, 8) };
+            var tG = NotaUi.Texto("Grupos de revisión", 12.5, "Texto", FontWeights.SemiBold);
+            tG.Margin = new Thickness(2, 0, 0, 2);
+            DockPanel.SetDock(tG, Dock.Top);
+            spG.Children.Add(tG);
+            var tG2 = NotaUi.Texto("Cerradas / total: aprobadas y no aplica", 11, "Texto2");
+            tG2.Margin = new Thickness(2, 0, 0, 0);
+            DockPanel.SetDock(tG2, Dock.Top);
+            spG.Children.Add(tG2);
+            ScrollViewer.SetHorizontalScrollBarVisibility(lbGrupos, ScrollBarVisibility.Disabled);
+            lbGrupos.SetResourceReference(BackgroundProperty, "Superficie");
+            var marcoG = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(2), Child = lbGrupos };
+            marcoG.SetResourceReference(Border.BackgroundProperty, "Superficie");
+            marcoG.SetResourceReference(Border.BorderBrushProperty, "Borde");
+            spG.Children.Add(marcoG);
+            panelGrupos.Child = spG;
+            cuerpo.Children.Add(panelGrupos);
             cuerpo.Children.Add(panelLista);
             cuerpo.Children.Add(divisor);
             cuerpo.Children.Add(panelDetalle);
@@ -339,14 +369,19 @@ namespace VinculosMetradoExcel
             cbOrden.Width = compacta ? 138 : 150; cbNotas.Width = compacta ? 130 : 134;
             spLista.Margin = compacta ? new Thickness(10, 8, 10, 2) : new Thickness(12, 10, 8, 8);
             spDet.Margin = compacta ? new Thickness(10, 2, 10, 8) : new Thickness(8, 10, 14, 8);
+            // grupos en recuadro solo en la completa ancha; en la compacta o angosta se elige en el combo de arriba
+            panelGrupos.Visibility = lado ? Visibility.Visible : Visibility.Collapsed;
+            cbGrupo.Visibility = tGrupoEt.Visibility = lado ? Visibility.Collapsed : Visibility.Visible;
             if (lado)
             {
+                cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230), MinWidth = 180 });
                 cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star), MinWidth = 340 });     // 0.8.6: lista más ancha
                 cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
                 cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star), MinWidth = 380 });
-                Grid.SetColumn(panelLista, 0); Grid.SetRow(panelLista, 0);
-                Grid.SetColumn(divisor, 1); Grid.SetRow(divisor, 0);
-                Grid.SetColumn(panelDetalle, 2); Grid.SetRow(panelDetalle, 0);
+                Grid.SetColumn(panelGrupos, 0); Grid.SetRow(panelGrupos, 0);
+                Grid.SetColumn(panelLista, 1); Grid.SetRow(panelLista, 0);
+                Grid.SetColumn(divisor, 2); Grid.SetRow(divisor, 0);
+                Grid.SetColumn(panelDetalle, 3); Grid.SetRow(panelDetalle, 0);
                 divisor.Width = 6; divisor.Height = double.NaN;
                 divisor.ResizeDirection = GridResizeDirection.Columns; divisor.HorizontalAlignment = HorizontalAlignment.Stretch; divisor.VerticalAlignment = VerticalAlignment.Stretch;
                 divisor.Cursor = Cursors.SizeWE;
@@ -356,6 +391,7 @@ namespace VinculosMetradoExcel
                 cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(compacta ? 0.75 : 0.9, GridUnitType.Star), MinHeight = 150 });
                 cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(6) });
                 cuerpo.RowDefinitions.Add(new RowDefinition { Height = new GridLength(compacta ? 1.25 : 1.1, GridUnitType.Star), MinHeight = 220 });
+                Grid.SetColumn(panelGrupos, 0); Grid.SetRow(panelGrupos, 0);
                 Grid.SetColumn(panelLista, 0); Grid.SetRow(panelLista, 0);
                 Grid.SetColumn(divisor, 0); Grid.SetRow(divisor, 1);
                 Grid.SetColumn(panelDetalle, 0); Grid.SetRow(panelDetalle, 2);
@@ -373,7 +409,7 @@ namespace VinculosMetradoExcel
             pResumen.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
             // cabecera angosta: el grupo se achica, el libro se oculta y los botones se acortan
             tLibro.Visibility = compacta ? Visibility.Collapsed : Visibility.Visible;
-            cbGrupo.MinWidth = compacta ? 0 : 220; cbGrupo.Width = compacta ? 128 : double.NaN;
+            cbGrupo.MinWidth = compacta ? 0 : 260; cbGrupo.Width = double.NaN;       // se estira al ancho libre
             ckFijar.Content = compacta ? "Fijar" : "Siempre visible";
             if (compacta) bModo.Content = "⤢";
             // todo un poco más chico en la compacta, para que quepa como la 0.7
@@ -473,14 +509,58 @@ namespace VinculosMetradoExcel
             var gs = lv.Internos.GruposRevision;
             grupo = gs.FirstOrDefault(x => x.Id == idPrev) ?? gs.FirstOrDefault();
             cargando = true;
-            cbGrupo.Items.Clear();
+            cbGrupo.Items.Clear(); lbGrupos.Items.Clear(); avanceGrupos.Clear();
             foreach (var g in gs)
-                cbGrupo.Items.Add(new ComboBoxItem
-                {
-                    Content = (g.Incluye.Count > 0 ? "⊕ " : "") + g.Nombre + "  (" + g.Items.Count + ")", Tag = g.Id, IsSelected = g.Id == grupo?.Id,
-                    ToolTip = g.Incluye.Count > 0 ? "Reúne: " + string.Join(", ", g.Incluye.Select(i => gs.FirstOrDefault(x => x.Id == i)?.Nombre).Where(x => x != null)) : null,
-                });
+            {
+                var tip = g.Incluye.Count > 0 ? "Reúne: " + string.Join(", ", g.Incluye.Select(i => gs.FirstOrDefault(x => x.Id == i)?.Nombre).Where(x => x != null)) : null;
+                var nombre = (g.Incluye.Count > 0 ? "⊕ " : "") + g.Nombre;
+                cbGrupo.Items.Add(new ComboBoxItem { Content = FilaGrupo(g.Id, nombre, false), Tag = g.Id, IsSelected = g.Id == grupo?.Id, ToolTip = tip });
+                lbGrupos.Items.Add(new ListBoxItem { Content = FilaGrupo(g.Id, nombre, true), Tag = g.Id, IsSelected = g.Id == grupo?.Id, ToolTip = tip, Padding = new Thickness(6, 5, 6, 5) });
+            }
             cargando = false;
+            ActualizarAvanceGrupos();
+        }
+
+        /// <summary>Nombre del grupo con su avance «21/30» (cerradas / total) y, en el recuadro, la barra de estados debajo.</summary>
+        FrameworkElement FilaGrupo(string id, string nombre, bool conBarra)
+        {
+            var sp = new StackPanel();
+            var dp = new DockPanel();
+            var tn = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            tn.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            DockPanel.SetDock(tn, Dock.Right);
+            dp.Children.Add(tn);
+            dp.Children.Add(new TextBlock { Text = nombre, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            sp.Children.Add(dp);
+            BarraEstados b = null;
+            if (conBarra) { b = new BarraEstados(5) { Margin = new Thickness(0, 4, 0, 1) }; sp.Children.Add(b); }
+            if (!avanceGrupos.TryGetValue(id, out var l)) avanceGrupos[id] = l = new List<Action<ResumenCeldas>>();
+            l.Add(r =>
+            {
+                tn.Text = r.Cerradas + "/" + r.Total;
+                tn.ToolTip = r.Cerradas + " de " + r.Total + " celdas cerradas (aprobadas o no aplica) · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture);
+                if (b != null) b.Resumen = r;
+            });
+            return sp;
+        }
+
+        /// <summary>Pone al día el «cerradas/total» y la barra de cada grupo (tras marcar o leer valores).</summary>
+        void ActualizarAvanceGrupos()
+        {
+            if (lv == null) return;
+            foreach (var g in lv.Internos.GruposRevision)
+                if (avanceGrupos.TryGetValue(g.Id, out var l)) { var r = RevisionCeldas.Resumir(g.Items); foreach (var a in l) a(r); }
+        }
+
+        void ElegirGrupo(string id)
+        {
+            grupo = lv?.Internos.GruposRevision.FirstOrDefault(x => x.Id == id);
+            hueco = 0;
+            cargando = true;
+            foreach (ComboBoxItem x in cbGrupo.Items) x.IsSelected = (string)x.Tag == id;
+            foreach (ListBoxItem x in lbGrupos.Items) x.IsSelected = (string)x.Tag == id;
+            cargando = false;
+            ActualizarResumenYLista();
         }
 
         /// <summary>Lee los valores actuales de las celdas: una observada que cambió pasa a Corregida y una aprobada que cambió vuelve a Por verificar.</summary>
@@ -525,6 +605,7 @@ namespace VinculosMetradoExcel
             }
             var r = RevisionCeldas.Resumir(grupo.Items);
             barra.Resumen = r;
+            ActualizarAvanceGrupos();
             foreach (var (v, n) in new[] { (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada), (EstadoCelda.Error, r.Error),
                                              (EstadoCelda.Corregida, r.Corregida), (EstadoCelda.Aprobada, r.Aprobada), (EstadoCelda.NoAplica, r.NoAplica) })
                 pResumen.Children.Add(ChipResumen(v, n));
@@ -731,6 +812,8 @@ namespace VinculosMetradoExcel
                   : VerCelda(it);
             }
             catch (InvalidOperationException) { return; }      // Excel cambiaba las notas: se vuelve a mostrar al terminar
+            // 0.8.7: con una celda elegida, la celda y los estados quedan fijos y solo se desplazan las notas
+            sDetalle.VerticalScrollBarVisibility = it != null ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             detalle.Content = c;
             var id = it?.Id ?? "";
             if (id != celdaMostrada) { celdaMostrada = id; sDetalle.ScrollToTop(); }
@@ -804,7 +887,11 @@ namespace VinculosMetradoExcel
 
         UIElement VerCelda(ItemRevision it)
         {
+            // arriba, fijo: celda, datos y estados; abajo, con su propia barra de desplazamiento: las notas
+            var raiz = new DockPanel { LastChildFill = true };
             var sp = new StackPanel();
+            DockPanel.SetDock(sp, Dock.Top);
+            raiz.Children.Add(sp);
             var vis = EstadoCelda.Visible(it);
 
             // cabecera: celda, estado y botón Ir
@@ -844,8 +931,12 @@ namespace VinculosMetradoExcel
             sp.Children.Add(NotaUi.Separador(12, 10));
             sp.Children.Add(BotonesEstado(it));
             sp.Children.Add(NotaUi.Separador(14, 10));
-            sp.Children.Add(SeccionNotas(it));
-            return sp;
+            raiz.Children.Add(new ScrollViewer
+            {
+                Content = SeccionNotas(it), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(0, 0, 4, 0),
+            });
+            return raiz;
         }
 
         /// <summary>Los seis estados que puede poner el revisor (it null = varias celdas): Por verificar, Observada, Error, Corregida, Aprobada y No aplica.
@@ -856,6 +947,8 @@ namespace VinculosMetradoExcel
             sp.Children.Add(NotaUi.Texto("Estado", 12, "Texto2"));
             var ug = new UniformGrid { Columns = 3, Margin = new Thickness(0, 6, 0, 0) };
             var vis = it == null ? null : EstadoCelda.Visible(it);
+            var ct = (TryFindResource("Texto") as SolidColorBrush)?.Color ?? Colors.Black;
+            bool oscuro = ct.R * 0.3 + ct.G * 0.59 + ct.B * 0.11 > 128;          // texto claro = tema oscuro
             foreach (var (accion, visible, texto, tecla) in new[]
             {
                 (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar, "Por verificar", "0"),
@@ -871,14 +964,9 @@ namespace VinculosMetradoExcel
                 var tip = visible == EstadoCelda.PorVerificar
                     ? "Vuelve a revisión: quita la marca (queda Por verificar, o Pendiente si no tiene dato) y devuelve a la celda su color anterior."
                     : Explicacion(visible);
-                var b = new Button
-                {
-                    Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(6, 7, 6, 7), FontWeight = FontWeights.SemiBold,
-                    ToolTip = tip + "\nTecla " + tecla,
-                    Content = new TextBlock { Text = EstadoCelda.Icono(visible) + "  " + texto, TextTrimming = TextTrimming.CharacterEllipsis },
-                };
-                if (activo) { b.Background = col; b.Foreground = Brushes.White; b.BorderBrush = col; }
-                else { b.Foreground = col; b.BorderBrush = col; }
+                // 0.8.7: todos con el mismo estilo: fondo del tema con texto y recuadro del color del estado; el estado actual, relleno y en blanco
+                var b = BotonEstadoUi(EstadoCelda.Icono(visible) + "  " + texto, EstadoCelda.HexFuerte(visible), activo, oscuro);
+                b.ToolTip = tip + "\nTecla " + tecla;
                 var a = accion;
                 b.Click += (s, e) => _ = Marcar(a);
                 ug.Children.Add(b);
@@ -891,6 +979,38 @@ namespace VinculosMetradoExcel
                 sp.Children.Add(t);
             }
             return sp;
+        }
+
+        /// <summary>Botón de estado con plantilla propia (el tema no le cambia el color al pasar el ratón ni lo apaga).</summary>
+        static Button BotonEstadoUi(string texto, string hex, bool activo, bool oscuro)
+        {
+            var c = (Color)ColorConverter.ConvertFromString(hex);
+            // en tema oscuro el texto va un poco más claro para que se lea igual en todos (el rojo y el gris se veían apagados)
+            var claro = oscuro ? Color.FromRgb((byte)(c.R + (255 - c.R) * 0.35), (byte)(c.G + (255 - c.G) * 0.35), (byte)(c.B + (255 - c.B) * 0.35)) : c;
+            var fondo = activo ? new SolidColorBrush(c) : new SolidColorBrush(Color.FromArgb(0x1F, c.R, c.G, c.B));
+            var hover = activo ? new SolidColorBrush(c) : new SolidColorBrush(Color.FromArgb(0x3A, c.R, c.G, c.B));
+            var borde = new FrameworkElementFactory(typeof(Border), "b");
+            borde.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            borde.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
+            borde.SetValue(Border.BorderBrushProperty, new SolidColorBrush(c));
+            borde.SetValue(Border.BackgroundProperty, fondo);
+            borde.SetValue(Border.PaddingProperty, new Thickness(6, 7, 6, 7));
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            borde.AppendChild(cp);
+            var plantilla = new ControlTemplate(typeof(Button)) { VisualTree = borde };
+            var tr = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            tr.Setters.Add(new Setter(Border.BackgroundProperty, hover, "b"));
+            plantilla.Triggers.Add(tr);
+            var tp = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
+            tp.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8, "b"));
+            plantilla.Triggers.Add(tp);
+            return new Button
+            {
+                Template = plantilla, Margin = new Thickness(0, 0, 6, 6), FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand,
+                Content = new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = activo ? Brushes.White : new SolidColorBrush(claro) },
+            };
         }
 
         // ------------------------------------------------------------------ notas (como en la pestaña Notas)

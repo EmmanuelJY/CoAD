@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.6: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.7: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.7:** cada grupo de revisión muestra su avance como **cerradas/total** (p. ej. «21/30»: aprobadas y no aplica sobre el total). En la vista completa los grupos van en un recuadro a la izquierda, como lista seleccionable con su barra de estados; en la compacta se eligen en el combo de arriba, que ahora ocupa todo el ancho libre. Con una celda elegida, la celda, sus datos y los botones de estado quedan **fijos** y solo se desplazan las notas. Los seis botones de estado tienen el mismo estilo: fondo del tema con texto y recuadro del color del estado; el estado actual va relleno con texto blanco.
 
 > **0.8.6:** **partidas repetidas independientes**: cuando un mismo código aparece varias veces en la hoja (p. ej. 501.A en dos estructuras), cada aparición se muestra numerada («501.A (1)», «501.A (2)») y su avance sale solo de las celdas en revisión dentro de **su** rango de filas; una puede quedar Completa sin la otra. Las revisiones siguen siendo de una sola celda y los grupos de revisión siguen siendo libres: un grupo puede reunir las celdas de varias partidas (o de las dos 501.A) y una celda puede estar en varios grupos. **Avance por estado**: una barra de colores con un tramo por estado (Aprobada, No aplica, Corregida, Observada, Error, Por verificar, Pendiente) en la ventana Revisión, en «Partida y avance» del panel (con la cantidad de cada estado y los grupos que tienen celdas de la partida) y en el Índice, con una columna **Estados** por partida. La vista completa de la ventana Revisión usa **filas de dos líneas más altas** (celda, columna, estado y valor arriba; elemento y última nota abajo) y una lista más ancha; la compacta sigue en una línea. `vmt_partidas` devuelve la etiqueta numerada y los estados de revisión de cada partida. No cambia el conector de AutoCAD (0.7.4).
 
@@ -310,6 +312,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.8.7**, 2027-01-01: `Probar-Revision.ps1` 21/21 y `Probar-Secciones.ps1` 20/20; revisión en pantalla de la vista completa (recuadro de grupos, botones) y la compacta (combo con 3/9, notas con su propio desplazamiento).
+
 **0.8.6**, 2027-01-01: núcleo 234/234, `Probar-Revision.ps1` 21/21 (suma una partida 501.A repetida: cada aparición cuenta sus celdas y la segunda queda Completa sola), `Probar-Datos.ps1` 5/5 y `Probar-Secciones.ps1` 20/20.
 
 **0.8.5**, 2027-01-01: núcleo 234/234 (suma colores de Pendiente y Por verificar, paso a esquema 3 y filtro Error), `Probar-Revision.ps1` 17/17, `Probar-Datos.ps1` 5/5 y `Probar-Secciones.ps1` 20/20.
@@ -416,6 +420,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.7 | 2027-01-01 | Avance cerradas/total en la lista de grupos; recuadro de grupos en la vista completa; celda y estados fijos con notas desplazables; botones de estado uniformes. |
 | 0.8.6 | 2027-01-01 | Partidas con el código repetido independientes (avance por su rango, etiqueta numerada); barra de avance por estado en la ventana Revisión, el panel y el Índice; filas de dos líneas en la vista completa. |
 | 0.8.5 | 2027-01-01 | Color para Pendiente (naranja claro) y Por verificar (lila); al quitar una celda de sus grupos vuelve su color; filtro con los nombres de los botones (Todas, Sin cerrar, Error); `VMT.ESTADO` sin «Propuesta». |
 | 0.8.4 | 2027-01-01 | Avance con íconos y cantidades en la vista compacta de Revisión; la etiqueta del panel muestra el estado de revisión de la celda en lugar del de la regla. |
