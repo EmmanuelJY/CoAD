@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.7: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.8: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.8:** el **estado de revisión se cambia también desde el panel lateral** (pestaña Celda): si la celda está en algún grupo, aparecen los seis botones de estado y los grupos que la tienen; el cambio se copia a todos sus grupos, pinta la celda según Configuración › Revisión y actualiza la ventana Revisión si está abierta. En la vista completa el recuadro de **grupos va encima de la lista de celdas** (ya no en una columna aparte), con cada grupo en una línea: nombre, barra de estados y cerradas/total. En la compacta solo el nombre y «21/30», alineado a la derecha del combo.
 
 > **0.8.7:** cada grupo de revisión muestra su avance como **cerradas/total** (p. ej. «21/30»: aprobadas y no aplica sobre el total). En la vista completa los grupos van en un recuadro a la izquierda, como lista seleccionable con su barra de estados; en la compacta se eligen en el combo de arriba, que ahora ocupa todo el ancho libre. Con una celda elegida, la celda, sus datos y los botones de estado quedan **fijos** y solo se desplazan las notas. Los seis botones de estado tienen el mismo estilo: fondo del tema con texto y recuadro del color del estado; el estado actual va relleno con texto blanco.
 
@@ -312,6 +314,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.8.8**, 2027-01-01: `Probar-Revision.ps1` 21/21; revisión en pantalla del recuadro de grupos sobre la lista y de los botones de estado en el panel (el clic en el panel no se probó en pantalla: usa el mismo marcado que la ventana Revisión, cubierto por la prueba).
+
 **0.8.7**, 2027-01-01: `Probar-Revision.ps1` 21/21 y `Probar-Secciones.ps1` 20/20; revisión en pantalla de la vista completa (recuadro de grupos, botones) y la compacta (combo con 3/9, notas con su propio desplazamiento).
 
 **0.8.6**, 2027-01-01: núcleo 234/234, `Probar-Revision.ps1` 21/21 (suma una partida 501.A repetida: cada aparición cuenta sus celdas y la segunda queda Completa sola), `Probar-Datos.ps1` 5/5 y `Probar-Secciones.ps1` 20/20.
@@ -420,6 +424,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.8 | 2027-01-01 | Estado de revisión desde el panel lateral; recuadro de grupos encima de la lista con barra y cerradas/total en una línea. |
 | 0.8.7 | 2027-01-01 | Avance cerradas/total en la lista de grupos; recuadro de grupos en la vista completa; celda y estados fijos con notas desplazables; botones de estado uniformes. |
 | 0.8.6 | 2027-01-01 | Partidas con el código repetido independientes (avance por su rango, etiqueta numerada); barra de avance por estado en la ventana Revisión, el panel y el Índice; filas de dos líneas en la vista completa. |
 | 0.8.5 | 2027-01-01 | Color para Pendiente (naranja claro) y Por verificar (lila); al quitar una celda de sus grupos vuelve su color; filtro con los nombres de los botones (Todas, Sin cerrar, Error); `VMT.ESTADO` sin «Propuesta». |

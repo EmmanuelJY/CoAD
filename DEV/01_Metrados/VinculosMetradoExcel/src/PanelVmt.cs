@@ -131,6 +131,8 @@ namespace VinculosMetradoExcel
 
         // ---------------- cabecera
         readonly TextBlock tCelda = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold };
+        // 0.8.8: estado de revisión de la celda desde el panel, con los mismos seis botones de la ventana Revisión
+        readonly StackPanel pRevision = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
         readonly Border badge = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 9, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock tBadge = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Black };
         readonly TextBlock tQue = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
@@ -336,6 +338,7 @@ namespace VinculosMetradoExcel
             aviso.Child = av;
             aviso.SetResourceReference(Border.BackgroundProperty, "AcentoSuave");
             sc.Children.Add(aviso);
+            sc.Children.Add(pRevision);
             var acc = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             acc.Children.Add(Boton("◎ Ir a objetos", async () => await IrA(null), "Selecciona y encuadra en AutoCAD los objetos de la celda", "Primario"));
             acc.Children.Add(Boton("Medir", async () => await MedirCelda(true), "Mide la celda en el dibujo"));
@@ -831,6 +834,7 @@ namespace VinculosMetradoExcel
                     : hojaSel;
                 tValores.Text = "";
                 badge.Visibility = Visibility.Collapsed;
+                pRevision.Visibility = Visibility.Collapsed;
                 return;
             }
             if (consolidado) { CabeceraConsolidada(); return; }
@@ -857,6 +861,7 @@ namespace VinculosMetradoExcel
                 .Where(i => string.Equals(VentanaRevision.ClaveBase(i.Id), kb, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(i => i.Fecha ?? DateTime.MinValue).FirstOrDefault();
             badge.Visibility = Visibility.Visible;
+            PonerBotonesRevision(it);
             if (it == null)
             {
                 badge.Background = Tema.B("Hover");
@@ -871,6 +876,46 @@ namespace VinculosMetradoExcel
             tBadge.Text = EstadoCelda.Icono(vis) + "  " + vis;
             tBadge.Foreground = sinColor ? Tema.B("Texto") : Brushes.White;
             badge.ToolTip = VentanaRevision.Explicacion(vis);
+        }
+
+        /// <summary>Los seis estados del revisor para la celda activa (solo si está en algún grupo de revisión). El estado es uno solo por celda
+        /// y se copia a todos sus grupos; pinta la celda si está activo «Pintar» en Configuración › Revisión.</summary>
+        void PonerBotonesRevision(ItemRevision it)
+        {
+            pRevision.Children.Clear();
+            if (it == null) { pRevision.Visibility = Visibility.Collapsed; return; }
+            pRevision.Visibility = Visibility.Visible;
+            var grupos = lv.Internos.GruposRevision.Where(g => g.Items.Any(i => string.Equals(i.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
+            var t = new TextBlock { Text = "Estado de revisión · " + string.Join(", ", grupos), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 5) };
+            t.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+            pRevision.Children.Add(t);
+            var ug = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+            var vis = EstadoCelda.Visible(it);
+            var ct = (TryFindResource("Texto") as SolidColorBrush)?.Color ?? Colors.Black;
+            bool oscuro = ct.R * 0.3 + ct.G * 0.59 + ct.B * 0.11 > 128;
+            foreach (var (accion, visible, texto) in new[]
+            {
+                (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar, "Por verificar"), (EstadoCelda.Observada, EstadoCelda.Observada, "Observada"),
+                (EstadoCelda.AccionError, EstadoCelda.Error, "Error"), (EstadoCelda.Corregida, EstadoCelda.Corregida, "Corregida"),
+                (EstadoCelda.Aprobada, EstadoCelda.Aprobada, "Aprobada"), (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica"),
+            })
+            {
+                bool activo = vis == visible || (visible == EstadoCelda.PorVerificar && vis == EstadoCelda.Pendiente);
+                var b = VentanaRevision.BotonEstadoUi(EstadoCelda.Icono(visible) + " " + texto, EstadoCelda.HexFuerte(visible), activo, oscuro, true);
+                b.ToolTip = visible == EstadoCelda.PorVerificar ? "Quita la marca: queda Por verificar (o Pendiente si no tiene dato)." : VentanaRevision.Explicacion(visible);
+                var a = accion; var item = it; var libro = lv;
+                b.Click += async (s, e) =>
+                {
+                    bool pintar = Vmx.Pref.PintarRevision;
+                    await Vmx.EnMacro(() => { RevisionExcel.Marcar(libro, new[] { item }, a, Environment.UserName, pintar); libro.Guardar(); });
+                    Estado(item.Etiqueta + ": " + EstadoCelda.Visible(item) + " (en " + grupos.Count + (grupos.Count == 1 ? " grupo)." : " grupos)."));
+                    VentanaRevision.RefrescarSiAbierta();
+                    vIndice.MarcarSucio();
+                    Mostrar();
+                };
+                ug.Children.Add(b);
+            }
+            pRevision.Children.Add(ug);
         }
 
         /// <summary>Sus objetos están en el dibujo, aunque la regla no les saque una medida.</summary>
