@@ -867,17 +867,9 @@ namespace VinculosMetradoExcel
             var it = lv.Internos.GruposRevision.SelectMany(g => g.Items)
                 .Where(i => string.Equals(VentanaRevision.ClaveBase(i.Id), kb, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(i => i.Fecha ?? DateTime.MinValue).FirstOrDefault();
-            badge.Visibility = Visibility.Visible;
+            // 0.9.2: la lista de estados sale para cualquier celda; si no está en ningún grupo, muestra «Sin estado»
+            badge.Visibility = Visibility.Collapsed;
             PonerBotonesRevision(it);
-            if (it == null)
-            {
-                badge.Background = Tema.B("Hover");
-                tBadge.Text = "Sin revisión";
-                tBadge.Foreground = Tema.B("Texto2");
-                badge.ToolTip = "La celda no está en ningún grupo de la ventana Revisión.";
-                return;
-            }
-            badge.Visibility = Visibility.Collapsed;          // con grupo, el estado lo muestra la lista desplegable
         }
 
         /// <summary>Los seis estados del revisor para la celda activa (solo si está en algún grupo de revisión). El estado es uno solo por celda
@@ -886,15 +878,19 @@ namespace VinculosMetradoExcel
         {
             pRevision.Children.Clear();
             cajaEstado.Child = null;
-            if (it == null) { pRevision.Visibility = Visibility.Collapsed; cajaEstado.Visibility = Visibility.Collapsed; return; }
             pRevision.Visibility = Visibility.Visible;
             cajaEstado.Visibility = Visibility.Visible;
-            var grupos = lv.Internos.GruposRevision.Where(g => g.Items.Any(i => string.Equals(i.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
-            var t = new TextBlock { Text = (grupos.Count == 1 ? "Grupo " : "Grupos ") + string.Join(", ", grupos), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "El estado es uno solo por celda y se copia a todos sus grupos." };
+            var grupos = it == null ? new List<string>() : lv.Internos.GruposRevision.Where(g => g.Items.Any(i => string.Equals(i.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
+            var codigo = string.IsNullOrWhiteSpace(dato?.Partida?.Codigo) ? "Sin partida" : dato.Partida.Codigo;
+            var t = new TextBlock
+            {
+                Text = grupos.Count == 0 ? "Sin grupo: al elegir un estado se agrega al grupo «" + codigo + "»" : (grupos.Count == 1 ? "Grupo " : "Grupos ") + string.Join(", ", grupos),
+                FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "El estado es uno solo por celda y se copia a todos sus grupos.",
+            };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             pRevision.Children.Add(t);
             // los siete estados; el seleccionado se ve con el relleno de su color, como en la ventana Revisión
-            var vis = EstadoCelda.Visible(it);
+            var vis = it == null ? EstadoCelda.SinEstado : EstadoCelda.Visible(it);
             var cb = new ComboBox { MinWidth = 150, MaxWidth = 210, HorizontalAlignment = HorizontalAlignment.Right, HorizontalContentAlignment = HorizontalAlignment.Stretch, FontSize = 12, ToolTip = "Estado de revisión de la celda. Elige otro para cambiarlo." };
             ComboBoxItem elegido = null;
             foreach (var (accion, visible) in new[]
@@ -906,9 +902,9 @@ namespace VinculosMetradoExcel
             })
             {
                 var hex = EstadoCelda.HexFuerte(visible);
-                var punto = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = NotaUi.Pincel(hex), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
                 var fila = new StackPanel { Orientation = Orientation.Horizontal };
-                fila.Children.Add(punto);
+                var ico = IconoEstado.Crear(visible, 12); ico.Width = 16; ico.Margin = new Thickness(0, 0, 6, 0);
+                fila.Children.Add(ico);
                 fila.Children.Add(new TextBlock { Text = visible == EstadoCelda.Error ? "Error" : visible, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold });
                 var ci = new ComboBoxItem { Content = fila, Tag = accion, ToolTip = visible == EstadoCelda.PorVerificar ? "Quita la marca: queda Por verificar (o Pendiente si la celda no tiene dato)." : VentanaRevision.Explicacion(visible) };
                 cb.Items.Add(ci);
@@ -922,14 +918,37 @@ namespace VinculosMetradoExcel
             cb.BorderBrush = new SolidColorBrush(cAct);
             cb.BorderThickness = new Thickness(1.5);
             cajaEstado.Child = cb;
-            var item = it; var libro = lv;
+            var item = it; var libro = lv; var d = dato;
             cb.SelectionChanged += async (s, e) =>
             {
                 if (!(cb.SelectedItem is ComboBoxItem ci) || ci == elegido) return;
                 var a = (string)ci.Tag;
                 bool pintar = Vmx.Pref.PintarRevision;
-                await Vmx.EnMacro(() => { RevisionExcel.Marcar(libro, new[] { item }, a, Environment.UserName, pintar); libro.Guardar(); });
-                Estado(item.Etiqueta + ": " + EstadoCelda.Visible(item) + " (en " + grupos.Count + (grupos.Count == 1 ? " grupo)." : " grupos)."));
+                string nomGrupo = null;
+                await Vmx.EnMacro(() =>
+                {
+                    if (item == null)
+                    {
+                        // la celda no estaba en ningún grupo: se agrega al grupo de su partida (se crea si no existe)
+                        var g = libro.Internos.GruposRevision.FirstOrDefault(x => string.Equals(x.Nombre, codigo, StringComparison.OrdinalIgnoreCase));
+                        if (g == null)
+                        {
+                            g = new GrupoRevision { Nombre = codigo, Partida = d?.Partida?.Codigo ?? "", Hoja = libro.Hoja };
+                            libro.Internos.GruposRevision.Add(g);
+                        }
+                        var clave = d.Clave.Contains("!") ? d.Clave : libro.Hoja + "!" + d.Clave;
+                        item = new ItemRevision
+                        {
+                            Id = VentanaRevision.ClaveBase(clave), Etiqueta = d.Etiqueta, Partida = d.Partida?.Codigo ?? "", Columna = d.Encabezado ?? "", Elemento = d.Descripcion ?? "",
+                            ValorTexto = d.Valor.ToString("0.#########", CultureInfo.InvariantCulture), Esquema = 3, Repintar = true,
+                        };
+                        g.Items.Add(item);
+                        nomGrupo = g.Nombre;
+                    }
+                    RevisionExcel.Marcar(libro, new[] { item }, a, Environment.UserName, pintar);
+                    libro.Guardar();
+                });
+                Estado(item.Etiqueta + ": " + EstadoCelda.Visible(item) + (nomGrupo != null ? " (agregada al grupo «" + nomGrupo + "»)." : " (en " + grupos.Count + (grupos.Count == 1 ? " grupo)." : " grupos).")));
                 VentanaRevision.RefrescarSiAbierta();
                 vIndice.MarcarSucio();
                 Mostrar();

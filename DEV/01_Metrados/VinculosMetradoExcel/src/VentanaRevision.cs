@@ -422,6 +422,15 @@ namespace VinculosMetradoExcel
             }
         }
 
+        /// <summary>Ícono (fuente de íconos de Windows) y texto del botón de estado, del mismo color. El actual se marca con el recuadro grueso y la negrita, sin un segundo check.</summary>
+        static UIElement ContenidoBoton(string texto, string glifo, Brush color, double tam)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            if (!string.IsNullOrEmpty(glifo)) sp.Children.Add(new TextBlock { Text = glifo, FontFamily = IconoEstado.Fuente, FontSize = tam, Foreground = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            sp.Children.Add(new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = color, VerticalAlignment = VerticalAlignment.Center });
+            return sp;
+        }
+
         static IEnumerable<(string v, int n)> Conteos(ResumenCeldas r) => new[]
         {
             (EstadoCelda.SinEstado, r.SinEstado), (EstadoCelda.Pendiente, r.Pendiente), (EstadoCelda.PorVerificar, r.PorVerificar), (EstadoCelda.Observada, r.Observada),
@@ -679,7 +688,9 @@ namespace VinculosMetradoExcel
                 foreach (var (v, n) in Conteos(r))
                 {
                     if (n == 0) continue;
-                    tAvance.Inlines.Add(new System.Windows.Documents.Run("   " + EstadoCelda.Icono(v) + " ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(v)), FontWeight = FontWeights.Bold });
+                    tAvance.Inlines.Add(new System.Windows.Documents.Run("   "));
+                    tAvance.Inlines.Add(IconoEstado.Trozo(v, 11));
+                    tAvance.Inlines.Add(new System.Windows.Documents.Run(" "));
                     tAvance.Inlines.Add(new System.Windows.Documents.Run(n.ToString(CultureInfo.CurrentCulture)) { ToolTip = v });
                 }
                 tAvance.Inlines.Add(new System.Windows.Documents.Run("   · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture) + " cerrado") { Foreground = c2 });
@@ -715,7 +726,7 @@ namespace VinculosMetradoExcel
         Border ChipResumen(string visible, int n)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var ic = new TextBlock { Text = EstadoCelda.Icono(visible), FontWeight = FontWeights.Bold, Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(visible)), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
+            var ic = IconoEstado.Crear(visible, 11.5); ic.Margin = new Thickness(0, 0, 6, 0);
             sp.Children.Add(ic);
             sp.Children.Add(NotaUi.Texto(visible == EstadoCelda.Error ? "Error" : visible, 11.5, "Texto"));
             var tn = NotaUi.Texto(" " + n, 11.5, "Texto", FontWeights.SemiBold);
@@ -922,7 +933,7 @@ namespace VinculosMetradoExcel
             foreach (var v in EstadoCelda.Visibles)
             {
                 var dp = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-                var ic = new TextBlock { Text = EstadoCelda.Icono(v), Width = 22, FontWeight = FontWeights.Bold, Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(v)), VerticalAlignment = VerticalAlignment.Top };
+                var ic = IconoEstado.Crear(v, 12.5); ic.Width = 22; ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(0, 2, 0, 0);
                 DockPanel.SetDock(ic, Dock.Left);
                 dp.Children.Add(ic);
                 dp.Children.Add(NotaUi.Texto(Explicacion(v), 12, "Texto2"));
@@ -960,37 +971,42 @@ namespace VinculosMetradoExcel
             bIr.Margin = new Thickness(0);
             DockPanel.SetDock(bIr, Dock.Right);
             cab.Children.Add(bIr);
-            var tit = new WrapPanel();
-            tit.Children.Add(NotaUi.Texto(it.Etiqueta, compacta ? 18 : 20, "Texto", FontWeights.SemiBold));
-            var chip = new Border
+            // 0.9.2: una sola fila: celda, estado (con su ícono, sin relleno) y valor; así queda más espacio para las notas
+            var tit = new StackPanel { Orientation = Orientation.Horizontal };
+            tit.Children.Add(NotaUi.Texto(it.Etiqueta, compacta ? 17 : 19, "Texto", FontWeights.SemiBold));
+            var colEst = NotaUi.Pincel(EstadoCelda.HexFuerte(vis));
+            var chipSp = new StackPanel { Orientation = Orientation.Horizontal };
+            chipSp.Children.Add(IconoEstado.Crear(vis, 11));
+            chipSp.Children.Add(new TextBlock { Text = "  " + vis, Foreground = colEst, FontWeight = FontWeights.SemiBold, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
+            var marcada = it.Fecha.HasValue && it.Estado.Length > 0 ? "\nMarcada: " + NotaUi.Fecha(it.Fecha.Value) + (it.Autor.Length > 0 ? " · " + it.Autor : "") : "";
+            tit.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 10, 2), Margin = new Thickness(10, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                Background = NotaUi.Pincel(EstadoCelda.HexFuerte(vis)), ToolTip = Explicacion(vis),
-                Child = new TextBlock { Text = EstadoCelda.Icono(vis) + "  " + vis, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11.5 },
-            };
-            tit.Children.Add(chip);
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 10, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                BorderBrush = colEst, BorderThickness = new Thickness(1.2), ToolTip = Explicacion(vis) + marcada, Child = chipSp,
+            });
+            var tVal = NotaUi.Texto(it.ValorTexto.Length == 0 ? "vacía" : RevisionCeldas.ParaMostrar(it.ValorTexto), compacta ? 14 : 15, it.ValorTexto.Length == 0 ? "Apagado" : "Texto", FontWeights.SemiBold);
+            tVal.VerticalAlignment = VerticalAlignment.Center; tVal.Margin = new Thickness(14, 0, 0, 0); tVal.ToolTip = "Valor de la celda";
+            tVal.TextWrapping = TextWrapping.NoWrap; tVal.TextTrimming = TextTrimming.CharacterEllipsis;
+            tit.Children.Add(tVal);
             cab.Children.Add(tit);
             sp.Children.Add(cab);
-            var sub = NotaUi.Texto(string.Join(" · ", new[] { it.Columna, it.Elemento }.Where(x => !string.IsNullOrWhiteSpace(x))), 12.5, "Texto2");
-            sub.Margin = new Thickness(0, 3, 0, 10);
-            if (sub.Text.Length > 0) sp.Children.Add(sub);
-
-            // datos
-            var ancho = compacta ? 92 : 110;
-            sp.Children.Add(NotaUi.Propiedad("#", "Valor", NotaUi.Texto(it.ValorTexto.Length == 0 ? "Vacío" : RevisionCeldas.ParaMostrar(it.ValorTexto), 13, it.ValorTexto.Length == 0 ? "Apagado" : "Texto", FontWeights.SemiBold), ancho));
+            // segunda línea, pequeña: columna · elemento, objetos de AutoCAD y otros grupos
+            var partes = new List<string> { it.Columna, it.Elemento };
             if (!compacta)
             {
                 var nObj = HandlesDeItem(it).Count;
-                if (nObj > 0) sp.Children.Add(NotaUi.Propiedad("◎", "AutoCAD", NotaUi.Texto(nObj + (nObj == 1 ? " objeto vinculado" : " objetos vinculados"), 12), ancho));
+                if (nObj > 0) partes.Add("◎ " + nObj + (nObj == 1 ? " objeto" : " objetos"));
                 var otros = lv.Internos.GruposRevision.Where(g => g != grupo && g.Items.Any(x => string.Equals(x.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
-                if (otros.Count > 0) sp.Children.Add(NotaUi.Propiedad("⊕", "También en", NotaUi.Texto(string.Join(", ", otros), 12), ancho));
+                if (otros.Count > 0) partes.Add("también en " + string.Join(", ", otros));
             }
-            if (it.Fecha.HasValue && it.Estado.Length > 0 && !compacta)
-                sp.Children.Add(NotaUi.Propiedad("◷", "Marcada", NotaUi.Texto(NotaUi.Fecha(it.Fecha.Value) + (it.Autor.Length > 0 ? " · " + it.Autor : ""), 12), ancho));
+            var sub = NotaUi.Texto(string.Join(" · ", partes.Where(x => !string.IsNullOrWhiteSpace(x))), 12, "Texto2");
+            sub.Margin = new Thickness(0, 3, 0, 0);
+            sub.TextWrapping = TextWrapping.NoWrap; sub.TextTrimming = TextTrimming.CharacterEllipsis; sub.ToolTip = sub.Text;
+            if (sub.Text.Length > 0) sp.Children.Add(sub);
 
-            sp.Children.Add(NotaUi.Separador(12, 10));
+            sp.Children.Add(NotaUi.Separador(8, 6));
             sp.Children.Add(BotonesEstado(it));
-            sp.Children.Add(NotaUi.Separador(14, 10));
+            sp.Children.Add(NotaUi.Separador(8, 8));
             // 0.8.9: el título «Notas», sus botones y la nota rápida quedan fijos; solo las tarjetas de notas se desplazan
             var (cabNotas, cuerpoNotas) = SeccionNotas(it);
             sp.Children.Add(cabNotas);
@@ -1007,8 +1023,7 @@ namespace VinculosMetradoExcel
         UIElement BotonesEstado(ItemRevision it)
         {
             var sp = new StackPanel();
-            sp.Children.Add(NotaUi.Texto("Estado", 12, "Texto2"));
-            var ug = new UniformGrid { Columns = 4, Margin = new Thickness(0, 6, 0, 0) };
+            var ug = new UniformGrid { Columns = 4, Margin = new Thickness(0, 2, 0, 0) };
             var vis = it == null ? null : EstadoCelda.Visible(it);
             var ct = (TryFindResource("Texto") as SolidColorBrush)?.Color ?? Colors.Black;
             bool oscuro = ct.R * 0.3 + ct.G * 0.59 + ct.B * 0.11 > 128;          // texto claro = tema oscuro
@@ -1030,7 +1045,7 @@ namespace VinculosMetradoExcel
                     : visible == EstadoCelda.Pendiente ? "Pendiente: falta revisarla o sustentarla, aunque ya tenga dato. Sin dato, MLINK la pone sola."
                     : Explicacion(visible);
                 // 0.8.7: todos con el mismo estilo: fondo del tema con texto y recuadro del color del estado; el estado actual, relleno y en blanco
-                var b = BotonEstadoUi(EstadoCelda.Icono(visible) + "  " + texto, EstadoCelda.HexFuerte(visible), activo, oscuro);
+                var b = BotonEstadoUi(texto, EstadoCelda.HexFuerte(visible), activo, oscuro, false, IconoEstado.Glifo(visible));
                 b.ToolTip = tip + "\nTecla " + tecla;
                 var a = accion;
                 b.Click += (s, e) => _ = Marcar(a);
@@ -1049,7 +1064,7 @@ namespace VinculosMetradoExcel
         /// <summary>Botón de estado con plantilla propia (el tema no le cambia el color al pasar el ratón ni lo apaga).</summary>
         /// <summary>0.9.1: todos los botones de estado iguales y sin relleno: el recuadro, el símbolo y el texto van del color del estado
         /// (un poco más claro en el tema oscuro). El estado actual lleva ✓, recuadro más grueso y letra negrita.</summary>
-        internal static Button BotonEstadoUi(string texto, string hex, bool activo, bool oscuro, bool chico = false)
+        internal static Button BotonEstadoUi(string texto, string hex, bool activo, bool oscuro, bool chico = false, string glifo = null)
         {
             var c = (Color)ColorConverter.ConvertFromString(hex);
             var claro = oscuro ? Color.FromRgb((byte)(c.R + (255 - c.R) * 0.3), (byte)(c.G + (255 - c.G) * 0.3), (byte)(c.B + (255 - c.B) * 0.3)) : c;
@@ -1075,7 +1090,7 @@ namespace VinculosMetradoExcel
             return new Button
             {
                 Template = plantilla, Margin = new Thickness(0, 0, 4, 4), FontWeight = activo ? FontWeights.Bold : FontWeights.Normal, Cursor = Cursors.Hand, FontSize = chico ? 10.5 : 11.5,
-                Content = new TextBlock { Text = (activo ? "✓ " : "") + texto, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(claro) },
+                Content = ContenidoBoton(texto, glifo, new SolidColorBrush(claro), chico ? 10.5 : 11.5),
             };
         }
 
@@ -1896,11 +1911,7 @@ namespace VinculosMetradoExcel
             Padding = Compacta ? new Thickness(4, 2, 6, 2) : new Thickness(6, 6, 8, 6);
             if (!Compacta) { Child = DosLineas(f, it, vis); return; }
             var dp = new DockPanel();
-            var ic = new TextBlock
-            {
-                Text = EstadoCelda.Icono(vis), Width = 20, FontSize = 13, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(vis)), ToolTip = VentanaRevision.Explicacion(vis),
-            };
+            var ic = IconoEstado.Crear(vis, 12); ic.Width = 20; ic.ToolTip = VentanaRevision.Explicacion(vis);
             DockPanel.SetDock(ic, Dock.Left);
             dp.Children.Add(ic);
             if (!string.IsNullOrEmpty(it.ValorTexto))
@@ -1929,11 +1940,7 @@ namespace VinculosMetradoExcel
         {
             var c2 = TryFindResource("Texto2") as Brush ?? Brushes.Gray;
             var dp = new DockPanel();
-            var ic = new TextBlock
-            {
-                Text = EstadoCelda.Icono(vis), Width = 24, FontSize = 15, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(vis)), ToolTip = VentanaRevision.Explicacion(vis),
-            };
+            var ic = IconoEstado.Crear(vis, 14); ic.Width = 24; ic.ToolTip = VentanaRevision.Explicacion(vis);
             DockPanel.SetDock(ic, Dock.Left);
             dp.Children.Add(ic);
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

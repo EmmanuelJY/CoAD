@@ -11,6 +11,37 @@ using VinculosMetrado;
 
 namespace VinculosMetradoExcel
 {
+    /// <summary>0.9.2: íconos de los estados con la fuente de íconos de Windows (Segoe Fluent Icons en Windows 11, Segoe MDL2 Assets en Windows 10).</summary>
+    public static class IconoEstado
+    {
+        public static readonly FontFamily Fuente = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+        public static string Glifo(string visible)
+        {
+            switch (visible)
+            {
+                case EstadoCelda.SinEstado: return "\uEA3A";     // anillo
+                case EstadoCelda.Pendiente: return "\uE121";     // reloj
+                case EstadoCelda.PorVerificar: return "\uE890";  // ojo
+                case EstadoCelda.Observada: return "\uE7C1";     // bandera
+                case EstadoCelda.Error: return "\uE7BA";         // advertencia
+                case EstadoCelda.Corregida: return "\uE72C";     // actualizar
+                case EstadoCelda.Aprobada: return "\uE73E";      // check
+                case EstadoCelda.NoAplica: return "\uE733";      // bloqueado
+                default: return "\uEA3A";
+            }
+        }
+
+        public static TextBlock Crear(string visible, double tam = 13, Brush color = null)
+            => new TextBlock
+            {
+                Text = Glifo(visible), FontFamily = Fuente, FontSize = tam, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = color ?? NotaUi.Pincel(EstadoCelda.HexFuerte(visible)),
+            };
+
+        public static Run Trozo(string visible, double tam = 11) => new Run(Glifo(visible)) { FontFamily = Fuente, FontSize = tam, Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(visible)), BaselineAlignment = BaselineAlignment.Center };
+    }
+
     public sealed class BarraEstados : Border
     {
         public static readonly DependencyProperty ResumenProperty = DependencyProperty.Register(
@@ -77,7 +108,8 @@ namespace VinculosMetradoExcel
                 if (n == 0) continue;
                 if (!primero) t.Inlines.Add(new Run("   "));
                 primero = false;
-                t.Inlines.Add(new Run(EstadoCelda.Icono(est) + " ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(est)), FontWeight = FontWeights.Bold });
+                t.Inlines.Add(IconoEstado.Trozo(est, t.FontSize - 1));
+                t.Inlines.Add(new Run(" "));
                 t.Inlines.Add(new Run(n.ToString(CultureInfo.CurrentCulture) + (nombres ? " " + est.ToLowerInvariant() : "")) { ToolTip = est });
             }
         }

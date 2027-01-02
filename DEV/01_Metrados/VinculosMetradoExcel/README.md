@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.9.1: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.9.2: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.9.2:** la lista de estados del panel sale para **cualquier celda**: si no está en ningún grupo muestra «Sin estado» (antes «Sin revisión») y, al elegir otro estado, la celda se agrega al grupo con el código de su partida (se crea si no existe). En la ventana Revisión, la celda, su estado y su valor van en **una sola fila** (columna, elemento, objetos y otros grupos en una línea pequeña debajo; la fecha de marca en el tooltip del estado) para dar más espacio a las notas. Íconos de estado con la fuente de íconos de Windows (Segoe Fluent Icons / MDL2) en botones, lista, contadores y panel, y sin el doble check en Aprobada.
 
 > **0.9.1:** nuevo estado **Sin estado** (◌, gris azulado): la celda sigue en el grupo pero sin etapa ni color de MLINK, y recupera su relleno original; no cuenta como cerrada y su contador solo aparece si hay alguna. Se pone con su botón, la tecla 7, la lista del panel o `vmt_revisar` con estado «Sin estado». Los ocho botones de estado pasan a ir **sin relleno**: recuadro, símbolo y texto del color del estado; el actual lleva ✓, recuadro más grueso y negrita.
 
@@ -320,6 +322,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.9.2**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: cabecera en una fila, botones con íconos nuevos sin doble check, íconos en lista, contadores y panel. La lista del panel en una celda sin grupo no se probó en pantalla (no se pudo elegir esa celda en segundo plano).
+
 **0.9.1**, 2027-01-02: núcleo 237/237; `Probar-Revision.ps1` 21/21; en pantalla: botones sin relleno en 4×2, marcar Sin estado deja la celda sin color, con su contador y la lista del panel en «Sin estado».
 
 **0.9.0**, 2027-01-02: núcleo 236/236 (Pendiente a mano); `Probar-Revision.ps1` 21/21; en pantalla: botones rellenos en completa y compacta, marcar Pendiente pinta la celda de naranja y la lista del panel lo muestra.
@@ -436,6 +440,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.9.2 | 2027-01-02 | Lista de estados del panel para toda celda; cabecera de celda en una fila; íconos de Windows. |
 | 0.9.1 | 2027-01-02 | Estado «Sin estado»; botones de estado sin relleno. |
 | 0.9.0 | 2027-01-02 | Pendiente elegible; estado del panel en una lista en la línea de la celda; botones de estado rellenos y compactos. |
 | 0.8.9 | 2027-01-02 | Cinta «MLINK»; estado en lista desplegable en el panel; ⋯ Grupos junto al recuadro y resumen sobre el detalle; notas con cabecera fija y ventana de edición; Índice sin alertas de notas. |
