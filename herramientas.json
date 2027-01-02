@@ -837,7 +837,7 @@
       "id": "ExportarImagenPlugin",
       "tipo": "plugin-net",
       "ruta": "DEV/06_Exportar/ExportarImagenPlugin",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "estado": "beta",
       "prefijo": "EXPIMG",
       "comandos": [
@@ -860,6 +860,8 @@
       ],
       "datos_dwg": null,
       "acad": [
+        "2024",
+        "2025",
         "2026",
         "2027"
       ],
