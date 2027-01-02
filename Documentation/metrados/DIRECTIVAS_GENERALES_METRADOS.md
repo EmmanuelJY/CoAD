@@ -7,12 +7,16 @@ Documento base de todas las directivas por partida. Cada partida tiene su propio
 - `DIRECTIVAS_REVISION_METRADOS_BLOQUE1_APOYOS_BARANDA_JUNTA_ANCLAJE_PLACA.md`
 - `DIRECTIVAS_REVISION_METRADOS_BLOQUE2_VEREDA_ASFALTO_NEWJERSEY_SOLADO.md`
 - `DIRECTIVAS_REVISION_METRADOS_1002E_TRAZO_TOPOGRAFIA_REPLANTEO.md`
+- `DIRECTIVAS_REVISION_METRADOS_503C_503H_CONCRETO_ESTRIBOS_SOLADO.md`
+- `DIRECTIVAS_REVISION_METRADOS_515A_515B_515C_ENCOFRADO_ESTRIBOS.md`
 - `DIRECTIVAS_REVISION_METRADOS_501E_502A_CORTE_RELLENO_ALCANTARILLAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_613B_EMBOQUILLADO_ALCANTARILLAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md`
 - `DIRECTIVAS_REVISION_METRADOS_201B_DESBROCE_LIMPIEZA_ZONAS_NO_BOSCOSAS.md`
 - `DIRECTIVAS_REVISION_METRADOS_1003A_1215A_VIGAS_METALICAS.md`
 - `DIRECTIVAS_METRADO_MOVIMIENTO_TIERRAS_MUROS.md`
+
+Antes de medir se prepara el DWG según `DIRECTIVA_PREPARACION_PRELIMINAR_METRADO.md`: orden, encabezado de cada recuadro, códigos de plano y sustentos.
 
 El orden de carpetas, las versiones y el registro de cambios están en `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`, que también vale para cualquier partida.
 
@@ -112,7 +116,7 @@ Reglas obligatorias de la modalidad **Complementos VM (`VM`)**:
 
 Para ordenar el trabajo de metrado y evitar re-evaluar vistas repetidas del espacio Modelo, los dibujos vigentes de cada partida se concentran en el área delimitada por la capa **`_SUSTENTOS`**:
 
-1. **Estructura de recuadros:** dentro de `_SUSTENTOS` existen recuadros (`00-RECUADROS`) agrupados por capítulo (`TRABAJOS PRELIMINARES`, `SUBESTRUCTURA`, `SUPERESTRUCTURA`, `VARIOS`…). Cada recuadro lleva un objeto `TEXT` o `MTEXT` que indica la partida o partidas que contiene (un mismo recuadro puede agrupar más de una partida, p. ej. `EXCAVACION Y RELLENO PARA ESTRUCTURAS` o `LOSA DE APROXIMACION Y JUNTA`).
+1. **Estructura de recuadros (orden y contenido en 1.4.1):** dentro de `_SUSTENTOS` existen recuadros (`00-RECUADROS`) agrupados por capítulo (`TRABAJOS PRELIMINARES`, `SUBESTRUCTURA`, `SUPERESTRUCTURA`, `VARIOS`…). Cada recuadro lleva un objeto `TEXT` o `MTEXT` que indica la partida o partidas que contiene (un mismo recuadro puede agrupar más de una partida, p. ej. `EXCAVACION Y RELLENO PARA ESTRUCTURAS` o `DISPOSITIVOS DE APOYO` con su grouting).
 2. **Paso 1 obligatorio (verificar existencia en `_SUSTENTOS`):** antes de iniciar el metrado o su revisión, se comprueba si los elementos de la partida actual ya están en alguno de los recuadros de `_SUSTENTOS`:
    - **Si ya están en el recuadro:** el metrado y la revisión se trabajan **directamente** sobre los dibujos contenidos en ese recuadro. No se vuelve a verificar vigencia ni similitud contra los layouts hasta nuevo aviso.
    - **Si todavía no están:** se identifica el dibujo vigente en los layouts según la sección 3.2 y se copia al recuadro correspondiente de `_SUSTENTOS` con su rótulo `TEXT`/`MTEXT`. Una vez ubicado allí, se trabaja directo sobre ese recuadro sin repetir la verificación contra layouts.
@@ -124,7 +128,7 @@ Para ordenar el trabajo de metrado y evitar re-evaluar vistas repetidas del espa
 4. **Confinamiento espacial estricto (Excel y AutoCAD) y uso con Complementos VM:**
    - **En Excel:** solo se edita y vincula dentro del **rango de celdas de la partida** en curso (sección 3.1.1).
    - **En AutoCAD:** solo se vinculan objetos contenidos **estrictamente dentro del recuadro `MTR-FILA-*` correspondiente a la partida** en `_SUSTENTOS`. Si para metrar la partida hace falta un elemento o vista que existe en otro recuadro o lámina del plano, **no se vincula fuera del recuadro**: se trae una **copia dentro del espacio del recuadro** de la partida o se **crean elementos auxiliares** dentro de ese mismo recuadro.
-   - Cada recuadro cerrado de `00-RECUADROS` dentro de `_SUSTENTOS` delimita así el espacio de trabajo y validación de la partida, garantizando mediciones aisladas, trazables y sin ruido del resto del plano.
+   - Cada recuadro cerrado de `00-RECUADROS` dentro de `_SUSTENTOS` delimita así el espacio de trabajo y validación de la partida, garantizando mediciones aisladas, trazables y sin ruido del resto del plano. Desde el 27 de diciembre de 2026 el recuadro es un bloque `MTR-REC-A*`; si la regla necesita una polilínea cerrada como zona, se dibuja una sobre su marco.
 5. **Catálogo cerrado de estilos oficiales (`MTR-PUENTES.dwg` / `_LAYSINC`), acotación explícita obligatoria y redistribución con baja carga visual:** todo elemento adicional creado dentro del recuadro de la partida (`DIMENSION`, `MULTILEADER`, `TEXT`/`MTEXT`, `LWPOLYLINE`/`LINE`, `HATCH`, bloques de conteo `INSERT`, sobre `01_WORKING\*_MTR*.dwg`) debe distinguirse **de inmediato y sin ambigüedad** de los dibujos originales del plano, usando **exclusivamente** el catálogo oficial definido y clasificado por **Tipo × Propósito × Estilo** en **`MTR-PUENTES.dwg`** (sincronizado en cada plano de puente mediante `SPL` / `SyncPlantilla.lsp` o `SYNCMTRSTYLES`):
    - **Capas oficiales (12 capas):**
      - `00-MTR` (`ACI 4` Cian, `Continuous`, `0.25 mm`): cotas, textos y trazos medibles directos.
@@ -163,6 +167,56 @@ Antes de procesar una partida en cualquier modalidad o tipo de proceso se debe c
 |---|---|---|
 | **`Sí` (por defecto seguro)** | Revisiones incrementales o continuación de trabajo sobre archivos donde el revisor ya dio visto bueno a parte de las celdas | **Se respetan intactas** todas las celdas/ítems ya aprobados por el revisor (`Regla.Estado = Confirmada`, ítem en `GruposRevision` con `Estado = "Aprobada"` registrado por el usuario, objeto con `EstadoRevision = Aprobado`, o celda marcada como aprobada en Excel/control): **no se modifica su valor, su fórmula ni su estado/color de aprobación**. Solo las celdas aún no revisadas o pendientes (`Regla.Estado = Propuesta`, ítem en `GruposRevision` con `Estado = ""` [sin marca] o `"Observada"` [`Grave = false/true`], o celda sin revisar) pasan a actualización. Si se detecta una discrepancia importante contra el plano en una celda ya aprobada, no se sobrescribe: se registra una nota `Observación` / `Pendiente` para decisión del revisor. *(Los ajustes puramente técnicos de reparación de vínculos rotos en MLINK —como fijar `PorCriterio = false`, `Espacio = ""`, completar `Partida` vacía o migrar estados heredados— sin alterar valor, fórmula ni estado `"Aprobada"` sí pueden aplicarse avisando al usuario.)* |
 | **`No` (rehacer completo)** | Cambio de versión de planos, cambio integral de criterio o solicitud expresa de rehacer la partida desde cero | Se rehace y actualiza el **100 % del rango de la partida** contra el plano, incluyendo celdas previamente aprobadas, siempre tras confirmación explícita del usuario y respaldo verificado por hash. |
+
+#### 1.4.1 Estructura y orden de los recuadros
+
+Todo lo que sustenta un metrado va dentro del marco de la capa `_SUSTENTOS`, en cuatro grupos de izquierda a derecha con los títulos **TRABAJOS PRELIMINARES**, **SUBESTRUCTURA**, **SUPERESTRUCTURA** y **VARIOS**. Dentro de cada grupo los recuadros van de izquierda a derecha y luego hacia abajo, en el orden de las partidas de la hoja de metrados (`RES` / `M. PTE`). Para la serie de puentes el orden es:
+
+| Título | N.º | Recuadro | Partidas | Vistas que debe contener |
+| --- | --- | --- | --- | --- |
+| TRABAJOS PRELIMINARES | 1 | Trazo, topografía y replanteo | 1002.E | Planta general con el contorno, las medidas y el área |
+| SUBESTRUCTURA | 1 | Excavación y relleno para estructuras | 501.E, 502.A, 205.B | Perfil con el área de excavación y perfil con el área de relleno, por estribo |
+| | 2 | Concreto de estribos y solado | 503.C, 503.H | Planta, elevación, sección y aleros, sombreados por elemento |
+| | 3 | Acero de refuerzo de estribos | 504.A | Armaduras y despiece |
+| | 4 | Encofrado de estribos | 515.A, 515.B, 515.C | Planta, elevación, sección y aleros, sombreados por cara interior o exterior y por el NAME |
+| SUPERESTRUCTURA | 1 | Vigas metálicas (solo puentes con viga metálica) | 1003.A, 1015.A, 1016.A, 1215.A | Distribución, elevación y alas de viga, diafragmas, rigidizadores, arriostre y contraflecha |
+| | 2 | Concreto de losa y vigas | 503.A o 503.C (y 515.B si comparte vistas) | Planta de losa, sección transversal, secciones en diafragmas |
+| | 3 | Acero de refuerzo y postensado | 504.A, 1010.A | Armadura de losa, vigas y diafragmas, despiece y cables |
+| | 4 | Encofrado de losa y vigas (solo si tiene vistas propias) | 515.B | Secciones con el perímetro encofrado |
+| | 5 | Losas de aproximación | 503.C, 503.H, 504.A, 515.A | Planta y secciones de encofrado y armadura |
+| | 6 | Muro New Jersey | 503.D, 504.A, 515.A | Encofrado y armadura |
+| VARIOS | 1 | Placa informativa | 803.C | Detalle y corte |
+| | 2 | Sumidero | 1018.A (540.C) | Detalle de sumidero |
+| | 3 | Pavimento y vereda | 417.A, 423.A, 1070.A | Planta de losa y sección transversal |
+| | 4 | Junta de dilatación | 1005.A | Detalle de junta |
+| | 5 | Dispositivos de apoyo | 1004.x, 1017.A | Apoyos por estribo, neopreno y sus cortes, refuerzo en zona de apoyos |
+| | 6 | Dispositivos de control sísmico (si el puente los tiene) | 1007.A | Detalle y secciones |
+| | 7 | Barra y perno de anclaje | 1020.x, 1021.A | Detalle de perno de anclaje |
+| | 8 | Baranda metálica | 1008.A | Módulo típico, extremos, detalle y secciones |
+
+Los códigos del rótulo son los que usa la hoja de ese puente: si difieren de la tabla, manda la hoja. Un recuadro sin partida en el puente se omite y los siguientes suben. Las partidas que no se miden en un dibujo (transporte 700.x, ensayos, mitigación) no llevan recuadro.
+
+#### 1.4.2 Reglas para ordenar la zona
+
+1. **Medidas (en unidades del dibujo).** Cada recuadro es un bloque `MTR-REC-A3` a `MTR-REC-A10` de la plantilla `MTR-PUENTES.dwg`, a escala 1 y del menor tamaño donde caben sus vistas. La primera fila empieza 20 por debajo del borde superior de `_SUSTENTOS`, y los cuatro grupos empiezan cada 230 desde la derecha del marco de `_LAYSINC`.
+2. **Encabezado.** Va en los atributos del bloque: `GRUPO`, `PARTIDAS` (formato `códigos  NOMBRE`, por ejemplo `503.C / 503.H  CONCRETO DE ESTRIBOS Y SOLADO`) y `PLANOS`. Ningún dibujo entra en la franja. Los tamaños, usos y reglas están en `DIRECTIVA_PREPARACION_PRELIMINAR_METRADO.md`, sección 3.
+3. **Una vista, un recuadro.** Cada vista va en el recuadro de la partida que mide. Si dos recuadros necesitan la misma vista (por ejemplo la planta de losa para concreto y para pavimento), se copia en ambos.
+4. **Mover, no rehacer.** Lo que ya está en la zona se **mueve** para conservar su identificador (handle). Copiarlo y borrar el original, o volver a dibujarlo, rompe los vínculos VM del Excel. Solo se **copia** lo que viene del área de láminas, que no se toca.
+5. **Antes de mover** se comprueba que ninguna ventana de presentación mire la zona.
+6. **Material sin partida.** Lo que no corresponde a ninguna partida no se borra: queda dentro de `_SUSTENTOS` en un recuadro `SIN CLASIFICAR (POR DEPURAR)`, a la derecha de Varios, y se informa para su limpieza aprobada.
+7. **Verificación.** Al terminar se compara con el archivo anterior: ningún objeto perdido, mismas medidas de cotas, mismas ventanas de presentación y ningún objeto de sustento fuera de su recuadro. Luego se revisa la zona a la vista.
+
+#### 1.4.3 Color de las capas: blanco/negro, no negro fijo
+
+En los `*_MTR.dwg` ninguna capa lleva negro fijo, porque no se lee sobre fondo oscuro. Las capas en color **250** o en negro RGB **0,0,0** pasan a color **7** (blanco/negro), que se adapta al fondo.
+
+1. **Incluye** las capas de referencia externa (`XREF|capa`): con `VISRETAIN = 1` el color queda guardado en el `_MTR` y no se toca el DWG referenciado.
+2. **Objetos con negro propio.** Los objetos en color 250 o RGB 0,0,0 no siguen a la capa: pasan a **por capa**, igual que los estilos de cota con color 250. Las cotas y los hatch asociativos no se modifican en lote, porque AutoCAD los recalcula y puede cambiar su geometría; se informan.
+3. **No incluye** los grises (251 a 254 y RGB 64,64,64 del asfalto).
+4. **Ploteo.** La tabla `.ctb` asigna la pluma por número de color: antes de plotear se comprueba que las plumas 7 y 250 tengan el mismo grosor y color.
+5. **Verificación.** Se exporta a DXF el archivo corregido y una copia guardada sin cambios, y se comparan: solo deben diferir esas capas y esos objetos.
+
+Rutina: comandos `CAPAS7` (capas) y `OBJ7` (objetos) en `DEV/01_Metrados/MTR_DESPIECE/capas7.lsp`.
 
 ## 2. Parámetros del metrado
 
@@ -341,14 +395,19 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 - 2026-12-31: se agrega a la lista la directiva de vigas metálicas (`1003.A`, `1015.A`, `1016.A` y `1215.A`), con su criterio de metrado y las mejoras propuestas para la planilla.
 - 2026-12-29: los respaldos y el registro de cambios pasan a `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md` (secciones 2.1, 2.4, 3.1 y 3.5).
 - 2026-12-29: contraste de las áreas rotuladas con el dibujo (sección 3.6).
+- 2026-12-27: los recuadros de `_SUSTENTOS` pasan a bloques de tamaño fijo `MTR-REC-A3` a `MTR-REC-A10` de la plantilla `MTR-PUENTES.dwg`. Cambian 1.4, 1.4.1 y las reglas 1 y 2 de 1.4.2.
+- 2026-12-27: se agrega `DIRECTIVA_PREPARACION_PRELIMINAR_METRADO.md` y la regla 2 de 1.4.2 pasa de rótulo a encabezado con grupo, partidas y códigos de plano.
+- 2026-12-27: se agrega la sección 1.4.3: las capas en negro fijo (color 250 o RGB 0,0,0) de los `*_MTR.dwg` pasan a color 7 (blanco/negro), y los objetos con negro propio a por capa.
 - 2026-12-24: se agrega la sección 3.7, varias partidas en la misma copia.
-
 - 2026-12-24: una instrucción puesta en una sección se revisa en todas (sección 3.6).
 - 2026-12-23: estado `NO APLICA`, alcance por confirmar y búsqueda de recortes en todas las capas (sección 3.6).
 - 2026-12-23: en la sección 3.6 se agrega usar primero la geometría existente, buscándola también en capas ocultas.
 - 2026-12-23: se agrega la directiva 210.A y, en la sección 3.6, las longitudes por sección, las secciones en `ERROR` dentro de un promedio y los datos dudosos de otra partida.
 - 2026-12-23: en la sección 3.6 se agregan las observaciones pospuestas y la comparación con un archivo guía.
 - 2026-12-22: se agrega la sección 3.6 (**control por secciones con recuadros de estado**): estados `CONFORME`, `REVISAR` y `ERROR`, controles mínimos, secciones complejas y nueva medición en AutoCAD. Obligatoria en metrados con muchas secciones.
+- 2026-12-22: se agrega la directiva de 515.A, 515.B y 515.C en estribos, con la separación por cara interior o exterior y por el NAME.
+- 2026-12-22: se agrega la directiva de 503.C y 503.H en estribos, con la partición del volumen por pieza.
+- 2026-12-22: se agregan las secciones 1.4.1 y 1.4.2: **estructura y orden fijo de los recuadros de `_SUSTENTOS`** por título y partida, vistas que debe contener cada uno, medidas, rótulo con códigos, regla de mover sin rehacer (conserva los vínculos VM), recuadro `SIN CLASIFICAR (POR DEPURAR)` y verificación final.
 - 2026-12-19: se incorporan **`VMX 0.4.3` / `VMT 0.2.2`**: **ficha persistente por objeto** dentro del libro (`Objeto`, `Capa`, `Medida`, `Texto`, `Valor extraído` y columna editable **`Comentario`** vía `vmt_objeto` o `vmt_regla_poner.objetos`) visible sin tener AutoCAD abierto, y aviso automático de dibujo distinto protegiendo la caché guardada.
 - 2026-12-19: se incorporan las capacidades de **`VMX 0.4.2`**: vista consolidada **Toda la celda** (un solo listado e **Ir a objetos** de todas las sub-celdas a la vez), modo **Solo referencia** (`referencia = true`) para vincular listados de sustento en fórmulas complejas sin falsos `Difiere`, soporte de sub-celdas en fórmulas que combinan números y referencias (`=18.89-0.05*2+2*C405`, `=ROUNDUP((18.89-2*0.05)/K408,0)-1`), notas sin `Sub = 0` fantasma y huellas estables en bloques repetidos.
 - 2026-12-19: se refuerza la metodología de metrado con **Complementos VM**: (a) **creación de objetos de apoyo en `00-MTR` (`_LAYSINC`)** dentro de `_SUSTENTOS` para toda celda que requiera un dato del DWG sin objeto/cota directa (incluyendo supuestos para validación y corrección visual de criterio en AutoCAD); y (b) **revisión y notas estrictamente independientes celda por celda**, sin agrupar varias celdas bajo una sola nota representativa, vinculando cada celda exacta al objeto exacto del problema.
@@ -357,7 +416,6 @@ Para alcantarillas lo hace `PrepMetradoAlc` (`PMAMETRADO` y `PMACONTROL`). Para 
 - 2026-12-19: se incorporan las mejoras de `VMT 0.2.1` / `VMX 0.3.1` (puerto `:7794` para AutoCAD 2024, paso automático de foco Excel↔AutoCAD, *Seleccionar al ir* con pinzamientos, *Insertar en la celda* `Ctrl+Enter` y `=` automático) y las reglas de vinculación limpia: **solo vincular celdas/sub-celdas que almacenan datos directos de objetos del plano** y usar `Propiedad = Medicion` en cotas con texto sobreescrito (`H/2`, `var.`).
 - 2026-12-18: se agrega la sección 1.4 (**Zona de sustentos `_SUSTENTOS` y estilos `_LAYSINC`**): verificación previa de existencia en recuadros `_SUSTENTOS`, trabajo directo sobre el recuadro sin re-validar layouts una vez ubicado, reporte de saturación previo a limpieza, uso de recuadros como `Zona` VM y estilos oficiales de anotación (`Standard`, `DIM-STL-MTR`, `DIM-STL-MTR-HL`, `MLE-STL-MTR`).
 - 2026-12-18: se agrega el parámetro obligatorio **Modalidad de metrado** (`Tradicional` vs `Complementos VM`) en las secciones 1.3, 2.1, 3.1 y 3.5, integrando el flujo de `VinculosMetrado` (`VMT`, AutoCAD/Civil 3D) y `VinculosMetradoExcel` (`VMX`, Excel) en vivo por MCP y en lote por archivos `.vmt.json`/`.vmx.json`.
-
 - 2026-12-12: se agrega el sombreado por estado a nivel de partida en la hoja `RES` (`A:E`) y en la fila de código y nombre de la partida en `M. PTE xx` (prioridad: rojo > amarillo > naranja > azul > verde confirmado; partidas no procesadas sin color).
 - 2026-12-12: se refina la clasificación de colores en modo actualización a 5 categorías: azul claro (dato directo del plano), verde tenue (fila nueva insertada), naranja tenue (calculado/supuesto o conflicto resuelto por criterio), amarillo (sin verificar) y rojo tenue (alerta/código sobrante o contradicción fuerte).
 - 2026-12-12: se agrega la sección 3.1.1: solo se trabaja dentro del rango de celdas de la partida y el resumen de metrados del archivo sirve como contexto complementario.

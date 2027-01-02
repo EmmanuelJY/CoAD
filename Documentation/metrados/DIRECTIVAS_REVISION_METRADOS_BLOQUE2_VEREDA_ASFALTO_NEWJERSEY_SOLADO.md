@@ -40,9 +40,10 @@ El modo (`REV` revisión o `ACT` actualización), la modalidad (`Tradicional` o 
 
 ### 2.4 503.H Solado f'c=100 kg/cm² (`m³`, `P0503-07`)
 - **Dónde se busca:**
-  - **Subestructuras (`1002`):** recuadro `CONCRETO DE ESTRIBOS Y SOLADO` en `_SUSTENTOS` y láminas `ENCOFRADO ESTRIBO IZQUIERDO / DERECHO` (`03`/`05`) — área de zapata (con sobreancho de solado si aplica) × espesor `0.10 m`.
+  - **Subestructuras (`1002`):** recuadro `CONCRETO DE ESTRIBOS Y SOLADO` en `_SUSTENTOS` y láminas `ENCOFRADO ESTRIBO IZQUIERDO / DERECHO` (`03`/`05`) — área de zapata (con sobreancho de solado si aplica) × espesor `0.10 m`. Detalle en `DIRECTIVAS_REVISION_METRADOS_503C_503H_CONCRETO_ESTRIBOS_SOLADO.md`.
   - **Losas de aproximación (`1003.03`):** recuadro `LOSAS DE APROXIMACIÓN` en `_SUSTENTOS` y lámina `LOSA DE APROXIMACION` — `Ancho × Largo × 0.10 m × 2 estribos` (nota `Solado e= 10.0 cm`).
 - **Integridad de subtotales:** auditar que los subtotales de Estribo Izquierdo y Estribo Derecho sumen **exclusivamente sus propias filas** y que el `TOTAL` no use `=SUM(...)/2` sobre rangos mal cerrados ni `=PRODUCT(...)` en cabeceras de subtotal (error corregido en P08 filas `679`/`682`/`685`).
+- **Criterio:** se verifica el espesor (`0.10 m`) y las dimensiones en planta de cada zapata y losa de aproximación.
 
 ## Historial
 - **2027-01-02 (v2.0):** Actualización integral a modalidad **MLINK `0.8.4`**, `_SUSTENTOS`, catálogo `MTR-PUENTES.dwg`, `Respetar aprobados`, `90_ARCHIVE`/`CHANGELOG.xlsx`; incorporación de vinculación directa de `HATCH` en `1070.A`, criterio de arcos interior/exterior en puentes curvos, alerta de totales fijos en `503.D` NJ y control de subtotales en `503.H`.
