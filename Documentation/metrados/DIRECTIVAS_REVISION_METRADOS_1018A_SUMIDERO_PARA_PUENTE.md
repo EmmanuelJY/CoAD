@@ -30,10 +30,7 @@ Parámetros de esta partida:
 ### 1.1 Forma de trabajo
 
 - Los cambios se hacen sobre el mismo Excel del puente, que el usuario abre para revisar.
-- Antes de editar se crea un respaldo idéntico con sufijo `_RESPALDO_NN`, por ejemplo `1000 Puente 02__RESPALDO_01.xlsx`.
-  - Los respaldos de cada revisión van en una carpeta con prefijo "_" dentro de la carpeta de los Excel. Para esta partida: `_RESPALDO_antes_revision_sumidero_1018A_20261212`.
-  - El número sube con cada respaldo nuevo del mismo archivo. Nunca se sobrescribe un respaldo.
-  - Antes de editar se comprueba por hash que el respaldo sea idéntico.
+- Antes de editar se crea un respaldo idéntico en `90_ARCHIVE\YYYY-MM-DD_<motivo>\` verificado por hash SHA-256 (`DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`), sin sobrescribir respaldos existentes, y se registra el cambio en `CHANGELOG.xlsx` y `CONTROL_METRADOS.xlsx`. Se aplica siempre **`Respetar aprobados`** (`Sí` por defecto seguro) y modalidad **Complementos VM / MLINK `0.8.4`** sobre `_SUSTENTOS` (`MTR-PUENTES.dwg`).
 - El Excel se edita con Excel (COM), no con openpyxl, para no perder validaciones ni formatos.
 - Los DWG no se abren ni se modifican. Se trabaja sobre copias con AutoCAD Core Console (accoreconsole).
 
@@ -59,7 +56,7 @@ Cada proyecto puede fijar reglas propias. Se definen antes de empezar y mandan s
 ### 1.4 Primer paso: la partida y sus elementos están completos
 
 - Se revisa que la partida esté en el Excel con el código correcto. Si los planos muestran el elemento y el Excel lo tiene con otro código, se marca en amarillo y se avisa. El código no se cambia sin el visto bueno del usuario, porque cambia el resumen.
-- Si el plano tiene un elemento que el Excel no tiene, se inserta la fila en el grupo más probable, o al final de la sección más general. Toda la fila insertada va en rojo tenue con un comentario.
+- Si el plano tiene un elemento que el Excel no tiene, se inserta la fila en el grupo más probable, o al final de la sección más general. Toda la fila insertada va en **verde tenue** `RGB(226,239,218)` con su nota/comentario.
 
 ### 1.5 Colores
 
@@ -135,6 +132,7 @@ El sumidero es un tubo vertical que atraviesa la losa del tablero junto a la ver
 
 ## Historial
 
+- 2027-01-02: armonización con `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md` (`90_ARCHIVE\` + `CHANGELOG.xlsx`), modalidad MLINK `0.8.4`, `_SUSTENTOS`, `Respetar aprobados` y corrección de color de fila insertada en §1.4 (verde tenue `RGB(226,239,218)`).
 - 2026-12-12: se adopta la clasificación de 5 colores en modo actualización (azul directo, verde fila insertada, naranja calculado/supuesto, amarillo sin verificar y rojo alerta/sobrante).
 - 2026-12-12: se define el tipo de proceso. Esta partida es de actualización: se reemplaza con lo que da el plano y esos valores van en azul (P04 y P07). Lo que queda sin actualizar va en amarillo (ninguno por ahora). P11, sin símbolos, se calculó con @5.0 m y el largo del tablero (3). Los puentes con una sola fila dibujada (P05 = 2, P06 = 4, P09 = 5, P10 = 3) se actualizaron con lo dibujado y van en azul. La lista de parámetros pasa a `DIRECTIVAS_GENERALES_METRADOS.md`.
 - 2026-12-12: versión inicial, copiada de las directivas de la partida 504.A, con solo las reglas generales, más las reglas propias de los sumideros. Creada con la revisión de una serie de 12 puentes.

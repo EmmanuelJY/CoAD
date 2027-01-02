@@ -71,12 +71,13 @@ Se aplica la paleta estándar de 5 colores de `DIRECTIVAS_GENERALES_METRADOS.md`
 
 ## 4. Verificaciones obligatorias antes de cerrar
 
-1. Respaldo previo verificado por hash SHA-256 en carpeta `_RESPALDO_antes_1002E_<fecha>`.
-2. Ediciones estrictamente dentro del rango de `1002.E` (fila de título hasta fila `TOTAL`).
+1. Respaldo previo verificado por hash SHA-256 en `90_ARCHIVE\YYYY-MM-DD_<motivo>\` (`DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md`).
+2. Ediciones estrictamente dentro del rango de `1002.E` (fila de título hasta fila `TOTAL`), respetando `Respetar aprobados` (§1.5 de la directiva general) y el confinamiento en el recuadro `1002.E` de `_SUSTENTOS` (estilos `MTR-PUENTES.dwg` y vínculos MLINK `0.8.4` con `PorCriterio = false`, `Espacio = ""`).
 3. Recálculo completo (`CalculateFullRebuild`), cero errores de fórmula (`#REF!`, `#NAME?`, `#VALUE!`) y enlace correcto con `RES. PTE`.
-4. Actualización de `AVANCE` y `LOG` en `CONTROL_METRADOS.xlsx`.
+4. Actualización de `CHANGELOG.xlsx` (`CHANGES`, `FILES`, `PENDING`) y de `AVANCE` en `CONTROL_METRADOS.xlsx`.
 
 ## Historial
 
+- **2027-01-02 (v1.2):** Armonización con `DIRECTIVA_ORGANIZACION_ARCHIVOS_METRADO.md` (`90_ARCHIVE\` + `CHANGELOG.xlsx`), modalidad MLINK `0.8.4`, `_SUSTENTOS` / `MTR-PUENTES.dwg` y `Respetar aprobados`.
 - **2026-12-16 (v1.1):** Incorporación explícita del **Criterio 1 General** (trayectoria por el eje desde borde exterior de losa de aproximación de ingreso hasta borde exterior de salida; medición diferenciada de `Ancho inicial` y `Ancho final` en zapatas de estribos para puentes **rectos/sesgados** vs **curvos**).
 - **2026-12-16 (v1.0):** Creación de la directiva específica para `1002.E TRAZO, TOPOGRAFIA Y REPLANTEO DE PUENTES (m²)`.
