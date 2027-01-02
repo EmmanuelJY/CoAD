@@ -971,26 +971,42 @@ namespace VinculosMetradoExcel
             bIr.Margin = new Thickness(0);
             DockPanel.SetDock(bIr, Dock.Right);
             cab.Children.Add(bIr);
-            // 0.9.2: una sola fila: celda, estado (con su ícono, sin relleno) y valor; así queda más espacio para las notas
-            var tit = new StackPanel { Orientation = Orientation.Horizontal };
-            tit.Children.Add(NotaUi.Texto(it.Etiqueta, compacta ? 17 : 19, "Texto", FontWeights.SemiBold));
+            // 0.9.3: una sola fila con celda, estado, valor y elemento; encima, rótulos pequeños (se ocultan en ⋯ Grupos › Mostrar rótulos)
+            bool rot = Vmx.Pref.RevisionRotulos;
+            var fila = new Grid();
+            for (int c = 0; c < 3; c++) fila.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            fila.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            fila.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            void Poner(UIElement el, int fil, int col) { Grid.SetRow(el, fil); Grid.SetColumn(el, col); fila.Children.Add(el); }
+            var sep = compacta ? 12.0 : 16.0;
+            string[] rotulos = { "CELDA", "ESTADO", "VALOR", "ELEMENTO" };
+            if (rot)
+                for (int c = 0; c < 4; c++)
+                {
+                    var tr = NotaUi.Texto(rotulos[c], 9.5, "Apagado");
+                    tr.Margin = new Thickness(c == 0 ? 0 : sep, 0, 0, 1);
+                    tr.TextWrapping = TextWrapping.NoWrap;
+                    Poner(tr, 0, c);
+                }
+            var tCel = NotaUi.Texto(it.Etiqueta, compacta ? 17 : 19, "Texto", FontWeights.SemiBold);
+            tCel.VerticalAlignment = VerticalAlignment.Center; tCel.TextWrapping = TextWrapping.NoWrap;
+            Poner(tCel, 1, 0);
             var colEst = NotaUi.Pincel(EstadoCelda.HexFuerte(vis));
             var chipSp = new StackPanel { Orientation = Orientation.Horizontal };
             chipSp.Children.Add(IconoEstado.Crear(vis, 11));
-            chipSp.Children.Add(new TextBlock { Text = "  " + vis, Foreground = colEst, FontWeight = FontWeights.SemiBold, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
+            chipSp.Children.Add(new TextBlock { Text = "  " + (vis == EstadoCelda.Error ? "Error" : vis), Foreground = colEst, FontWeight = FontWeights.SemiBold, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
             var marcada = it.Fecha.HasValue && it.Estado.Length > 0 ? "\nMarcada: " + NotaUi.Fecha(it.Fecha.Value) + (it.Autor.Length > 0 ? " · " + it.Autor : "") : "";
-            tit.Children.Add(new Border
+            Poner(new Border
             {
-                CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 10, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 10, 2), Margin = new Thickness(sep, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
                 BorderBrush = colEst, BorderThickness = new Thickness(1.2), ToolTip = Explicacion(vis) + marcada, Child = chipSp,
-            });
+            }, 1, 1);
             var tVal = NotaUi.Texto(it.ValorTexto.Length == 0 ? "vacía" : RevisionCeldas.ParaMostrar(it.ValorTexto), compacta ? 14 : 15, it.ValorTexto.Length == 0 ? "Apagado" : "Texto", FontWeights.SemiBold);
-            tVal.VerticalAlignment = VerticalAlignment.Center; tVal.Margin = new Thickness(14, 0, 0, 0); tVal.ToolTip = "Valor de la celda";
-            tVal.TextWrapping = TextWrapping.NoWrap; tVal.TextTrimming = TextTrimming.CharacterEllipsis;
-            tit.Children.Add(tVal);
-            cab.Children.Add(tit);
-            sp.Children.Add(cab);
-            // segunda línea, pequeña: columna · elemento, objetos de AutoCAD y otros grupos
+            tVal.VerticalAlignment = VerticalAlignment.Center; tVal.Margin = new Thickness(sep, 0, 0, 0); tVal.ToolTip = "Valor de la celda";
+            tVal.TextWrapping = TextWrapping.NoWrap; tVal.MaxWidth = compacta ? 110 : 160; tVal.TextTrimming = TextTrimming.CharacterEllipsis;
+            Poner(tVal, 1, 2);
+            // elemento: columna · elemento (y, en la completa, objetos y otros grupos); se corta con «…» y se ve entero en el tooltip
             var partes = new List<string> { it.Columna, it.Elemento };
             if (!compacta)
             {
@@ -999,10 +1015,14 @@ namespace VinculosMetradoExcel
                 var otros = lv.Internos.GruposRevision.Where(g => g != grupo && g.Items.Any(x => string.Equals(x.Id, it.Id, StringComparison.OrdinalIgnoreCase))).Select(g => g.Nombre).ToList();
                 if (otros.Count > 0) partes.Add("también en " + string.Join(", ", otros));
             }
-            var sub = NotaUi.Texto(string.Join(" · ", partes.Where(x => !string.IsNullOrWhiteSpace(x))), 12, "Texto2");
-            sub.Margin = new Thickness(0, 3, 0, 0);
-            sub.TextWrapping = TextWrapping.NoWrap; sub.TextTrimming = TextTrimming.CharacterEllipsis; sub.ToolTip = sub.Text;
-            if (sub.Text.Length > 0) sp.Children.Add(sub);
+            var txtEl = string.Join(" · ", partes.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var tEl = NotaUi.Texto(txtEl.Length == 0 ? "—" : txtEl, compacta ? 12 : 12.5, "Texto2");
+            tEl.VerticalAlignment = VerticalAlignment.Center; tEl.Margin = new Thickness(sep, 0, 8, 0);
+            tEl.TextWrapping = TextWrapping.NoWrap; tEl.TextTrimming = TextTrimming.CharacterEllipsis; tEl.ToolTip = txtEl.Length == 0 ? null : txtEl;
+            Poner(tEl, 1, 3);
+            bIr.VerticalAlignment = VerticalAlignment.Bottom;
+            cab.Children.Add(fila);
+            sp.Children.Add(cab);
 
             sp.Children.Add(NotaUi.Separador(8, 6));
             sp.Children.Add(BotonesEstado(it));
@@ -1577,6 +1597,10 @@ namespace VinculosMetradoExcel
                 m.Items.Add(mi);
             }
             bool hay = grupo != null;
+            var miRot = new MenuItem { Header = "Mostrar rótulos de la celda", IsCheckable = true, IsChecked = Vmx.Pref.RevisionRotulos, ToolTip = "Rótulos pequeños CELDA · ESTADO · VALOR · ELEMENTO encima de la fila de la celda elegida" };
+            miRot.Click += (s, e) => { Vmx.Pref.RevisionRotulos = miRot.IsChecked; Vmx.Pref.Guardar(); Detalle(); };
+            m.Items.Add(miRot);
+            m.Items.Add(new Separator());
             Item("Nuevo grupo desde la partida activa", "Toma las celdas de medida de la partida donde está la celda activa de Excel (sin las fórmulas que solo usan otras celdas)", () => _ = CrearDesdePartida());
             Item("Agregar las celdas seleccionadas en Excel", "Agrega al grupo actual las celdas seleccionadas (o crea un grupo si no hay)", () => _ = AgregarDesdeSeleccion());
             Item("Nuevo grupo vacío…", "Crea un grupo sin celdas", () => _ = CrearGrupoVacio());

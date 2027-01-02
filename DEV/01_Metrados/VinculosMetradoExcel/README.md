@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.9.2: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.9.3: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.9.3:** en la ventana Revisión (compacta y completa), la celda, su estado, su valor y su elemento (columna · elemento; en la completa también objetos y otros grupos) comparten una sola fila, con rótulos pequeños encima (CELDA · ESTADO · VALOR · ELEMENTO). El elemento se corta con «…» y se ve entero en el tooltip. Los rótulos se ocultan en **⋯ Grupos › Mostrar rótulos de la celda** (activados por defecto).
 
 > **0.9.2:** la lista de estados del panel sale para **cualquier celda**: si no está en ningún grupo muestra «Sin estado» (antes «Sin revisión») y, al elegir otro estado, la celda se agrega al grupo con el código de su partida (se crea si no existe). En la ventana Revisión, la celda, su estado y su valor van en **una sola fila** (columna, elemento, objetos y otros grupos en una línea pequeña debajo; la fecha de marca en el tooltip del estado) para dar más espacio a las notas. Íconos de estado con la fuente de íconos de Windows (Segoe Fluent Icons / MDL2) en botones, lista, contadores y panel, y sin el doble check en Aprobada.
 
@@ -322,6 +324,8 @@ Las herramientas del metrado por partidas no escriben en las celdas (la única q
 
 ## Pruebas
 
+**0.9.3**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: fila única con rótulos en completa y compacta.
+
 **0.9.2**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: cabecera en una fila, botones con íconos nuevos sin doble check, íconos en lista, contadores y panel. La lista del panel en una celda sin grupo no se probó en pantalla (no se pudo elegir esa celda en segundo plano).
 
 **0.9.1**, 2027-01-02: núcleo 237/237; `Probar-Revision.ps1` 21/21; en pantalla: botones sin relleno en 4×2, marcar Sin estado deja la celda sin color, con su contador y la lista del panel en «Sin estado».
@@ -440,6 +444,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.9.3 | 2027-01-02 | Fila de la celda con elemento y rótulos ocultables. |
 | 0.9.2 | 2027-01-02 | Lista de estados del panel para toda celda; cabecera de celda en una fila; íconos de Windows. |
 | 0.9.1 | 2027-01-02 | Estado «Sin estado»; botones de estado sin relleno. |
 | 0.9.0 | 2027-01-02 | Pendiente elegible; estado del panel en una lista en la línea de la celda; botones de estado rellenos y compactos. |

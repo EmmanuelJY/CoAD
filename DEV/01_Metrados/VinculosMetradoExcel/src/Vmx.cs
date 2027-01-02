@@ -47,6 +47,8 @@ namespace VinculosMetradoExcel
         public bool AvanzarAlMarcar { get; set; } = true;
         /// <summary>Ventana Revisión en vista compacta (una celda a la vez).</summary>
         public bool RevisionCompacta { get; set; }
+        /// <summary>Revisión celdas: rótulos pequeños (CELDA · ESTADO · VALOR · ELEMENTO) encima de la fila de la celda.</summary>
+        public bool RevisionRotulos { get; set; } = true;
         /// <summary>Revisión celdas: al dejar una celda Aprobada o No aplica, dar por resueltas también sus notas.</summary>
         public bool ResolverNotasAlAprobar { get; set; } = true;
         /// <summary>Revisión celdas: orden de la lista (MotorRevision.Ordenes) y si va al revés.</summary>
@@ -104,7 +106,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.9.2";
+        public const string Version = "0.9.3";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
