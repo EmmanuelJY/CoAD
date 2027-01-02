@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AppVersion="1.0.0" Name="MediaRibbon"
+    Description="Controla desde la cinta la musica que suena en Windows (YouTube Music y otros)"
+    Author="Uso personal" ProductCode="{3E7A5C12-94B8-4D0F-A6E3-7C21D8F05B94}" UpgradeCode="{6A9D21F7-50CE-4B83-B1D4-E82F3790A65C}"
+    ProductType="Application" AutodeskProduct="AutoCAD">
+  <CompanyDetails Name="Uso personal" />
+  <Components Description="AutoCAD y Civil 3D 2026">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="MediaRibbon" Version="1.0.0" ModuleName="./Contents/2026/MediaRibbon.dll" AppDescription="Musica en la cinta" LoadOnAutoCADStartup="True" LoadOnAppearance="True" />
+  </Components>
+  <Components Description="AutoCAD y Civil 3D 2027">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R26.0" SeriesMax="R26.0" />
+    <ComponentEntry AppName="MediaRibbon" Version="1.0.0" ModuleName="./Contents/2027/MediaRibbon.dll" AppDescription="Musica en la cinta" LoadOnAutoCADStartup="True" LoadOnAppearance="True" />
+  </Components>
+</ApplicationPackage>

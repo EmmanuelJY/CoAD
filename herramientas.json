@@ -1161,6 +1161,79 @@
       "docs": []
     },
     {
+      "id": "MediaRibbon",
+      "tipo": "plugin-net",
+      "ruta": "DEV/07_Productividad/MediaRibbon",
+      "version": "1.0.0",
+      "estado": "beta",
+      "prefijo": "MEDIA",
+      "comandos": [
+        "MEDIA",
+        "MEDIAOPEN",
+        "MEDIAPLAY",
+        "MEDIANEXT",
+        "MEDIAPREV",
+        "MEDIASRC",
+        "MEDIADIAG",
+        "MEDIAHELP"
+      ],
+      "proposito": "Controla desde la cinta la musica que suena en Windows (YouTube Music en el navegador y otros programas).",
+      "archivos": [
+        "src/MediaRibbon/Plugin.cs",
+        "src/MediaRibbon/MiniPlayer.cs",
+        "src/MediaRibbon/Bridge.cs",
+        "src/MediaBridge/WindowsMedia.cs"
+      ],
+      "requiere": [
+        "Windows 10 1809 o posterior"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-30, AutoCAD 2027 con YouTube Music en Brave; 2026 sin probar",
+      "docs": [],
+      "area": "07_Productividad"
+    },
+    {
+      "id": "PanelSpotify",
+      "tipo": "plugin-net",
+      "ruta": "DEV/07_Productividad/PanelSpotify",
+      "version": "1.1.0",
+      "estado": "beta",
+      "prefijo": "SPOTIFY",
+      "comandos": [
+        "SPOTIFY",
+        "SPOTIFYPLAY",
+        "SPOTIFYSIG",
+        "SPOTIFYANT",
+        "SPOTIFYSALIR",
+        "SPOTIFYAYUDA"
+      ],
+      "proposito": "Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola.",
+      "archivos": [
+        "src/PanelSpotify/Plugin.cs",
+        "src/PanelSpotify/MiniPlayer.cs",
+        "src/PanelSpotify/PlayerControl.cs",
+        "src/PanelSpotify/SpotifyAuth.cs",
+        "src/PanelSpotify/web/app.js",
+        "installer/Installer.cs"
+      ],
+      "requiere": [
+        "Spotify Premium",
+        "WebView2 Runtime"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-29, AutoCAD 2027; 2026 sin probar",
+      "docs": [],
+      "area": "07_Productividad"
+    },
+    {
       "id": "AutoCAD-MCP",
       "tipo": "plugin-net",
       "ruta": "DEV/08_IA/AutoCAD-MCP",

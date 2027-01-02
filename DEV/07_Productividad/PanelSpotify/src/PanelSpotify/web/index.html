@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://sdk.scdn.co; object-src 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width">
+<title>Spotify</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<section id="setup" class="gate" hidden>
+  <h1>Prepara tu cuenta</h1>
+  <p>Spotify pide que cada persona registre su propia app gratuita. Solo se hace una vez.</p>
+  <ol>
+    <li>Abre el panel de desarrolladores e inicia sesión con tu cuenta Premium.
+      <button class="link" id="openDash" type="button">Abrir panel de Spotify</button></li>
+    <li>Pulsa <b>Create app</b>, ponle cualquier nombre y descripción, y en <b>Redirect URIs</b> pega esta dirección:
+      <span class="copyrow"><code id="redirect"></code><button class="link" id="copyRedirect" type="button">Copiar</button></span></li>
+    <li>Marca <b>Web API</b> y <b>Web Playback SDK</b>, y guarda.</li>
+    <li>Copia el <b>Client ID</b> y pégalo aquí. No hace falta el Client Secret.</li>
+  </ol>
+  <form id="clientForm">
+    <label for="clientId">Client ID</label>
+    <input id="clientId" autocomplete="off" spellcheck="false" maxlength="64">
+    <p class="err" id="setupErr" role="alert"></p>
+    <button class="primary">Guardar y continuar</button>
+  </form>
+</section>
+
+<section id="login" class="gate" hidden>
+  <h1>Conecta tu cuenta</h1>
+  <p id="loginText">Se abrirá tu navegador para que inicies sesión en Spotify. El plugin nunca ve tu contraseña.</p>
+  <p class="err" id="loginErr" role="alert"></p>
+  <button class="primary" id="loginBtn" type="button">Conectar con Spotify</button>
+  <button class="link" id="changeId" type="button">Cambiar Client ID</button>
+</section>
+
+<main id="app" hidden>
+  <nav aria-label="Secciones">
+    <button data-tab="library" type="button">Biblioteca</button>
+    <button data-tab="search" type="button">Buscar</button>
+    <button data-tab="queue" type="button">Cola</button>
+    <button id="logout" class="icon" type="button" title="Cerrar sesión" aria-label="Cerrar sesión"></button>
+  </nav>
+  <div id="searchBar" hidden>
+    <input id="q" type="search" placeholder="Canción, artista o lista" aria-label="Buscar en Spotify" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="chips" role="group" aria-label="Tipo de contenido"></div>
+  <header id="viewHead" hidden>
+    <button id="back" class="icon" type="button" title="Volver" aria-label="Volver"></button>
+    <h2 id="viewTitle"></h2>
+    <button id="playAll" class="primary small" type="button">Reproducir</button>
+  </header>
+  <div id="list" tabindex="-1"></div>
+  <p id="notice" role="status" hidden><span></span><button class="link" type="button" hidden></button></p>
+  <footer id="player">
+    <div class="now">
+      <button id="cover" type="button" title="Abrir en Spotify" aria-label="Abrir la canción en Spotify"></button>
+      <div class="meta"><strong id="title">Nada en reproducción</strong><span id="artist">Elige una canción de tu biblioteca</span></div>
+      <button id="like" class="icon" type="button" aria-pressed="false"></button>
+    </div>
+    <div class="seek">
+      <span id="pos">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición de la canción">
+      <span id="dur">0:00</span>
+    </div>
+    <div class="controls">
+      <button id="shuffle" class="icon" type="button" title="Aleatorio" aria-label="Aleatorio" aria-pressed="false"></button>
+      <button id="prev" class="icon" type="button" title="Anterior" aria-label="Anterior"></button>
+      <button id="toggle" class="play" type="button" title="Reproducir" aria-label="Reproducir"></button>
+      <button id="next" class="icon" type="button" title="Siguiente" aria-label="Siguiente"></button>
+      <button id="repeat" class="icon" type="button" title="Repetir" aria-label="Repetir"></button>
+      <label class="vol"><span id="volIcon"></span><input id="volume" type="range" min="0" max="100" value="60" aria-label="Volumen"></label>
+    </div>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
