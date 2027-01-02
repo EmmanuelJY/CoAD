@@ -13,7 +13,8 @@ try {
 
     # Registro: HKCU\Software\Microsoft\Office\16.0\Excel\Options -> OPEN, OPEN1, OPEN2...
     $clave = 'HKCU:\Software\Microsoft\Office\16.0\Excel\Options'
-    New-Item -Force -Path $clave -ErrorAction SilentlyContinue | Out-Null
+    # con -Force sobre una clave que ya existe se borrarian las opciones de Excel del usuario
+    if (-not (Test-Path $clave)) { New-Item -Force -Path $clave | Out-Null }
     $props = (Get-ItemProperty $clave).PSObject.Properties | Where-Object { $_.Name -match '^OPEN\d*$' }
     $ya = $props | Where-Object { "$($_.Value)" -like '*VinculosMetradoExcel.xll*' }
     if (-not $ya) {
@@ -23,7 +24,7 @@ try {
         New-ItemProperty -Path $clave -Name $nombre -Value "/R `"$dest`"" -PropertyType String -Force | Out-Null
     }
     Write-Host "Instalado en: $dest" -ForegroundColor Green
-    Write-Host 'Abre Excel: aparece la pestana "Metrados". Necesita el runtime de escritorio de .NET 8 (x64) y Excel de 64 bits.'
+    Write-Host 'Abre Excel: aparece la pestana "MLINK". Necesita el runtime de escritorio de .NET 8 (x64) y Excel de 64 bits.'
     Write-Host 'Para medir en el dibujo instala tambien el conector de VinculosMetrado en AutoCAD / Civil 3D.'
 }
 catch { Write-Host "`nERROR: $($_.Exception.Message)" -ForegroundColor Red }

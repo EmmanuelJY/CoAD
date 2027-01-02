@@ -18,23 +18,30 @@ namespace VinculosMetradoExcel
 <customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='AlCargar'>
   <ribbon>
     <tabs>
-      <tab id='vmxTab' label='Metrados'>
-        <group id='vmxVinculos' label='Vínculos con AutoCAD'>
-          <toggleButton id='panel' label='Panel VMT' size='large' getImage='Imagen' getPressed='Presionado' onAction='Alternar' screentip='Panel de vínculos' supertip='Muestra la celda, sus objetos en AutoCAD, la regla, la fórmula con asistencia, la nota y el avance de la partida.'/>
-          <button id='analizar' label='Analizar hoja' size='large' getImage='Imagen' onAction='Accion' screentip='Analizar hoja' supertip='Detecta las partidas y las columnas de medida de la hoja activa.'/>
-          <separator id='s1'/>
-          <button id='conectar' label='Conectar AutoCAD' getImage='Imagen' onAction='Accion' supertip='Busca AutoCAD o Civil 3D con el conector de VinculosMetrado y se conecta.'/>
-          <button id='proponer' label='Proponer partida' getImage='Imagen' onAction='Accion' supertip='Propone reglas por criterio para las celdas sin regla de la partida actual.'/>
-          <button id='medir' label='Medir partida' getImage='Imagen' onAction='Accion' supertip='Mide en el dibujo las celdas con regla de la partida actual.'/>
-          <button id='medirTodo' label='Medir hoja' getImage='Imagen' onAction='Accion' supertip='Mide todas las celdas con regla de la hoja.'/>
-          <button id='escribir' label='Escribir confirmadas' getImage='Imagen' onAction='Accion' supertip='Escribe en las celdas el valor medido de las reglas confirmadas de la partida (con respaldo del archivo).'/>
-          <button id='informe' label='Informe CSV' getImage='Imagen' onAction='Accion' supertip='Guarda junto al libro un CSV con cada celda, su regla, el valor medido y el estado.'/>
+      <tab id='vmxTab' label='MLINK'>
+        <group id='vmxLibro' label='Libro'>
+          <toggleButton id='panel' label='Panel MLINK' size='large' getImage='Imagen' getPressed='Presionado' onAction='Alternar' screentip='Panel MLINK' supertip='La celda activa con sus objetos en AutoCAD (Multi-DWG), la fórmula con asistencia, sus notas, las celdas por revisar y el índice de partidas.'/>
+          <button id='revision' label='Revisión' size='large' getImage='Imagen' onAction='Accion' screentip='Revisión de celdas' supertip='Revisa celda por celda, por grupos (una partida o varias): estados Pendiente, Por verificar, Observada, Corregida, Aprobada y No aplica, con su color en Excel y notas por celda.'/>
+          <button id='analizar' label='Analizar hoja' getImage='Imagen' onAction='Accion' screentip='Analizar hoja' supertip='Detecta las partidas y las columnas de medida de la hoja activa.'/>
+          <button id='definirPartida' label='Rangos de partida' getImage='Imagen' onAction='Accion' screentip='Rangos de partida' supertip='Las partidas detectadas en la hoja: revisa y corrige sus filas y columnas de medida, o define una partida propia desde tu selección.'/>
+          <button id='perfiles' label='Perfiles de planilla' getImage='Imagen' onAction='Accion' supertip='Elige o crea perfiles reutilizables de reconocimiento para distintos estilos de planilla.'/>
         </group>
-        <group id='vmxNavegar' label='Navegar'>
-          <button id='ir' label='Ir a objetos' size='large' getImage='Imagen' onAction='Accion' supertip='Selecciona y encuadra en AutoCAD los objetos fuente de la celda activa.'/>
+        <group id='vmxCad' label='AutoCAD'>
+          <button id='ir' label='Ir a objetos' size='large' getImage='Imagen' onAction='Accion' supertip='Selecciona y encuadra en AutoCAD los objetos fuente de la celda activa (avisa si están ocultos y soporta Multi-DWG).'/>
           <button id='celdasCad' label='Celdas de la selección' size='large' getImage='Imagen' onAction='Accion' supertip='Toma lo seleccionado en AutoCAD y salta a la celda que lo usa.'/>
           <button id='procesar' label='Procesar objetos' size='large' getImage='Imagen' onAction='Accion' screentip='Procesar objetos vinculados' supertip='Ventana aparte con los objetos de la celda: los lleva a una unidad común, los concatena con + u otro signo, ajusta el formato y los inserta en el editor de fórmula. Espacio activa o desactiva, Enter inserta.'/>
-          <button id='revision' label='Revisión celdas' size='large' getImage='Imagen' onAction='Accion' screentip='Seguimiento de revisión por grupos' supertip='Ventana independiente para revisar celda por celda agrupadas por partida (p. ej. 504.A), marcar estados con la paleta de colores de Excel y dejar comentarios sin necesitar AutoCAD.'/>
+          <button id='conectar' label='Conectar' getImage='Imagen' onAction='Accion' supertip='Busca AutoCAD o Civil 3D con el conector MLINK y se conecta.'/>
+          <menu id='mMedir' label='Medir' getImage='Imagen' itemSize='normal' supertip='Medir en el dibujo las celdas con objetos e informe CSV.'>
+            <button id='medir' label='Medir partida' getImage='Imagen' onAction='Accion' supertip='Mide en el dibujo las celdas con objetos de la partida actual (Multi-DWG).'/>
+            <button id='medirTodo' label='Medir hoja' getImage='Imagen' onAction='Accion' supertip='Mide todas las celdas con objetos de la hoja.'/>
+            <menuSeparator id='ms1'/>
+            <button id='informe' label='Informe CSV' getImage='Imagen' onAction='Accion' supertip='Guarda junto al libro un CSV con cada celda, sus objetos, el valor medido y el estado.'/>
+          </menu>
+        </group>
+        <group id='vmxCelda' label='Celda'>
+          <toggleButton id='guiaVisual' label='Guía fila/col' size='large' getImage='Imagen' getPressed='Presionado' onAction='Alternar' screentip='Guía visual de celda activa' supertip='Resalta la fila, la columna y los encabezados de la celda activa sin modificar el archivo.'/>
+          <button id='copiarMeta' label='Copiar metadatos' getImage='Imagen' onAction='Accion' supertip='Copia las notas y vínculos MLINK de la celda activa para pegarlos en otra(s) celda(s).'/>
+          <button id='pegarMeta' label='Pegar metadatos' getImage='Imagen' onAction='Accion' supertip='Pega las notas y vínculos MLINK copiados en la(s) celda(s) seleccionadas.'/>
         </group>
         <group id='vmxSecciones' label='Secciones'>
           <button id='secVer' label='Ver sección' size='large' getImage='Imagen' onAction='Accion' screentip='Ver sección en AutoCAD' supertip='Encuadra en su dibujo la sección de la fila activa. Si el DWG del corredor no está abierto, ofrece abrirlo.'/>
@@ -42,13 +49,11 @@ namespace VinculosMetradoExcel
           <button id='secCambios' label='Cambios y avance' size='large' getImage='Imagen' onAction='Accion' supertip='Compara la hoja con lo que marcaste en los dibujos abiertos, lo pasa al Excel con respaldo y muestra el avance por corredor.'/>
         </group>
         <group id='vmxOpciones' label='Opciones'>
-          <toggleButton id='oscuro' label='Modo nocturno' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Panel en modo nocturno.'/>
+          <button id='config' label='Configuración' size='large' getImage='Imagen' onAction='Accion' screentip='Configuración' supertip='Todas las opciones del complemento: tema, qué pasa al elegir una celda, AutoCAD y Excel como ventana activa, revisión, análisis y guardado.'/>
           <toggleButton id='resaltar' label='Resaltar en AutoCAD' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Resalta en AutoCAD los objetos de la celda elegida (el dibujo no se modifica).'/>
           <toggleButton id='irSel' label='Encuadrar al elegir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Encuadra en AutoCAD los objetos cada vez que eliges una celda.'/>
-          <toggleButton id='selIr' label='Seleccionar al ir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Al ir a los objetos, AutoCAD o Civil 3D pasa al frente con los objetos seleccionados (con pinzamientos), listos para editar.'/>
-          <toggleButton id='auto' label='Analizar al abrir' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Analiza solo los libros con datos de VMT al abrirlos, y vuelve a analizar cuando se insertan, borran o mueven filas y columnas o se renombra la hoja.'/>
-          <button id='config' label='Configuración' size='large' getImage='Imagen' onAction='Accion' screentip='Configuración' supertip='Todas las opciones del complemento en una ventana: tema, qué pasa al elegir una celda, si AutoCAD o Excel pasan a ser la ventana activa y si el cursor va a su centro, análisis y guardado.'/>
-          <button id='version' label='Versión' getImage='Imagen' onAction='Accion' screentip='Versión instalada' supertip='Muestra la versión y la compilación de este complemento, el archivo cargado y la versión del conector de AutoCAD conectado (con botón Copiar).'/>
+          <toggleButton id='oscuro' label='Modo nocturno' getImage='Imagen' getPressed='Presionado' onAction='Alternar' supertip='Panel y ventanas en modo nocturno.'/>
+          <button id='version' label='Versión' getImage='Imagen' onAction='Accion' screentip='Versión instalada' supertip='Versión y compilación del complemento, archivo cargado y versión del conector de AutoCAD conectado (con botón Copiar).'/>
           <button id='ayuda' label='Ayuda' getImage='Imagen' onAction='Accion'/>
         </group>
       </tab>
@@ -58,6 +63,9 @@ namespace VinculosMetradoExcel
 
         public void AlCargar(IRibbonUI r) { ui = r; Vmx.Cinta = this; }
 
+        /// <summary>«Proponer partida» solo se ve con los criterios de regla activos (Configuración).</summary>
+        public bool Visible(IRibbonControl c) => true;
+
         public void Invalidar() { try { ui?.Invalidate(); } catch { } }
 
         public bool Presionado(IRibbonControl c)
@@ -65,6 +73,7 @@ namespace VinculosMetradoExcel
             switch (c.Id)
             {
                 case "panel": return Vmx.PanelVisible;
+                case "guiaVisual": return ServicioResaltador.Activo;
                 case "oscuro": return Tema.Oscuro;
                 case "resaltar": return Vmx.Pref.ResaltarEnCad;
                 case "irSel": return Vmx.Pref.IrAlSeleccionar;
@@ -79,6 +88,7 @@ namespace VinculosMetradoExcel
             switch (c.Id)
             {
                 case "panel": Vmx.MostrarPanel(presionado); break;
+                case "guiaVisual": ServicioResaltador.EstablecerActivo(presionado, true); break;
                 case "oscuro": Vmx.Pref.Tema = presionado ? "Oscuro" : "Claro"; Vmx.Pref.Guardar(); Tema.Aplicar(Vmx.Pref.Tema); break;
                 case "resaltar": Vmx.Pref.ResaltarEnCad = presionado; Vmx.Pref.Guardar(); break;
                 case "irSel": Vmx.Pref.IrAlSeleccionar = presionado; Vmx.Pref.Guardar(); break;
@@ -96,8 +106,12 @@ namespace VinculosMetradoExcel
         {
             switch (c.Id)
             {
-                case "panel": return Icono("VM", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "panel": return Icono("ML", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "analizar": return Icono("▦", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "definirPartida": return Icono("⊞", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "perfiles": return Icono("☰", Color.FromArgb(0x6B, 0x4F, 0xBB));
+                case "copiarMeta": return Icono("❐", Color.FromArgb(0x0F, 0x6C, 0xBD));
+                case "pegarMeta": return Icono("📋", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "conectar": return Icono("⇄", Color.FromArgb(0x6B, 0x4F, 0xBB));
                 case "proponer": return Icono("✦", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "medir": return Icono("◢", Color.FromArgb(0x1F, 0x8A, 0x4C));
@@ -108,6 +122,7 @@ namespace VinculosMetradoExcel
                 case "celdasCad": return Icono("↩", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "procesar": return Icono("∑+", Color.FromArgb(0x6B, 0x4F, 0xBB));
                 case "revision": return Icono("☑", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "guiaVisual": return Icono("╋", Color.FromArgb(0x7C, 0x3A, 0xED));
                 case "secVer": return Icono("▣", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "secSiguiente": return Icono("▼", Color.FromArgb(0xC2, 0x7C, 0x0E));
                 case "secCambios": return Icono("⇅", Color.FromArgb(0x1F, 0x8A, 0x4C));
@@ -117,6 +132,8 @@ namespace VinculosMetradoExcel
                 case "selIr": return Icono("▣", Color.FromArgb(0x1E, 0x6F, 0xD9));
                 case "auto": return Icono("↻", Color.FromArgb(0x1F, 0x8A, 0x4C));
                 case "config": return Icono("⚙", Color.FromArgb(0x55, 0x60, 0x6E));
+                case "mMedir": return Icono("◢", Color.FromArgb(0x1F, 0x8A, 0x4C));
+                case "ayuda": return Icono("?", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 case "version": return Icono("i", Color.FromArgb(0x0F, 0x6C, 0xBD));
                 default: return Icono("?", Color.FromArgb(0x55, 0x60, 0x6E));
             }

@@ -22,6 +22,9 @@ namespace VinculosMetradoExcel
 
         readonly PreferenciasVmx p;
         readonly ComboBox cbTema = new ComboBox { Width = 140, HorizontalAlignment = HorizontalAlignment.Left };
+        readonly CheckBox ckGuiaVisual = Casilla("Guía visual de fila y columna en Excel (sin alterar colores)",
+            "Resalta visualmente la fila, columna y encabezados de la celda activa, siguiendo el desplazamiento (scroll) sin interferir con la selección nativa de Excel.");
+        readonly ComboBox cbColorGuia = new ComboBox { Width = 210, HorizontalAlignment = HorizontalAlignment.Left };
         readonly CheckBox ckActivarCad = Casilla("Pasar a AutoCAD como ventana activa",
             "Al ir a los objetos (doble clic, Ir a objetos, Procesar), AutoCAD o Civil 3D pasa al frente. Desactivado, encuadra y selecciona sin quitarle el foco a Excel.");
         readonly CheckBox ckCursorCad = Casilla("Llevar el puntero al centro de AutoCAD",
@@ -44,15 +47,19 @@ namespace VinculosMetradoExcel
             "Al escribir lo medido en las celdas, las pinta en azul para distinguirlas de lo escrito a mano.");
         readonly CheckBox ckEspejo = Casilla("Copia <libro>.vmx.json al guardar",
             "Respaldo de reglas, avance y notas junto al libro (se usa si el libro pierde su parte XML).");
+        readonly CheckBox ckAvisarCopia = Casilla("Avisar al copiar/pegar celdas con notas o vínculos",
+            "Muestra un aviso discreto en el panel para transferir notas y/o vínculos tras Ctrl+C → Ctrl+V.");
         readonly CheckBox ckReintentar = Casilla("Reintentar cuando AutoCAD quede libre (sin preguntar)",
             "Si AutoCAD tiene un cuadro de diálogo abierto o está en un comando, no se muestra la ventana de opciones: el último pedido (ir a objetos, designar) se repite solo en cuanto AutoCAD quede libre (hasta 3 min). Desactivado, se pregunta qué hacer: cancelar el comando, traer AutoCAD, reintentar o esperar.");
+        readonly CheckBox ckPintarRevision = Casilla("Pintar en Excel el estado de las celdas revisadas",
+            "Pendiente (naranja claro), Por verificar (lila), Observada (amarillo o rojo), Corregida (azul), Aprobada (verde) y No aplica (gris). Al quitar la celda de sus grupos vuelve el color que tenía.");
         readonly TextBox edPuerto = new TextBox { Width = 70, HorizontalAlignment = HorizontalAlignment.Left };
         readonly TextBlock tAviso = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 6, 0, 0) };
 
         VentanaConfig(PreferenciasVmx pref)
         {
             p = pref;
-            Title = "Configuración · Vínculos de metrado " + Vmx.Version;
+            Title = "Configuración · MLINK " + Vmx.Version;
             Width = 470; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = false;
@@ -74,12 +81,14 @@ namespace VinculosMetradoExcel
         {
             var cuerpo = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
             foreach (var t in new[] { "Sistema", "Claro", "Oscuro" }) cbTema.Items.Add(t);
+            foreach (var pal in PaletaResaltador.Todas) cbColorGuia.Items.Add(new ComboBoxItem { Content = pal.Nombre, Tag = pal.Id });
 
-            cuerpo.Children.Add(Seccion("Apariencia", Fila("Tema", cbTema)));
+            cuerpo.Children.Add(Seccion("Apariencia", Fila("Tema", cbTema), ckGuiaVisual, Fila("Color guía", cbColorGuia)));
             cuerpo.Children.Add(Seccion("Al ir a los objetos en AutoCAD", ckActivarCad, ckCursorCad, ckSelIr));
             cuerpo.Children.Add(Seccion("Al elegir una celda en Excel", ckResaltar, ckIrSel, ckMedir));
             cuerpo.Children.Add(Seccion("Pedidos desde AutoCAD (VMTCELDAS, VMTAGREGAR)", ckActivarExcel, ckCursorExcel));
-            cuerpo.Children.Add(Seccion("Libro", ckAnalizar, ckAzul, ckEspejo));
+            cuerpo.Children.Add(Seccion("Libro", ckAnalizar, ckAzul, ckEspejo, ckAvisarCopia));
+            cuerpo.Children.Add(Seccion("Revisión", ckPintarRevision));
             var puerto = Fila("Puerto local", edPuerto);
             puerto.ToolTip = "Puerto donde el complemento escucha los pedidos de AutoCAD y de Claude. Se aplica al reiniciar Excel.";
             cuerpo.Children.Add(Seccion("Conexión", puerto, ckReintentar));
@@ -150,6 +159,11 @@ namespace VinculosMetradoExcel
         void Cargar(PreferenciasVmx x)
         {
             cbTema.SelectedItem = x.Tema == "Claro" || x.Tema == "Oscuro" ? x.Tema : "Sistema";
+            ckGuiaVisual.IsChecked = x.GuiaVisualCelda;
+            var palId = PaletaResaltador.PorId(x.ColorGuiaVisual).Id;
+            cbColorGuia.SelectedIndex = 0;
+            foreach (ComboBoxItem it in cbColorGuia.Items)
+                if (string.Equals((string)it.Tag, palId, StringComparison.OrdinalIgnoreCase)) { cbColorGuia.SelectedItem = it; break; }
             ckActivarCad.IsChecked = x.ActivarCadAlIr;
             ckCursorCad.IsChecked = x.CursorACad; ckCursorCad.IsEnabled = x.ActivarCadAlIr;
             ckSelIr.IsChecked = x.SeleccionarAlIr;
@@ -161,7 +175,9 @@ namespace VinculosMetradoExcel
             ckAnalizar.IsChecked = x.AnalizarAlAbrir;
             ckAzul.IsChecked = x.PintarAzul;
             ckEspejo.IsChecked = x.EspejoJson;
+            ckAvisarCopia.IsChecked = x.AvisarCopiaMetadatos;
             ckReintentar.IsChecked = x.ReintentarAlLiberar;
+            ckPintarRevision.IsChecked = x.PintarRevision;
             edPuerto.Text = x.Puerto.ToString();
         }
 
@@ -177,6 +193,8 @@ namespace VinculosMetradoExcel
             var temaAntes = n.Tema;
             bool puertoCambia = puerto != n.Puerto;
             n.Tema = cbTema.SelectedItem as string ?? "Sistema";
+            n.GuiaVisualCelda = ckGuiaVisual.IsChecked == true;
+            n.ColorGuiaVisual = (cbColorGuia.SelectedItem as ComboBoxItem)?.Tag as string ?? "violeta";
             n.ActivarCadAlIr = ckActivarCad.IsChecked == true;
             n.CursorACad = ckCursorCad.IsChecked == true;
             n.SeleccionarAlIr = ckSelIr.IsChecked == true;
@@ -188,11 +206,15 @@ namespace VinculosMetradoExcel
             n.AnalizarAlAbrir = ckAnalizar.IsChecked == true;
             n.PintarAzul = ckAzul.IsChecked == true;
             n.EspejoJson = ckEspejo.IsChecked == true;
+            n.AvisarCopiaMetadatos = ckAvisarCopia.IsChecked == true;
             n.ReintentarAlLiberar = ckReintentar.IsChecked == true;
+            n.PintarRevision = ckPintarRevision.IsChecked == true;
             n.Puerto = puerto;
             n.AplicarACad();
             n.Guardar();
             if (n.Tema != temaAntes) Tema.Aplicar(n.Tema);
+            ServicioResaltador.CambiarColor(n.ColorGuiaVisual, false);
+            ServicioResaltador.EstablecerActivo(n.GuiaVisualCelda, false);
             Vmx.Cinta?.Invalidar();
             if (puertoCambia)
                 MessageBox.Show(this, "El puerto nuevo (" + puerto + ") se usará al reiniciar Excel. El conector de AutoCAD tiene que apuntar al mismo puerto.",

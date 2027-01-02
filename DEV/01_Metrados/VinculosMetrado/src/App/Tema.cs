@@ -246,7 +246,7 @@ namespace VinculosMetrado
       <ControlTemplate TargetType='ComboBox'>
         <Grid>
           <ToggleButton Style='{StaticResource BotonCombo}' IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}'/>
-          <ContentPresenter IsHitTestVisible='False' Margin='9,3,26,3' VerticalAlignment='Center' HorizontalAlignment='Left'
+          <ContentPresenter IsHitTestVisible='False' Margin='9,3,26,3' VerticalAlignment='Center' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}'
                             Content='{TemplateBinding SelectionBoxItem}' ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}' ContentTemplateSelector='{TemplateBinding ItemTemplateSelector}'/>
           <Popup IsOpen='{TemplateBinding IsDropDownOpen}' Placement='Bottom' AllowsTransparency='True' Focusable='False' PopupAnimation='Fade'>
             <Border Background='{DynamicResource Superficie}' BorderBrush='{DynamicResource Borde}' BorderThickness='1' CornerRadius='6' Margin='0,3,6,6' Padding='3'
@@ -331,6 +331,7 @@ namespace VinculosMetrado
         <Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='6,3'><ContentPresenter/></Border>
         <ControlTemplate.Triggers>
           <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Hover}'/></Trigger>
+          <Trigger Property='IsSelected' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Seleccion}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -392,6 +393,19 @@ namespace VinculosMetrado
     </Style.Triggers>
   </Style>
 
+  <Style TargetType='{x:Type ProgressBar}'>
+    <Setter Property='Background' Value='{DynamicResource Borde}'/>
+    <Setter Property='Foreground' Value='{DynamicResource Acento}'/>
+    <Setter Property='BorderThickness' Value='0'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='ProgressBar'>
+        <Grid>
+          <Border x:Name='PART_Track' Background='{TemplateBinding Background}' CornerRadius='3'/>
+          <Border x:Name='PART_Indicator' Background='{TemplateBinding Foreground}' CornerRadius='3' HorizontalAlignment='Left'/>
+        </Grid>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
   <Style TargetType='{x:Type TabControl}'>
     <Setter Property='Background' Value='Transparent'/>
     <Setter Property='BorderThickness' Value='0'/>

@@ -13,7 +13,7 @@ namespace VinculosMetradoExcel
     public static class Anclas
     {
         public const string Prefijo = "_VMT_";
-        public const string Regla = "regla", Nota = "nota", Avance = "avance";
+        public const string Regla = "regla", Nota = "nota", Avance = "avance", Revision = "revision";
 
         static readonly Regex ReClave = new Regex(@"^(.+)!\$?([A-Za-z]{1,3})\$?(\d+)(?:\.(\d+))?$");
         static readonly Regex ReRefiere = new Regex(@"^=\s*(?:'((?:[^']|'')+)'|([^'!]+))!\$?([A-Za-z]{1,3})\$?(\d+)$");
@@ -50,13 +50,24 @@ namespace VinculosMetradoExcel
             foreach (var k in lv.Internos.Avance.Keys) yield return (Avance, k);
         }
 
-        /// <summary>Crea las anclas que faltan y borra las de elementos que ya no existen. Devuelve si cambió algo.</summary>
-        public static bool Sincronizar(LibroVmt lv)
+        /// <summary>Celdas de los grupos de revisión que necesitan ancla propia: las que ya tienen regla o nota siguen a la de estas.</summary>
+        static IEnumerable<(string tipo, string clave)> DeRevision(LibroVmt lv)
         {
-            var an = lv.Internos.Anclas;
+            var vistas = new HashSet<string>(lv.Proyecto.Celdas.Select(c => VentanaRevision.ClaveBase(c.Clave)).Concat(lv.Internos.Notas.Keys.Select(VentanaRevision.ClaveBase)), StringComparer.OrdinalIgnoreCase);
+            foreach (var g in lv.Internos.GruposRevision)
+                foreach (var it in g.Items)
+                    if (vistas.Add(it.Id ?? "")) yield return (Revision, it.Id ?? "");
+        }
+
+        /// <summary>Crea las anclas que faltan y borra las de elementos que ya no existen. Devuelve si cambió algo.</summary>
+        public static bool Sincronizar(LibroVmt lv) =>
+            Sincronizar(lv, lv.Internos.Anclas, Deseadas(lv).ToList()) | Sincronizar(lv, lv.Internos.AnclasRevision, DeRevision(lv).ToList());
+
+        static bool Sincronizar(LibroVmt lv, Dictionary<string, AnclaVmt> an, List<(string tipo, string clave)> lista)
+        {
             var porClave = new Dictionary<(string, string), string>();
             foreach (var kv in an) porClave[(kv.Value.Tipo, kv.Value.Clave.ToUpperInvariant())] = kv.Key;
-            var deseadas = new HashSet<(string, string)>(Deseadas(lv).Select(x => (x.tipo, x.clave.ToUpperInvariant())));
+            var deseadas = new HashSet<(string, string)>(lista.Select(x => (x.tipo, x.clave.ToUpperInvariant())));
             bool cambio = false;
 
             foreach (var kv in an.ToList())
@@ -66,7 +77,7 @@ namespace VinculosMetradoExcel
                 an.Remove(kv.Key);
                 cambio = true;
             }
-            foreach (var (tipo, clave) in Deseadas(lv).ToList())
+            foreach (var (tipo, clave) in lista)
             {
                 if (porClave.ContainsKey((tipo, clave.ToUpperInvariant()))) continue;
                 if (!Destino(tipo, clave, out var hoja, out int fila, out int col, out _)) continue;
@@ -86,8 +97,12 @@ namespace VinculosMetradoExcel
         /// <summary>¿Hay elementos sin ancla?</summary>
         public static bool Faltan(LibroVmt lv)
         {
-            var hay = new HashSet<(string, string)>(lv.Internos.Anclas.Values.Select(a => (a.Tipo, a.Clave.ToUpperInvariant())));
-            return Deseadas(lv).Any(x => !hay.Contains((x.tipo, x.clave.ToUpperInvariant())));
+            bool Falta(Dictionary<string, AnclaVmt> an, IEnumerable<(string tipo, string clave)> lista)
+            {
+                var hay = new HashSet<(string, string)>(an.Values.Select(a => (a.Tipo, a.Clave.ToUpperInvariant())));
+                return lista.Any(x => !hay.Contains((x.tipo, x.clave.ToUpperInvariant())) && Destino(x.tipo, x.clave, out _, out _, out _, out _));
+            }
+            return Falta(lv.Internos.Anclas, Deseadas(lv)) || Falta(lv.Internos.AnclasRevision, DeRevision(lv));
         }
 
         static void Borrar(Excel.Workbook wb, string id)
@@ -101,30 +116,41 @@ namespace VinculosMetradoExcel
         /// </summary>
         public static int Reanclar(LibroVmt lv, List<string> perdidos = null)
         {
-            var an = lv.Internos.Anclas;
-            if (an.Count == 0) return 0;
+            if (!lv.Internos.HayAnclas) return 0;
+            // primero se leen todas: si Excel deja de atender a la mitad, no queda nada a medio mover ni se dan por borradas
+            var leidas = new List<(Dictionary<string, AnclaVmt> an, string id, AnclaVmt a, string refiere)>();
+            foreach (var an in new[] { lv.Internos.Anclas, lv.Internos.AnclasRevision })
+                foreach (var kv in an)
+                {
+                    string x = null;
+                    try { x = lv.Wb.Names.Item(kv.Key).RefersTo as string ?? ""; }
+                    catch (System.Runtime.InteropServices.COMException ex) when (Vmx.Ocupado(ex)) { throw; }
+                    catch { }                                    // el usuario borró el nombre: se vuelve a crear al guardar
+                    leidas.Add((an, kv.Key, kv.Value, x));
+                }
+            var celdas = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);     // celda (sin .1, .2…) → dónde está ahora
+            var borradas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var mapa = new Dictionary<string, Dictionary<string, string>>
             {
                 [Regla] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
                 [Nota] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
                 [Avance] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                [Revision] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
             };
             string hojaNueva = null;
-            foreach (var kv in an.ToList())
+            foreach (var (an, id, a, refiere) in leidas)
             {
-                var a = kv.Value;
-                string refiere;
-                try { refiere = lv.Wb.Names.Item(kv.Key).RefersTo as string; }
-                catch { an.Remove(kv.Key); continue; }          // el usuario borró el nombre: se vuelve a crear al guardar
+                if (refiere == null) { an.Remove(id); continue; }
                 if (string.IsNullOrEmpty(refiere)) continue;
                 var m = ReRefiere.Match(refiere);
                 if (!m.Success)
                 {
                     if (refiere.Contains("#REF!") || refiere.Contains("#¡REF!"))
                     {
-                        perdidos?.Add(a.Clave);
-                        Borrar(lv.Wb, kv.Key);
-                        an.Remove(kv.Key);
+                        if (a.Tipo != Avance) borradas.Add(VentanaRevision.ClaveBase(a.Clave));
+                        if (a.Tipo != Revision) perdidos?.Add(a.Clave);
+                        Borrar(lv.Wb, id);
+                        an.Remove(id);
                     }
                     continue;
                 }
@@ -134,13 +160,15 @@ namespace VinculosMetradoExcel
                 var nueva = Componer(a.Tipo, hoja, fila, col, resto);
                 if (string.Equals(nueva, a.Clave, StringComparison.OrdinalIgnoreCase)) continue;
                 mapa[a.Tipo][a.Clave] = nueva;
+                if (a.Tipo != Avance) celdas[VentanaRevision.ClaveBase(a.Clave)] = VentanaRevision.ClaveBase(nueva);
                 if (!string.Equals(hoja, hojaAntes, StringComparison.OrdinalIgnoreCase) && !lv.HojaExiste(hojaAntes) &&
                     (string.Equals(hojaAntes, lv.Hoja, StringComparison.OrdinalIgnoreCase) || string.Equals(hojaAntes, lv.Proyecto.Hoja, StringComparison.OrdinalIgnoreCase)))
                     hojaNueva = hoja;
                 a.Clave = nueva;
             }
+            int nRev = MotorRevision.Mover(lv.Internos.GruposRevision, celdas, borradas);
             int n = mapa.Values.Sum(x => x.Count);
-            if (n == 0) return 0;
+            if (n == 0) return nRev;
 
             foreach (var c in lv.Proyecto.Celdas)
                 if (mapa[Regla].TryGetValue(c.Clave, out var k)) c.Clave = k;
@@ -158,6 +186,7 @@ namespace VinculosMetradoExcel
             {
                 Registro.Log("la hoja " + lv.Proyecto.Hoja + " ahora se llama " + hojaNueva);
                 lv.Proyecto.Hoja = hojaNueva;
+                foreach (var g in lv.Internos.GruposRevision) if (!lv.HojaExiste(g.Hoja)) g.Hoja = hojaNueva;
                 if (!string.IsNullOrEmpty(lv.Hoja)) lv.Hoja = hojaNueva;
             }
             return n;

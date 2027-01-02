@@ -32,6 +32,7 @@ namespace VinculosMetrado
     public sealed class Regla
     {
         public bool PorCriterio { get; set; } = true;
+        public string Dwg { get; set; } = "";              // alias o nombre de archivo DWG (vacío = DWG principal del libro, Multi-DWG)
         public string Capas { get; set; } = "";            // patrones con * y ?, separados por coma; ! niega
         public List<string> Tipos { get; set; } = new List<string>();   // Tipos.* (vacío = todos)
         public List<string> Objetos { get; set; } = new List<string>(); // clases DXF a considerar: DIMENSION, MULTILEADER, INSERT, AECC_* (vacío = todas)
@@ -66,6 +67,7 @@ namespace VinculosMetrado
         public string Resumen()
         {
             var p = new List<string>();
+            if (!string.IsNullOrWhiteSpace(Dwg)) p.Add("[" + Dwg.Trim() + "]");
             if (Referencia) p.Add("Solo referencia");
             if (PorCriterio)
             {
@@ -219,6 +221,10 @@ namespace VinculosMetrado
 
     public static class Motor
     {
+        /// <summary>false = los criterios de búsqueda (capas, clases, filtros, bloques, zona, texto cercano) no eligen objetos:
+        /// solo cuentan los elegidos a mano. Lo apaga el complemento de Excel mientras la sección «Criterio de la regla» está desactivada.</summary>
+        public static bool CriteriosActivos = true;
+
         // ======================================================= evaluar una regla
 
         /// <summary>Objetos que cumplen la regla y su medida combinada (en metros).</summary>
@@ -237,7 +243,7 @@ namespace VinculosMetrado
             var tipos = new HashSet<string>(r.Tipos ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
             var clases = Patron.Compilar(r.Objetos == null || r.Objetos.Count == 0 ? null : string.Join(",", r.Objetos));
             var filtro = FiltroPropiedades.Compilar(r.Filtro);
-            bool hayCriterio = r.PorCriterio && (capas != null || bloques != null || tipos.Count > 0 || r.Zona != null || texto != null || espacio != null
+            bool hayCriterio = CriteriosActivos && r.PorCriterio && (capas != null || bloques != null || tipos.Count > 0 || r.Zona != null || texto != null || espacio != null
                                                  || clases != null || filtro != null);
 
             foreach (var c in todos)

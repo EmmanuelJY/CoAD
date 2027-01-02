@@ -2,8 +2,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace VinculosMetrado
@@ -104,26 +106,56 @@ namespace VinculosMetrado
 
         // ======================================================= partidas
 
-        public static List<PartidaXl> Analizar(HojaXl h, LibroXl libro = null)
+        public static List<PartidaXl> Analizar(HojaXl h, LibroXl libro = null) => Analizar(h, libro, null, null);
+
+        /// <summary>
+        /// Analiza una hoja de metrado aplicando opcionalmente un PerfilMetrado reutilizable (regex de código, palabra TOTAL,
+        /// columnas de entrada/omitidas) y/o definiciones manuales puntuales de partidas (PartidaManual).
+        /// </summary>
+        public static List<PartidaXl> Analizar(HojaXl h, LibroXl libro, PerfilMetrado perfil, IEnumerable<PartidaManual> manuales)
         {
             var res = new List<PartidaXl>();
             if (h == null) return res;
+
+            Regex reCod = ReCodigo;
+            if (perfil != null && !string.IsNullOrWhiteSpace(perfil.RegexCodigo))
+            {
+                try { reCod = new Regex(perfil.RegexCodigo, RegexOptions.Compiled); } catch { reCod = ReCodigo; }
+            }
+            int colCod = perfil != null && perfil.ColCodigo > 0 ? perfil.ColCodigo : 1;
+            int colNom = perfil != null && perfil.ColNombre > 0 ? perfil.ColNombre : colCod + 1;
+            string palabraTotal = string.IsNullOrWhiteSpace(perfil?.PalabraTotal) ? "TOTAL" : perfil.PalabraTotal.Trim();
+            Func<string, bool> esCod = s => !string.IsNullOrWhiteSpace(s) && reCod.IsMatch(s);
+
+            // Filtrar partidas manuales para esta hoja
+            var listaManuales = (manuales ?? Enumerable.Empty<PartidaManual>())
+                .Where(m => m != null && m.FilaIni > 0 && m.FilaFin >= m.FilaIni &&
+                            (string.IsNullOrWhiteSpace(m.Hoja) || string.Equals(m.Hoja, h.Nombre, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(m => m.FilaIni).ToList();
+
             int r = 1;
             while (r <= h.MaxFila)
             {
-                if (!EsCodigo(h.Texto(r, 1))) { r++; continue; }
+                // Si la fila cae dentro de una partida manual, saltarla aquí (se agrega después con su regla exacta)
+                var manSolapa = listaManuales.FirstOrDefault(m => r >= m.FilaIni && r <= m.FilaFin);
+                if (manSolapa != null) { r = manSolapa.FilaFin + 1; continue; }
+
+                if (!esCod(h.Texto(r, colCod))) { r++; continue; }
                 // filas de código consecutivas forman un bloque (dos partidas que comparten el mismo cálculo)
                 int ini = r;
                 var codigos = new List<(string cod, string nom, string und)>();
-                while (r <= h.MaxFila && EsCodigo(h.Texto(r, 1)))
+                while (r <= h.MaxFila && esCod(h.Texto(r, colCod)))
                 {
-                    codigos.Add((h.Texto(r, 1), h.Texto(r, 2), UnidadDeResumen(h.Get(r, 1), libro)));
+                    codigos.Add((h.Texto(r, colCod), h.Texto(r, colNom), UnidadDeResumen(h.Get(r, colCod), libro)));
                     r++;
                 }
                 // sin unidad = subcapítulo (por ejemplo 1003.02 LOSA Y VIGAS), salvo que ninguna tenga unidad
                 var validos = codigos.Where(c => c.und.Length > 0).ToList();
                 if (validos.Count == 0) validos = codigos.Skip(codigos.Count - 1).ToList();
-                int fin = BuscarTotal(h, r, out int siguiente);
+                int fin = BuscarTotal(h, r, out int siguiente, colCod, esCod, palabraTotal);
+                // Recortar si choca con una partida manual posterior
+                var proxMan = listaManuales.FirstOrDefault(m => m.FilaIni >= r && m.FilaIni <= fin);
+                if (proxMan != null) { fin = proxMan.FilaIni - 1; siguiente = proxMan.FilaIni; }
                 var p = new PartidaXl
                 {
                     Codigo = string.Join(" / ", validos.Select(c => c.cod)),
@@ -132,22 +164,40 @@ namespace VinculosMetrado
                     FilaIni = ini,
                     FilaFin = fin,
                 };
-                LeerDatos(h, p, r);
+                LeerDatos(h, p, r, perfil, null);
                 if (p.Unidad.Length == 0) p.Unidad = UnidadPartidaPorColumna(h, p, r);
                 res.Add(p);
                 r = siguiente;
             }
+
+            // Agregar partidas definidas manualmente por el usuario
+            foreach (var m in listaManuales)
+            {
+                var p = new PartidaXl
+                {
+                    Codigo = string.IsNullOrWhiteSpace(m.Codigo) ? "MANUAL-" + m.FilaIni : m.Codigo.Trim(),
+                    Nombre = (m.Nombre ?? "").Trim(),
+                    Unidad = (m.Unidad ?? "").Trim(),
+                    FilaIni = m.FilaIni,
+                    FilaFin = Math.Min(m.FilaFin, h.MaxFila),
+                };
+                LeerDatos(h, p, Math.Min(m.FilaIni + 1, p.FilaFin), perfil, m);
+                if (p.Unidad.Length == 0) p.Unidad = UnidadPartidaPorColumna(h, p, m.FilaIni);
+                res.Add(p);
+            }
+            res.Sort((a, b) => a.FilaIni.CompareTo(b.FilaIni));
             return res;
         }
 
         /// <summary>Fila TOTAL del bloque. Si aparece otro código antes, el bloque termina en la fila anterior.</summary>
-        static int BuscarTotal(HojaXl h, int desde, out int siguiente)
+        static int BuscarTotal(HojaXl h, int desde, out int siguiente, int colCod = 1, Func<string, bool> esCod = null, string palabraTotal = "TOTAL")
         {
+            esCod = esCod ?? EsCodigo;
             for (int f = desde; f <= h.MaxFila; f++)
             {
-                var a = h.Texto(f, 1);
-                if (EsCodigo(a)) { siguiente = f; return f - 1; }
-                if (a.Equals("TOTAL", StringComparison.OrdinalIgnoreCase) || a.StartsWith("TOTAL ", StringComparison.OrdinalIgnoreCase)) { siguiente = f + 1; return f; }
+                var a = h.Texto(f, colCod);
+                if (esCod(a)) { siguiente = f; return f - 1; }
+                if (a.Equals(palabraTotal, StringComparison.OrdinalIgnoreCase) || a.StartsWith(palabraTotal + " ", StringComparison.OrdinalIgnoreCase)) { siguiente = f + 1; return f; }
             }
             siguiente = h.MaxFila + 1;
             return h.MaxFila;
@@ -189,26 +239,49 @@ namespace VinculosMetrado
             return "";
         }
 
-        static void LeerDatos(HojaXl h, PartidaXl p, int desde)
+        static void LeerDatos(HojaXl h, PartidaXl p, int desde, PerfilMetrado perfil = null, PartidaManual manual = null)
         {
-            int filaEnc = 0, filaUnd = 0;
-            for (int f = desde; f < Math.Min(desde + 8, p.FilaFin); f++)
+            int colElem = manual != null && manual.ColElemento > 0 ? manual.ColElemento : (perfil != null && perfil.ColCodigo > 0 ? perfil.ColCodigo : 1);
+            int filaEnc = manual != null && manual.FilaEnc > 0 ? manual.FilaEnc : 0;
+            int filaUnd = manual != null && manual.FilaUnd > 0 ? manual.FilaUnd : 0;
+
+            var encElem = perfil?.EncabezadosElemento != null && perfil.EncabezadosElemento.Count > 0
+                ? perfil.EncabezadosElemento.Select(Normal).ToList()
+                : new List<string> { "elemento", "descripcion", "item", "elementos" };
+
+            if (filaEnc == 0 || filaUnd == 0)
             {
-                var a = Normal(h.Texto(f, 1));
-                if (filaEnc == 0 && (a == "elemento" || a.StartsWith("descripcion") || a == "item" || a == "elementos")) filaEnc = f;
-                if (filaEnc > 0 && filaUnd == 0)
-                    for (int k = 2; k <= h.MaxCol; k++)
-                        if (ReUnidad.IsMatch(h.Texto(f, k))) { filaUnd = f; break; }
-                if (filaUnd > 0) break;
+                for (int f = desde; f < Math.Min(desde + 8, p.FilaFin); f++)
+                {
+                    var a = Normal(h.Texto(f, colElem));
+                    if (filaEnc == 0 && encElem.Any(e => a == e || a.StartsWith(e))) filaEnc = f;
+                    if (filaEnc > 0 && filaUnd == 0)
+                        for (int k = colElem + 1; k <= h.MaxCol; k++)
+                            if (ReUnidad.IsMatch(h.Texto(f, k))) { filaUnd = f; break; }
+                    if (filaUnd > 0) break;
+                }
             }
-            if (filaEnc == 0 && filaUnd == 0) return;           // bloque sin tabla reconocible
+            if (filaEnc == 0 && filaUnd == 0)
+            {
+                if (manual == null) return;                     // bloque sin tabla reconocible
+                filaEnc = Math.Min(manual.FilaIni, p.FilaFin);
+                filaUnd = filaEnc;
+            }
             if (filaEnc == 0) filaEnc = filaUnd;
             if (filaUnd == 0) filaUnd = filaEnc;
 
             // encabezado y unidad de cada columna
             var cols = new Dictionary<int, (string enc, string und)>();
-            for (int k = 2; k <= h.MaxCol; k++)
+            var soloColsManual = manual?.ColumnasEntrada != null && manual.ColumnasEntrada.Count > 0 ? new HashSet<int>(manual.ColumnasEntrada) : null;
+            var omitirColsManual = manual?.ColumnasOmitir != null && manual.ColumnasOmitir.Count > 0 ? new HashSet<int>(manual.ColumnasOmitir) : null;
+            var omitirPerfil = perfil?.ColumnasOmitir != null && perfil.ColumnasOmitir.Count > 0
+                ? new HashSet<string>(perfil.ColumnasOmitir.Select(Normal)) : null;
+
+            int maxCol = Math.Max(h.MaxCol, soloColsManual != null ? soloColsManual.Max() : 0);
+            for (int k = colElem + 1; k <= maxCol; k++)
             {
+                if (soloColsManual != null && !soloColsManual.Contains(k)) continue;
+                if (omitirColsManual != null && omitirColsManual.Contains(k)) continue;
                 var partes = new List<string>();
                 for (int f = filaEnc; f <= filaUnd; f++)
                 {
@@ -220,11 +293,15 @@ namespace VinculosMetrado
                 }
                 var mu = ReUnidad.Match(h.Texto(filaUnd, k));
                 var und = mu.Success ? mu.Groups[1].Value.Trim() : "";
-                if (partes.Count > 0 || und.Length > 0) cols[k] = (string.Join(" ", partes), und);
+                var encStr = string.Join(" ", partes);
+                if (omitirPerfil != null && (omitirPerfil.Contains(Normal(encStr)) || omitirPerfil.Contains(RefXl.Letras(k).ToLowerInvariant()))) continue;
+                if (partes.Count > 0 || und.Length > 0 || soloColsManual != null)
+                    cols[k] = (encStr.Length > 0 ? encStr : "Col " + RefXl.Letras(k), und);
             }
 
             string grupo = "", elemento = "";
             var ocurrencias = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            bool incluirConRef = manual?.IncluirFormulasConRef == true;
             for (int f = filaUnd + 1; f < p.FilaFin; f++)
             {
                 var texto = TextoDeFila(h, f, cols);
@@ -233,7 +310,10 @@ namespace VinculosMetrado
                 {
                     var c = h.Get(f, kv.Key);
                     if (c == null) continue;
-                    foreach (var (sub, valor) in DatosDeCelda(c))
+                    var extr = DatosDeCelda(c).ToList();
+                    if (extr.Count == 0 && incluirConRef && c.EsFormula && c.Numero != null)
+                        extr.Add((0, c.Numero.Value));
+                    foreach (var (sub, valor) in extr)
                         datos.Add(new DatoXl
                         {
                             Hoja = h.Nombre ?? "", Fila = f, Col = kv.Key, Sub = sub, Valor = valor,
@@ -450,6 +530,25 @@ namespace VinculosMetrado
             return formula.Substring(0, ini) + Math.Abs(valor).ToString("0.####", CultureInfo.InvariantCulture) + formula.Substring(ini + largo);
         }
 
+        /// <summary>
+        /// ¿Se puede escribir el valor medido en la celda? null si sí; si no, por qué. Compara la celda con lo que se analizó: si alguien
+        /// cambió la fórmula, el n.º de orden del número puede ser ya de otro.
+        /// </summary>
+        public static string MotivoNoEscribir(int sub, double esperado, string formulaAnalizada, string formulaActual, double? valorActual)
+        {
+            bool esF = !string.IsNullOrEmpty(formulaActual) && formulaActual.StartsWith("=");
+            if (sub > 0)
+            {
+                var lits = esF ? Literales(formulaActual, true) : null;
+                if (lits == null || sub > lits.Count) return "su fórmula cambió";
+                var antes = string.IsNullOrEmpty(formulaAnalizada) ? null : Literales(formulaAnalizada, true);
+                if (antes != null && antes.Count != lits.Count) return "su fórmula cambió";
+                return Math.Abs(lits[sub - 1] - esperado) > 1e-9 ? "su número " + sub + " cambió" : null;
+            }
+            if (esF && Literales(formulaActual) == null) return "es un cálculo con referencias a otras celdas";
+            return valorActual != null && Math.Abs(valorActual.Value - esperado) > 1e-9 ? "su valor cambió" : null;
+        }
+
         /// <summary>El "-" antes de la posición i es un signo (no una resta).</summary>
         static bool NegativoUnario(string s, int i)
         {
@@ -494,5 +593,136 @@ namespace VinculosMetrado
         }
 
         public static string Num(double v, int dec = 2) => v.ToString("N" + dec, CultureInfo.CurrentCulture);
+    }
+
+    // ======================================================= personalización del reconocimiento de partidas (MLINK 0.6.0)
+
+    /// <summary>Definición manual de una partida puntual guardada en el libro (para formatos particulares que no sigue la detección automática).</summary>
+    public sealed class PartidaManual
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N").Substring(0, 8);
+        public string Hoja { get; set; } = "";
+        public string Codigo { get; set; } = "";
+        public string Nombre { get; set; } = "";
+        public string Unidad { get; set; } = "";
+        public int FilaIni { get; set; }
+        public int FilaFin { get; set; }
+        public int FilaEnc { get; set; }               // 0 = detectar automáticamente
+        public int FilaUnd { get; set; }               // 0 = detectar automáticamente
+        public int ColElemento { get; set; } = 1;      // columna de descripción / elemento (1 = A)
+        public List<int> ColumnasEntrada { get; set; } = new List<int>();   // vacío = todas las columnas con encabezado/unidad
+        public List<int> ColumnasOmitir { get; set; } = new List<int>();    // columnas calculadas o a ignorar (p. ej. columna Total)
+        public bool IncluirFormulasConRef { get; set; } = false;
+    }
+
+    /// <summary>Perfil reutilizable de reconocimiento de planillas de metrado (se comparte entre libros con el mismo formato).</summary>
+    public sealed class PerfilMetrado
+    {
+        public string Id { get; set; } = "";
+        public string Nombre { get; set; } = "";
+        public string Descripcion { get; set; } = "";
+        public string RegexCodigo { get; set; } = @"^\s*\d{3,4}(\.[0-9A-Za-z]+)+\s*$";
+        public int ColCodigo { get; set; } = 1;
+        public int ColNombre { get; set; } = 2;
+        public string PalabraTotal { get; set; } = "TOTAL";
+        public List<string> EncabezadosElemento { get; set; } = new List<string> { "ELEMENTO", "DESCRIPCION", "ITEM", "ELEMENTOS" };
+        public List<string> ColumnasOmitir { get; set; } = new List<string>();  // encabezados o letras de columna a ignorar (p. ej. "PARTIDA", "PESO", "VOLUMEN")
+        public bool Predefinido { get; set; }
+    }
+
+    /// <summary>Catálogo de perfiles de reconocimiento: presets integrados + perfiles personalizados en %APPDATA%\VinculosMetrado\perfiles.json.</summary>
+    public static class PerfilesMetrado
+    {
+        static readonly JsonSerializerOptions JsonOpc = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            PropertyNameCaseInsensitive = true,
+            AllowTrailingCommas = true,
+        };
+
+        public static string RutaArchivo => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VinculosMetrado", "perfiles.json");
+
+        public static List<PerfilMetrado> Predefinidos() => new List<PerfilMetrado>
+        {
+            new PerfilMetrado
+            {
+                Id = "estandar", Nombre = "Estándar (automático)", Predefinido = true,
+                Descripcion = "Reglas por defecto: códigos 504.A / 1003.01 en col A, cierre en fila TOTAL.",
+            },
+            new PerfilMetrado
+            {
+                Id = "puentes-m", Nombre = "Puentes — Plantilla M (Total en M/L/I)", Predefinido = true,
+                Descripcion = "Planillas de puentes con col A-E descripción/diámetro, F-K dimensiones y Total en M/L/I (omite columnas de cálculo PARTIDA/LONGITUD TOTAL).",
+                ColumnasOmitir = new List<string> { "PARTIDA", "LONGITUD TOTAL", "VOLUMEN", "PESO" },
+            },
+            new PerfilMetrado
+            {
+                Id = "puentes-k", Nombre = "Puentes — Plantilla K (Total en K/J/G)", Predefinido = true,
+                Descripcion = "Planillas compactas de puentes con datos desde col D y Total en K/J/G.",
+                ColumnasOmitir = new List<string> { "PARTIDA", "LONGITUD TOTAL", "VOLUMEN", "PESO" },
+            },
+            new PerfilMetrado
+            {
+                Id = "flexible-item", Nombre = "Códigos flexibles (01.02.03 / ITEM / P-01)", Predefinido = true,
+                Descripcion = "Acepta códigos jerárquicos de 2 o más segmentos (01.02, 01.02.03, P05.A, A-01) y cierres TOTAL o SUBTOTAL.",
+                RegexCodigo = @"^\s*([A-Za-z]{0,3}\d{1,4}([.\-][0-9A-Za-z]+)+)\s*$",
+                EncabezadosElemento = new List<string> { "ELEMENTO", "DESCRIPCION", "ITEM", "PARTIDA", "ESTRUCTURA", "PROGRESIVA" },
+            },
+            new PerfilMetrado
+            {
+                Id = "mov-tierras", Nombre = "Movimiento de tierras / Progresivas", Predefinido = true,
+                Descripcion = "Tablas por progresivas (DESCRIPCIÓN / PROGRESIVA INICIO / LONGITUD / ÁREA CORTE / RELLENO).",
+                EncabezadosElemento = new List<string> { "DESCRIPCION", "PROGRESIVA", "ESTACA", "KM", "ELEMENTO" },
+                ColumnasOmitir = new List<string> { "VOLUMEN DE CORTE", "VOLUMEN DE RELLENO" },
+            },
+        };
+
+        public static List<PerfilMetrado> Todos()
+        {
+            var lista = Predefinidos();
+            try
+            {
+                if (File.Exists(RutaArchivo))
+                {
+                    var usuarios = JsonSerializer.Deserialize<List<PerfilMetrado>>(File.ReadAllText(RutaArchivo, Encoding.UTF8), JsonOpc);
+                    if (usuarios != null)
+                    {
+                        foreach (var u in usuarios.Where(x => x != null && !string.IsNullOrWhiteSpace(x.Id)))
+                        {
+                            u.Predefinido = false;
+                            lista.RemoveAll(x => string.Equals(x.Id, u.Id, StringComparison.OrdinalIgnoreCase));
+                            lista.Add(u);
+                        }
+                    }
+                }
+            }
+            catch { }
+            return lista;
+        }
+
+        public static PerfilMetrado PorId(string id) =>
+            string.IsNullOrWhiteSpace(id) ? null : Todos().FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        public static void GuardarUsuario(PerfilMetrado perfil)
+        {
+            if (perfil == null || string.IsNullOrWhiteSpace(perfil.Nombre)) return;
+            if (string.IsNullOrWhiteSpace(perfil.Id) || perfil.Predefinido)
+                perfil.Id = "usr-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            perfil.Predefinido = false;
+            var propios = Todos().Where(x => !x.Predefinido && !string.Equals(x.Id, perfil.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+            propios.Add(perfil);
+            Directory.CreateDirectory(Path.GetDirectoryName(RutaArchivo));
+            File.WriteAllText(RutaArchivo, JsonSerializer.Serialize(propios, JsonOpc), new UTF8Encoding(false));
+        }
+
+        public static bool BorrarUsuario(string id)
+        {
+            var propios = Todos().Where(x => !x.Predefinido).ToList();
+            if (propios.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)) == 0) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(RutaArchivo));
+            File.WriteAllText(RutaArchivo, JsonSerializer.Serialize(propios, JsonOpc), new UTF8Encoding(false));
+            return true;
+        }
     }
 }

@@ -45,8 +45,17 @@ namespace VinculosMetradoExcel
         public Dictionary<string, NotaVmt> Notas { get; set; } = new Dictionary<string, NotaVmt>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Clave: nombre oculto del libro ("_VMT_xxxxxxxx").</summary>
         public Dictionary<string, AnclaVmt> Anclas { get; set; } = new Dictionary<string, AnclaVmt>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Como Anclas, para las celdas de los grupos de revisión que no tienen ya regla ni nota. Va aparte: las versiones anteriores a la 0.7.9 no conocen este tipo.</summary>
+        public Dictionary<string, AnclaVmt> AnclasRevision { get; set; } = new Dictionary<string, AnclaVmt>(StringComparer.OrdinalIgnoreCase);
+        [JsonIgnore] public bool HayAnclas => Anclas.Count > 0 || AnclasRevision.Count > 0;
         /// <summary>Grupos de revisión celda por celda (p. ej. "504.A - Subestructura"), independientes de AutoCAD.</summary>
         public List<GrupoRevision> GruposRevision { get; set; } = new List<GrupoRevision>();
+        /// <summary>Definiciones manuales de partidas puntuales (MLINK 0.7.0).</summary>
+        public List<PartidaManual> PartidasManuales { get; set; } = new List<PartidaManual>();
+        /// <summary>Id del perfil reutilizable de reconocimiento de planilla elegido para este libro (vacío = automático).</summary>
+        public string PerfilId { get; set; } = "";
+        /// <summary>Propiedades de las notas del libro (Etiquetas, Plano o lámina, Consultar a, Prioridad y las del usuario). null = las de siempre.</summary>
+        public List<DefPropiedad> PropiedadesNotas { get; set; }
         /// <summary>Hora en que se guardaron estos datos (para elegir entre el libro y el espejo).</summary>
         public DateTime Guardado { get; set; }
     }
@@ -73,12 +82,23 @@ namespace VinculosMetradoExcel
                 var partes = wb.CustomXMLParts.SelectByNamespace(Espacio);
                 if (partes.Count > 0)
                 {
-                    var x = XDocument.Parse(partes[1].XML);
-                    var json = x.Root?.Value ?? "";
-                    var d = JsonSerializer.Deserialize<DatosInternos>(json, Json);
-                    if (d != null) { Normalizar(d); return (d, "libro"); }
+                    // si un guardado se cortó pudo quedar también la parte anterior: vale la más reciente
+                    DatosInternos mejor = null;
+                    for (int i = 1; i <= partes.Count; i++)
+                    {
+                        var xml = partes[i].XML;
+                        try
+                        {
+                            var d = JsonSerializer.Deserialize<DatosInternos>(XDocument.Parse(xml).Root?.Value ?? "", Json);
+                            if (d != null && (mejor == null || d.Guardado > mejor.Guardado)) mejor = d;
+                        }
+                        catch (Exception ex) when (ex is JsonException || ex is System.Xml.XmlException) { Rescatar(wb, xml, ex); }
+                    }
+                    if (mejor != null) { Normalizar(mejor); return (mejor, "libro"); }
                 }
             }
+            // Excel ocupado: no se sabe qué hay en el libro. Seguir como si estuviera vacío lo borraría al guardar.
+            catch (System.Runtime.InteropServices.COMException ex) when (Vmx.Ocupado(ex)) { throw; }
             catch (Exception ex) { Registro.Log("leer datos del libro: " + ex.Message); }
 
             // sin datos en el libro (se guardó como .xls/.csv, o se perdió la parte): el espejo que se escribe al guardar
@@ -89,7 +109,7 @@ namespace VinculosMetradoExcel
                 if (espejo != null && File.Exists(espejo))
                 {
                     var d = JsonSerializer.Deserialize<DatosInternos>(File.ReadAllText(espejo, Encoding.UTF8), Json);
-                    if (d != null) { Normalizar(d); d.Anclas.Clear(); return (d, Path.GetFileName(espejo)); }
+                    if (d != null) { Normalizar(d); d.Anclas.Clear(); d.AnclasRevision.Clear(); return (d, Path.GetFileName(espejo)); }
                 }
             }
             catch (Exception ex) { Registro.Log("leer espejo: " + ex.Message); }
@@ -113,6 +133,20 @@ namespace VinculosMetradoExcel
             return (new DatosInternos(), null);
         }
 
+        /// <summary>Datos que no se pudieron interpretar: se copian fuera del libro antes de que el próximo guardado los reemplace.</summary>
+        static void Rescatar(Excel.Workbook wb, string xml, Exception motivo)
+        {
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VinculosMetrado", "rescatados");
+                Directory.CreateDirectory(dir);
+                var r = Path.Combine(dir, Path.GetFileNameWithoutExtension(wb.Name) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".xml");
+                File.WriteAllText(r, xml, new UTF8Encoding(false));
+                Registro.Log("datos del libro ilegibles (" + motivo.Message + "): copia en " + r);
+            }
+            catch (Exception ex) { Registro.Log("rescatar datos: " + ex.Message); }
+        }
+
         static void Normalizar(DatosInternos d)
         {
             d.Proyecto ??= new Proyecto();
@@ -123,9 +157,19 @@ namespace VinculosMetradoExcel
                 if (d.Notas[k] == null) d.Notas.Remove(k); else d.Notas[k].Asegurar();
             }
             d.Anclas = new Dictionary<string, AnclaVmt>(d.Anclas ?? new Dictionary<string, AnclaVmt>(), StringComparer.OrdinalIgnoreCase);
+            d.AnclasRevision = new Dictionary<string, AnclaVmt>(d.AnclasRevision ?? new Dictionary<string, AnclaVmt>(), StringComparer.OrdinalIgnoreCase);
             d.GruposRevision = d.GruposRevision ?? new List<GrupoRevision>();
             foreach (var g in d.GruposRevision)
                 if (g.Items == null) g.Items = new List<ItemRevision>();
+            d.PartidasManuales = d.PartidasManuales ?? new List<PartidaManual>();
+            d.PerfilId = d.PerfilId ?? "";
+            if (d.PropiedadesNotas != null)
+            {
+                d.PropiedadesNotas.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Nombre));
+                foreach (var x in d.PropiedadesNotas) { x.Opciones = x.Opciones ?? new List<string>(); if (Array.IndexOf(TiposPropiedad.Todos, x.Tipo) < 0) x.Tipo = TiposPropiedad.Texto; }
+            }
+            foreach (var g in d.GruposRevision) g.Incluye = g.Incluye ?? new List<string>();
+            d.Proyecto.FuentesDwg = d.Proyecto.FuentesDwg ?? new List<FuenteDwg>();
         }
 
         /// <summary>Reemplaza la parte XML de VMT en el libro (el libro queda con cambios sin guardar, como cualquier edición).

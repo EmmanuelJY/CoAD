@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0"
+                    AppVersion="1.0.0"
+                    Name="Civil3DMcp"
+                    Description="Servidor MCP para conectar Civil 3D con agentes de IA"
+                    Author="CoAD"
+                    ProductCode="{6E0C7B7E-3B0E-4C55-9E0C-2F4B8C1D5A31}"
+                    UpgradeCode="{B1A4D9F2-7C53-4E0A-8D26-95E3A7F06C14}"
+                    ProductType="Application"
+                    AutodeskProduct="Civil3D">
+  <CompanyDetails Name="CoAD" />
+
+  <!-- Civil 3D 2026 (.NET 8) -->
+  <Components Description="Civil 3D 2026">
+    <RuntimeRequirements OS="Win64" Platform="Civil3D" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="Civil3DMcp" Version="1.0.0" ModuleName="./Contents/2026/Civil3DMcp.dll"
+                    AppDescription="Servidor MCP de Civil 3D" LoadOnAutoCADStartup="True" />
+  </Components>
+
+  <!-- Civil 3D 2027 (.NET 10) -->
+  <Components Description="Civil 3D 2027">
+    <RuntimeRequirements OS="Win64" Platform="Civil3D" SeriesMin="R26.0" SeriesMax="R26.0" />
+    <ComponentEntry AppName="Civil3DMcp" Version="1.0.0" ModuleName="./Contents/2027/Civil3DMcp.dll"
+                    AppDescription="Servidor MCP de Civil 3D" LoadOnAutoCADStartup="True" />
+  </Components>
+</ApplicationPackage>

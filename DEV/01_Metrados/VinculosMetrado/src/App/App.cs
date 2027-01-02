@@ -36,7 +36,7 @@ namespace VinculosMetrado
 
     public static class App
     {
-        public const string Version = "0.2.7";
+        public static readonly string Version = typeof(App).Assembly.GetName().Version.ToString(3);
 
         public static void Log(string s)
         {

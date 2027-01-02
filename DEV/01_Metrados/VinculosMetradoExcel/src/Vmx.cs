@@ -37,6 +37,31 @@ namespace VinculosMetradoExcel
         public bool CursorAExcel { get; set; } = true;
         /// <summary>Si AutoCAD está bloqueado (cuadro de diálogo o comando), no preguntar: repetir el último pedido cuando quede libre.</summary>
         public bool ReintentarAlLiberar { get; set; } = false;
+        /// <summary>Mostrar un aviso discreto en el panel cuando se copia y pega una celda que tenía notas o vínculos (MLINK 0.7.0).</summary>
+        public bool AvisarCopiaMetadatos { get; set; } = true;
+        /// <summary>Guía visual en cruz (fila, columna y encabezados) para la celda activa de Excel, sin alterar el archivo.</summary>
+        public bool GuiaVisualCelda { get; set; } = false;
+        /// <summary>Paleta de color de la guía visual de celda activa: violeta | cian | magenta | esmeralda.</summary>
+        public string ColorGuiaVisual { get; set; } = "violeta";
+        /// <summary>Revisión celdas: al poner un estado, elegir la celda siguiente de la lista.</summary>
+        public bool AvanzarAlMarcar { get; set; } = true;
+        /// <summary>Ventana Revisión en vista compacta (una celda a la vez).</summary>
+        public bool RevisionCompacta { get; set; }
+        /// <summary>Revisión celdas: rótulos pequeños (CELDA · ESTADO · VALOR · ELEMENTO) encima de la fila de la celda.</summary>
+        public bool RevisionRotulos { get; set; } = true;
+        /// <summary>Revisión celdas: al dejar una celda Aprobada o No aplica, dar por resueltas también sus notas.</summary>
+        public bool ResolverNotasAlAprobar { get; set; } = true;
+        /// <summary>Revisión celdas: orden de la lista (MotorRevision.Ordenes) y si va al revés.</summary>
+        public string OrdenRevision { get; set; } = MotorRevision.OrdenGrupo;
+        public bool OrdenRevisionAlReves { get; set; } = false;
+        /// <summary>Revisión celdas: pintar la celda en Excel con el color de su estado.</summary>
+        public bool PintarRevision { get; set; } = true;
+        /// <summary>Revisión celdas: filtro de la lista (RevisionCeldas.Vistas).</summary>
+        public string VistaRevision { get; set; } = RevisionCeldas.VistaPorRevisar;
+        /// <summary>Sección «Criterio de la regla» y propuestas por criterio (capas, bloques, texto cercano). Desactivada desde la 0.8.0
+        /// mientras se rehace: con false el motor solo usa los objetos elegidos a mano y no se ofrece «Proponer».</summary>
+        /// <summary>Sistema de reglas por criterio: retirado en 0.8.1 (la variabilidad de los planos no da propiedades repetibles). Se lee y se ignora.</summary>
+        public bool CriteriosRegla { get => false; set { } }
 
         /// <summary>Lleva al cliente de AutoCAD las opciones que usa al ir y al traer su ventana.</summary>
         public void AplicarACad()
@@ -66,8 +91,11 @@ namespace VinculosMetradoExcel
 
         public static PreferenciasVmx Cargar()
         {
-            try { if (File.Exists(Ruta)) return JsonSerializer.Deserialize<PreferenciasVmx>(File.ReadAllText(Ruta)) ?? new PreferenciasVmx(); } catch { }
-            return new PreferenciasVmx();
+            PreferenciasVmx p = null;
+            try { if (File.Exists(Ruta)) p = JsonSerializer.Deserialize<PreferenciasVmx>(File.ReadAllText(Ruta)); } catch { }
+            p ??= new PreferenciasVmx();
+            Motor.CriteriosActivos = p.CriteriosRegla;
+            return p;
         }
 
         public void Guardar()
@@ -78,7 +106,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.5.2";
+        public const string Version = "0.9.4";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -111,8 +139,8 @@ namespace VinculosMetradoExcel
         public static LibroVmt Libro(Excel.Workbook wb)
         {
             if (wb == null) return null;
-            var k = Clave(wb);
-            if (!libros.TryGetValue(k, out var lv) || !EsMismo(lv.Wb, wb)) { lv = new LibroVmt(wb); libros[k] = lv; }
+            var lv = Existente(wb);
+            if (lv == null) { lv = new LibroVmt(wb); libros[Clave(wb)] = lv; }
             return lv;
         }
 
@@ -120,7 +148,12 @@ namespace VinculosMetradoExcel
         public static LibroVmt Existente(Excel.Workbook wb)
         {
             if (wb == null) return null;
-            return libros.TryGetValue(Clave(wb), out var lv) && EsMismo(lv.Wb, wb) ? lv : null;
+            var k = Clave(wb);
+            if (libros.TryGetValue(k, out var lv) && EsMismo(lv.Wb, wb)) return lv;
+            // «Guardar como» cambia el nombre: sigue siendo el mismo estado. Con dos, el más viejo pisaría al otro al guardar.
+            foreach (var kv in libros.ToList())
+                if (EsMismo(kv.Value.Wb, wb)) { libros.Remove(kv.Key); libros[k] = kv.Value; return kv.Value; }
+            return null;
         }
 
         /// <summary>Corre una función en el hilo de Excel (contexto WPF) y devuelve su resultado.</summary>
@@ -134,7 +167,18 @@ namespace VinculosMetradoExcel
 
         public static LibroVmt Actual { get { try { return Libro(App.ActiveWorkbook); } catch { return null; } } }
 
-        public static void Olvidar(Excel.Workbook wb) { try { libros.Remove(Clave(wb)); } catch { } }
+        /// <summary>Suelta los libros que ya se cerraron. No al empezar a cerrar: Excel todavía puede preguntar si guarda, o el usuario cancelar.</summary>
+        public static void OlvidarCerrados()
+        {
+            foreach (var kv in libros.ToList())
+                try { _ = kv.Value.Wb.FullName; }
+                catch (COMException ex) when (Ocupado(ex)) { }
+                catch { libros.Remove(kv.Key); }
+        }
+
+        /// <summary>Excel no atendió la llamada por estar ocupado (editando una celda, con un cuadro abierto): el objeto sí existe.</summary>
+        public static bool Ocupado(COMException ex) =>
+            ex.HResult == unchecked((int)0x80010001) || ex.HResult == unchecked((int)0x8001010A) || ex.HResult == unchecked((int)0x800AC472);
 
         // ------------------------------------------------------------ paneles (uno por ventana de Excel)
 
@@ -150,7 +194,7 @@ namespace VinculosMetradoExcel
             if (!paneles.TryGetValue(h, out var p))
             {
                 if (!ver) return;
-                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "Vínculos de metrado");
+                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "MLINK");
                 ctp.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
                 ctp.Width = 430;
                 var host = (PanelHost)ctp.ContentControl;
@@ -199,13 +243,27 @@ namespace VinculosMetradoExcel
             catch { }
         }
 
-        /// <summary>Selecciona una celda de un libro (cambia de hoja si hace falta).</summary>
+        /// <summary>Selecciona una celda de un libro, cambia de hoja si hace falta y la desplaza para que quede claramente visible.</summary>
         public static void IrACelda(LibroVmt lv, int fila, int col, string hoja = null)
         {
             var ws = (Excel.Worksheet)lv.Wb.Worksheets[hoja ?? lv.Hoja];
             ((Excel._Workbook)lv.Wb).Activate();
             ((Excel._Worksheet)ws).Activate();
-            ((Excel.Range)ws.Cells[fila, col]).Select();
+            var rng = (Excel.Range)ws.Cells[fila, col];
+            try { App.Goto(rng, false); } catch { }
+            try { rng.Select(); } catch { }
+            // Desplazar la ventana para que la celda quede visible arriba-izquierda (no oculta a la izquierda ni tapada por ventanas flotantes)
+            try
+            {
+                var win = App.ActiveWindow;
+                if (win != null)
+                {
+                    win.ScrollRow = Math.Max(1, fila - 6);
+                    // Para columnas A..I mantener visible desde col A (descripción/elemento); más a la derecha desplazar suavemente
+                    win.ScrollColumn = col <= 9 ? 1 : Math.Max(1, col - 3);
+                }
+            }
+            catch { }
         }
     }
 }

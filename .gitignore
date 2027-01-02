@@ -9,6 +9,7 @@ build/
 # Paquetes compilados (se publican como Releases, no en el código)
 *.bundle/
 *.zip
+*-Setup.exe
 
 # AutoCAD
 *.bak

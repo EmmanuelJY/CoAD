@@ -2,7 +2,7 @@
 
 Resumen generado automáticamente desde [herramientas.json](herramientas.json) mediante `scripts/Actualizar-Indices.ps1` (si no coinciden, manda el JSON). Estados: **estable** probado en AutoCAD · **beta** probado en parte · **sin-probar** · **legado** se conserva, no se mantiene.
 
-Actualizado: 2026-12-24.
+Actualizado: 2026-12-30.
 
 ### 01 Metrados: Metrados, plantillas y control de avance
 
@@ -11,10 +11,10 @@ Actualizado: 2026-12-24.
 | [SyncPlantilla](DEV/01_Metrados/SyncPlantilla) | LISP | v6 | sin-probar | `SP` | `SPL`, `SPLRECARGA`, `SPLMODO`, `SPLCAJA`… | Sincroniza capas, estilos y el contenido de un recuadro _LAYSINC desde un DWG plantilla, y avisa de cambios. |
 | [MTR_DESPIECE](DEV/01_Metrados/MTR_DESPIECE) | Script LISP + PS | — | beta | `MTR` | por script (`run_b.ps1`) | Despiece de volumen y encofrado de estribos sobre la plantilla MTR-PUENTES, ejecutado por scripts a traves del MCP. |
 | [NomCapas](DEV/01_Metrados/NomCapas) | LISP | v2 | sin-probar | `NC` | `NCAPA`, `NCCODIGO`, `NCLISTA`, `NCMETRAR`… | Crea, valida y migra capas segun la norma de nomenclatura de capas para metrados viales. |
-| [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.6.1 | beta | `VMX` | `Pestana Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (valor recortado + texto completo en comentario para objetos textuales/compuestos, doble clic los selecciona en AutoCAD), regla por criterio, formula con asistencia, historial de notas con editor/visor Markdown mejorado (barra de formato, vista previa en vivo y casillas clicables) e indice de partidas; guarda reglas, avance, notas y Grupos de Revision dentro del libro. Ventana Revision celdas: seguimiento celda por celda por grupos con la paleta oficial de 6 colores e independiente de AutoCAD. Ventana Procesar objetos, Reporte por secciones, servidor MCP en :7791 y utilidad CLI VmxLote para inyectar y validar por lotes sin abrir Excel. |
+| [VinculosMetradoExcel](DEV/01_Metrados/VinculosMetradoExcel) | Complemento de Excel | 0.9.4 | beta | `VMX` | `Pestana MLINK · Metrados (Excel)`, `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`… | MLINK Excel (VinculosMetradoExcel, Excel-DNA .NET 8) bilateral y Multi-DWG con AutoCAD / Civil 3D: panel lateral con pestanas Celda, Notas e Indice (cambio con un clic); objetos vinculados elegidos a mano con valor, comentario y aviso de objetos ocultos (sin sistema de reglas por criterio desde 0.8.1); revision por estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con un solo estado por celda y grupos que reunen otros grupos, en vista completa o compacta; notas opcionales con titulo, categoria, propiedades tipo Notion y editor de Markdown en vivo (los comentarios pasan a notas); ventana Rangos de partida y perfiles de planilla; formula con asistencia, copiar/pegar metadatos, Guia fila/col, Procesar objetos, Reporte por secciones, MCP en :7791 y CLI VmxLote. |
 | [EstadosCAD](DEV/01_Metrados/EstadosCAD) | Plugin .NET | 1.0.0 | estable | `EST` | `ESTADOS`, `ESTTODO`, `ESTPROCESO`, `ESTCOMPLETO`… | Paleta acoplable para clasificar objetos en grupos con estados To Do / Process / Complete guardados en el DWG. |
-| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.5.0 | beta | `VMT` | `VMT`, `VMTCELDAS`, `VMTAGREGAR`, `VMTLIMPIAR`… | Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para IA) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio (incluye HandlesRestar, Offset y rangos VAR a-b), mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para secciones y paleta VMTREV para grupos de revision de elementos de metrado con coloreado visual no destructivo (overrule). Soporte headless en accoreconsole para VMTVOLCAR. |
-| [MetradoPerfilado](DEV/01_Metrados/MetradoPerfilado) | LISP | 1.2 | beta | `MPF` | `MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`… | Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. |
+| [VinculosMetrado](DEV/01_Metrados/VinculosMetrado) | Plugin .NET | 0.7.4 | beta | `VMT` | `MLINK`, `MLINKCELDAS`, `MLINKAGREGAR`, `MLINKLIMPIAR`… | MLINK CAD (VinculosMetrado): aplicacion independiente y conector Multi-DWG para AutoCAD / Civil 3D (2024-2027) que vincula celdas de Excel de metrados con objetos de uno o varios DWG, diagnostica elementos ocultos (HIDEOBJECTS, capas apagadas o inutilizadas, borrados) con opcion de mostrarlos, soporta reconocimiento personalizado de partidas (PartidaManual y PerfilMetrado), paletas MLINKSEC/VMTSEC y MLINKREV/VMTREV con doble clic, re-clic en misma fila y coloreado visual no destructivo (overrule), y modo headless VMTVOLCAR. |
+| [MetradoPerfilado](DEV/01_Metrados/MetradoPerfilado) | LISP | 1.4 | beta | `MPF` | `MPF`, `MPFLOTE`, `MPFCAMBIA`, `MPFCONTROL`… | Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. Con MPFMEJ, sombrea y anota el corte por mejoramiento bajo la subrasante. |
 
 ### 02 Geologia: Leyendas y codigos geologicos
 
@@ -26,6 +26,7 @@ Actualizado: 2026-12-24.
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
+| [LayoutPlotStyle](DEV/03_Layouts/LayoutPlotStyle) | LISP | 1.1 | sin-probar | `LPS` | `LPS`, `-LPS`, `LPSHELP` | Cambia la tabla de estilos de trazado (CTB/STB) de varios layouts a la vez y guarda perfiles reutilizables. |
 | [LayoutsTramo](DEV/03_Layouts/LayoutsTramo) | LISP | — | sin-probar | — | `LPT` | Genera las laminas de perfil de un tramo alineando los viewports con los puntos COGO creados por PCT. |
 | [PuntosLayouts](DEV/03_Layouts/PuntosLayouts) | LISP | — | sin-probar | — | `PCL` | Crea puntos COGO en las progresivas limite de los viewports de cada lamina sobre una polilinea del tramo. |
 | [PuntosTramos](DEV/03_Layouts/PuntosTramos) | LISP | — | sin-probar | — | `PCT` | Lee la tabla TRAMO \| INICIO \| FINAL \| DESCRIPTION y crea los puntos COGO limite de viewports de todas las laminas. |
@@ -56,7 +57,7 @@ Actualizado: 2026-12-24.
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
 | [ExportarSVG](DEV/06_Exportar/ExportarSVG) | LISP | — | beta | `ESV / EIM` | `SVGSEL`, `EXPSVG`, `SVGMARCO`, `SVGOPC`… | Exporta una seleccion o un marco a SVG, EMF, PNG o JPEG y la inserta en Excel (ExportarSVG.lsp antiguo y ExportarImagen.lsp nuevo). |
-| [ExportarImagenPlugin](DEV/06_Exportar/ExportarImagenPlugin) | Plugin .NET | 1.0.0 | beta | `EXPIMG` | `EXPIMG`, `EXPIMGMARCO`, `EXPIMGCFG`, `-EXPIMGCFG`… | Version .NET de ExportarImagen.lsp: exporta seleccion o marco a imagen y la envia a Excel. Usa los mismos comandos que el LISP: no cargar ambos. |
+| [ExportarImagenPlugin](DEV/06_Exportar/ExportarImagenPlugin) | Plugin .NET | 1.0.2 | beta | `EXPIMG` | `EXPIMG`, `EXPIMGMARCO`, `EXPIMGCFG`, `-EXPIMGCFG`… | Version .NET de ExportarImagen.lsp: exporta seleccion o marco a imagen y la envia a Excel. Usa los mismos comandos que el LISP: no cargar ambos. |
 | [EXPLI](DEV/06_Exportar/EXPLI) | LISP | — | sin-probar | — | `EXPLI` | Mide y etiqueta polilineas de perfil y exporta sus metrados a CSV (EXP-STC.xlsx de apoyo). |
 | [ExportarTextosCSV](DEV/06_Exportar/ExportarTextosCSV) | LISP | — | sin-probar | — | `EXPTXT` | Exporta textos de las capas 00-PGR y 00-MTR a <dibujo>_TEXTOS.csv, una linea por seleccion. |
 | [ExportarDatos](DEV/06_Exportar/ExportarDatos) | Plugin .NET | 1.3.0 | beta | `EXD` | `EXD`, `EXDLOTES`, `EXDCONJUNTO`, `EXDEXPORTAR`… | Exporta datos de objetos (AutoCAD y Civil 3D) a CSV, Excel, JSON o tabla, por conjunto o por lotes, con columnas filtradas, procesos por lote, acciones (colores, capa, multileader, LISP) y plantillas; ventana independiente WPF con vista previa en vivo y panel de ejecución rápida en la pestaña CoAD de la cinta. |
@@ -70,11 +71,15 @@ Actualizado: 2026-12-24.
 | [CopyLayers](DEV/07_Productividad/CopyLayers) | LISP | — | sin-probar | — | `CPL` | Copia, transfiere o respalda objetos filtrados entre capas con seleccion continua. |
 | [GRAB](DEV/07_Productividad/GRAB) | LISP | — | sin-probar | `GRAB` | `GRAB`, `GRABPASOS` | Grabador de pasos: registra comandos, capas y objetos para convertirlos luego en un LISP con Claude. |
 | [Observacion](DEV/07_Productividad/Observacion) | LISP | — | sin-probar | `OBS` | `OBS` | Bloque de observacion con codigo, estado y nombre, vinculado a un objeto y senalado con flecha. |
+| [LispManager](DEV/07_Productividad/LispManager) | Plugin .NET | 1.0.0 | sin-probar | `LSM` | `LSM`, `LSMSCAN`, `LSMNEWS`, `LSMSEEN`… | Panel acoplable y panel de cinta que listan las rutinas LISP y sus comandos, marcan las nuevas y actualizadas y permiten cargarlas y ejecutarlas. |
+| [MediaRibbon](DEV/07_Productividad/MediaRibbon) | Plugin .NET | 1.0.0 | beta | `MEDIA` | `MEDIA`, `MEDIAOPEN`, `MEDIAPLAY`, `MEDIANEXT`… | Controla desde la cinta la musica que suena en Windows (YouTube Music en el navegador y otros programas). |
+| [PanelSpotify](DEV/07_Productividad/PanelSpotify) | Plugin .NET | 1.1.0 | beta | `SPOTIFY` | `SPOTIFY`, `SPOTIFYPLAY`, `SPOTIFYSIG`, `SPOTIFYANT`… | Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola. |
 
 ### 08 IA: Integracion con agentes de IA (MCP)
 
 | Herramienta | Tipo | Versión | Estado | Prefijo | Comandos principales | Qué hace |
 |---|---|---|---|---|---|---|
+| [Civil3D-MCP](DEV/08_IA/Civil3D-MCP) | Plugin .NET | 1.0.0 | beta | `C3M` | `C3MSTART`, `C3MSTOP`, `C3MSTATUS`, `C3MLOG`… | Servidor MCP dentro de Civil 3D (localhost:7786/mcp en 2026) para que un agente de IA consulte, cree y edite puntos, superficies, ejes, perfiles, corredores, secciones, volumenes y redes, y llame al resto de la API. |
 | [AutoCAD-MCP](DEV/08_IA/AutoCAD-MCP) | Plugin .NET | 1.2.0 | estable | `MCP` | `MCPSTART`, `MCPSTOP`, `MCPSTATUS`, `MCPLOG` | Servidor MCP dentro de AutoCAD (Streamable HTTP en localhost:7777/mcp y puente stdio) para que cualquier agente de IA (Antigravity, Claude, Cursor, VS Code, etc.) lea/modifique el dibujo y ejecute LISP. |
 
 Las versiones históricas anteriores de rutinas LISP se conservan en el tag de Git `archivo-versiones-lisp` (ver [Documentation/GUIA_REPOSITORIO.md](Documentation/GUIA_REPOSITORIO.md)).
@@ -93,4 +98,4 @@ Las versiones históricas anteriores de rutinas LISP se conservan en el tag de G
 
 ## Prefijos ocupados
 
-`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.
+`SP` `MTR` `NC` `VMX` `EST` `VMT` `MPF` `LG` `LPS` `PMA` `HMU` `EDH` `LOTE` `ESV` `EIM` `EXPIMG` `EXD` `FSEL` `WHEEL` `GRAB` `OBS` `LSM` `MEDIA` `SPOTIFY` `C3M` `MCP` y los comandos de cada rutina LISP. Antes de crear un comando nuevo, buscarlo en `herramientas.json`.

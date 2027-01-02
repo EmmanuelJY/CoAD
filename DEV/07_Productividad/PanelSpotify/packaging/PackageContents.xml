@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AppVersion="1.1.0" Name="PanelSpotify"
+    Description="Panel para escuchar Spotify Premium dentro de AutoCAD y Civil 3D (uso personal)"
+    Author="Uso personal" ProductCode="{8D0B7E43-2F2C-4B7B-9C0A-51E1F0A6D3B2}" UpgradeCode="{C1B5A8F6-7D19-4C32-8E44-0B7A92D5E6C8}"
+    ProductType="Application" AutodeskProduct="AutoCAD">
+  <CompanyDetails Name="Uso personal" />
+  <Components Description="AutoCAD y Civil 3D 2026">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="PanelSpotify" Version="1.1.0" ModuleName="./Contents/2026/PanelSpotify.dll" AppDescription="Panel de Spotify" LoadOnAutoCADStartup="True" LoadOnAppearance="True" />
+  </Components>
+  <Components Description="AutoCAD y Civil 3D 2027">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R26.0" SeriesMax="R26.0" />
+    <ComponentEntry AppName="PanelSpotify" Version="1.1.0" ModuleName="./Contents/2027/PanelSpotify.dll" AppDescription="Panel de Spotify" LoadOnAutoCADStartup="True" LoadOnAppearance="True" />
+  </Components>
+</ApplicationPackage>

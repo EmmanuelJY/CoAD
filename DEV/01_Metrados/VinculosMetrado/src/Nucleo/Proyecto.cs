@@ -32,6 +32,16 @@ namespace VinculosMetrado
             return f;
         }
 
+        /// <summary>Quita objetos elegidos a mano de la regla, con sus fichas. Los que salen del criterio no se tocan. Devuelve cuántos quitó.</summary>
+        public int QuitarManuales(ICollection<string> handles)
+        {
+            if (Regla?.Handles == null || handles == null) return 0;
+            var quitar = new HashSet<string>(Regla.Handles.Where(h => handles.Contains(h, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+            Regla.Handles.RemoveAll(quitar.Contains);
+            Objetos?.RemoveAll(o => quitar.Contains(o.Handle ?? ""));
+            return quitar.Count;
+        }
+
         /// <summary>
         /// Pone al día las fichas con lo leído en vivo del dibujo, sin tocar el valor extraído ni el comentario.
         /// vigentes: todos los objetos que hoy son de la celda (null = no quitar ninguno); las fichas de los demás se quitan.
@@ -65,6 +75,38 @@ namespace VinculosMetrado
         }
     }
 
+    /// <summary>Valor que un objeto muestra por sí mismo, sin que la regla diga cómo medirlo (0.7.7).</summary>
+    public static class LecturaPropia
+    {
+        /// <summary>Medida natural de una clase DXF: la cota y el texto, su valor; la línea, su longitud; el sombreado, su área…</summary>
+        public static Medida MedidaDe(string clase)
+        {
+            var c = (clase ?? "").ToUpperInvariant();
+            bool Es(params string[] xs) => xs.Contains(c);
+            if (EsCota(c)) return Medida.Valor;
+            if (Es("MULTILEADER", "MLEADER", "TEXT", "MTEXT", "ATTRIB", "TEXTO", "DIRECTRIZ")) return Medida.Valor;
+            if (Es("HATCH", "REGION") || c.Contains("SURFACE")) return Medida.Area;
+            if (Es("3DSOLID", "SOLIDO3D")) return Medida.Volumen;
+            if (Es("INSERT", "BLOQUE", "POINT", "PUNTO")) return Medida.Conteo;
+            if (c.Contains("LINE") || c.Contains("LINEA") || Es("ARC", "ARCO", "CIRCLE", "CIRCULO", "SPLINE", "ELLIPSE", "ELIPSE", "CIVIL") || c.Contains("ALIGNMENT") || c.Contains("FEATURE")) return Medida.Longitud;
+            return Medida.Valor;
+        }
+
+        public static bool EsCota(string clase) { var c = (clase ?? "").ToUpperInvariant(); return c == "COTA" || c.Contains("DIMENSION"); }
+
+        /// <summary>
+        /// Valor que se muestra. La cota sin texto propio está en unidades del dibujo y pasa a metros. Un texto solo da valor si tiene un único
+        /// número: en «5 Ø1/2" @ 0.20» no se sabe cuál es, y mostrar uno cualquiera engañaría.
+        /// </summary>
+        public static double? Valor(string clase, string texto, double? leido, double factor)
+        {
+            if (leido == null) return null;
+            if (MedidaDe(clase) != Medida.Valor) return leido;
+            if (string.IsNullOrWhiteSpace(texto)) return EsCota(clase) ? leido * (factor > 0 ? factor : 1) : (double?)null;
+            return System.Text.RegularExpressions.Regex.Matches(texto, @"\d+(?:[.,]\d+)*").Count == 1 ? leido : (double?)null;
+        }
+    }
+
     /// <summary>Lo que se sabe de un objeto vinculado a una celda, guardado en el libro (VMX-06).</summary>
     public sealed class ObjetoVinculado
     {
@@ -72,6 +114,7 @@ namespace VinculosMetrado
         public string Clase { get; set; } = "";        // nombre legible (Cota alineada, Polilínea…)
         public string Capa { get; set; } = "";
         public double? Medida { get; set; }            // medida leída con la regla de la celda
+        public double? Lectura { get; set; }           // sin medida de la regla: valor propio del objeto (longitud de una cota…), solo para mostrarlo
         public string Texto { get; set; } = "";        // texto visible (cota reemplazada, MText…), corto
         public double? ValorExtraido { get; set; }     // valor numérico recortado que va a la celda (p. ej. 0.15 de "Acero Z1: 1/2\" @ 0.15" o 3.15 de "VAR 1.3-5")
         public string ValorTexto { get; set; }         // valor textual recortado si la celda no es numérica (p. ej. "1/2\"" de "Acero Z1: 1/2\" @ 0.15")
@@ -184,8 +227,53 @@ namespace VinculosMetrado
         }
     }
 
+    /// <summary>Fuente CAD registrada en un proyecto Multi-DWG (MLINK 0.6.0): permite vincular celdas a distintos archivos DWG.</summary>
+    public sealed class FuenteDwg
+    {
+        public string Alias { get; set; } = "";         // identificador corto (p. ej. "PTE05", "ESTRIBO", "DETALLES")
+        public string Nombre { get; set; } = "";        // nombre del archivo DWG (p. ej. "PUENTE_ESTRIBOS_MTR.dwg")
+        public string Ruta { get; set; } = "";          // ruta completa o relativa al libro
+        public double Factor { get; set; } = 0;         // 0 = hereda Config.Factor; >0 = factor específico de este dibujo
+        public string CodigoPlano { get; set; } = "";   // código de lámina / plano (p. ej. "ES-01")
+        public string Descripcion { get; set; } = "";
+    }
+
+    /// <summary>Qué dibujo abierto corresponde a un pedido. Puede haber copias del mismo nombre en otras carpetas: nunca se toma una por otra.</summary>
+    public static class DibujoPedido
+    {
+        /// <summary>Con carpeta, solo esa ruta. Con el nombre solo (con o sin .dwg), el único abierto que se llame así; si hay varios, error. null = no está abierto.</summary>
+        public static string Abierto(IEnumerable<string> rutas, string pedido)
+        {
+            pedido = (pedido ?? "").Trim();
+            if (pedido.Length == 0) return null;
+            var l = rutas.Where(r => !string.IsNullOrEmpty(r)).ToList();
+            var exacta = l.FirstOrDefault(r => string.Equals(r, pedido, StringComparison.OrdinalIgnoreCase));
+            if (exacta != null || Nombre(pedido) != pedido) return exacta;
+            bool ext = pedido.EndsWith(".dwg", StringComparison.OrdinalIgnoreCase);
+            var iguales = l.Where(r => string.Equals(ext ? Nombre(r) : Path.GetFileNameWithoutExtension(Nombre(r)), pedido, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (iguales.Count > 1)
+                throw new InvalidOperationException("Hay " + iguales.Count + " dibujos abiertos con el nombre «" + pedido + "». Cierra las copias que no correspondan: " + string.Join(" · ", iguales));
+            return iguales.FirstOrDefault();
+        }
+
+        /// <summary>Como Abierto, con la ruta que registró el libro. Si ese archivo existe y lo abierto es una copia de otra carpeta, error; si no existe (otro equipo), vale el nombre.</summary>
+        public static string DelLibro(IEnumerable<string> rutas, string nombre, string registrada, Func<string, bool> existe)
+        {
+            var l = rutas.ToList();
+            if (string.IsNullOrWhiteSpace(registrada) || !existe(registrada)) return Abierto(l, nombre);
+            var r = Abierto(l, registrada);
+            if (r != null) return r;
+            var otra = Abierto(l, Nombre(registrada));
+            if (otra != null)
+                throw new InvalidOperationException("AutoCAD tiene abierta una copia de otra carpeta: " + otra + ". El libro usa " + registrada + ". Abre ese dibujo, o registra el nuevo archivo en las fuentes DWG del libro.");
+            return null;
+        }
+
+        static string Nombre(string ruta) { int i = ruta.LastIndexOfAny(new[] { '\\', '/' }); return i < 0 ? ruta : ruta.Substring(i + 1); }
+    }
+
     /// <summary>
-    /// Proyecto de metrado: el Excel (plantilla), la hoja, el DWG fuente y la regla de cada celda.
+    /// Proyecto de metrado: el Excel (plantilla), la hoja, el DWG fuente (o múltiples fuentes DWG) y la regla de cada celda.
     /// Las reglas son portables: la misma plantilla sirve para otro DWG.
     /// </summary>
     public sealed class Proyecto
@@ -193,9 +281,107 @@ namespace VinculosMetrado
         public int Version { get; set; } = 1;
         public string Excel { get; set; } = "";        // nombre del archivo (relativo a la carpeta del proyecto)
         public string Hoja { get; set; } = "";
-        public string Dwg { get; set; } = "";          // último DWG usado (informativo)
+        public string Dwg { get; set; } = "";          // DWG principal / por defecto del libro
+        public List<FuenteDwg> FuentesDwg { get; set; } = new List<FuenteDwg>();   // fuentes adicionales para proyectos Multi-DWG
         public Config Config { get; set; } = new Config();
         public List<CeldaProyecto> Celdas { get; set; } = new List<CeldaProyecto>();
+
+        /// <summary>Busca una fuente DWG registrada por Ruta, Nombre de archivo o Alias. Error si el alias es de varias: no se elige una por otra.</summary>
+        public FuenteDwg Fuente(string aliasONombre)
+        {
+            if (string.IsNullOrWhiteSpace(aliasONombre) || FuentesDwg == null) return null;
+            var k = aliasONombre.Trim();
+            var nombre = Path.GetFileName(k);
+            var directa = FuentesDwg.FirstOrDefault(f => !string.IsNullOrEmpty(f.Ruta) && string.Equals(f.Ruta, k, StringComparison.OrdinalIgnoreCase))
+                       ?? FuentesDwg.FirstOrDefault(f => string.Equals(f.Nombre, nombre, StringComparison.OrdinalIgnoreCase));
+            if (directa != null) return directa;
+            var conAlias = ConAlias(k);
+            if (conAlias.Count > 1)
+                throw new InvalidOperationException("El alias «" + k + "» es de varios dibujos del libro (" + string.Join(", ", conAlias.Select(f => f.Nombre)) + "). Elige otra vez el dibujo en la regla de la celda.");
+            return conAlias.FirstOrDefault();
+        }
+
+        List<FuenteDwg> ConAlias(string alias) => FuentesDwg.Where(f => string.Equals(f.Alias, alias, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        /// <summary>Lo que guarda una regla para señalar esa fuente: su alias, o el nombre del archivo si el alias está repetido.</summary>
+        public string ClaveFuente(FuenteDwg f) => string.IsNullOrWhiteSpace(f.Alias) || ConAlias(f.Alias).Count > 1 ? f.Nombre : f.Alias;
+
+        /// <summary>Registra o actualiza una fuente DWG en el proyecto. Si Dwg principal está vacío, lo fija también.</summary>
+        public FuenteDwg RegistrarFuente(string rutaONombre, string alias = null, string codigoPlano = null, double factor = 0, string descripcion = null)
+        {
+            if (string.IsNullOrWhiteSpace(rutaONombre)) return null;
+            if (FuentesDwg == null) FuentesDwg = new List<FuenteDwg>();
+            var limpio = rutaONombre.Trim();
+            var nombre = Path.GetFileName(limpio);
+            var f = Fuente(alias) ?? Fuente(limpio);
+            if (f == null)
+            {
+                var al = string.IsNullOrWhiteSpace(alias) ? Path.GetFileNameWithoutExtension(nombre) : alias.Trim();
+                // sin recortar: los nombres de una serie (…CORR-1, …CORR-16) solo se distinguen al final
+                if (ConAlias(al).Count > 0) al = nombre;
+                f = new FuenteDwg { Alias = al, Nombre = nombre };
+                FuentesDwg.Add(f);
+            }
+            if (!string.IsNullOrWhiteSpace(alias)) f.Alias = alias.Trim();
+            if (!string.IsNullOrWhiteSpace(nombre)) f.Nombre = nombre;
+            if (limpio.IndexOf('\\') >= 0 || limpio.IndexOf('/') >= 0) f.Ruta = limpio;
+            if (!string.IsNullOrWhiteSpace(codigoPlano)) f.CodigoPlano = codigoPlano.Trim();
+            if (factor > 0) f.Factor = factor;
+            if (!string.IsNullOrWhiteSpace(descripcion)) f.Descripcion = descripcion.Trim();
+            if (string.IsNullOrEmpty(Dwg)) Dwg = f.Nombre;
+            return f;
+        }
+
+        /// <summary>Nombre de archivo DWG efectivo para una celda (de su regla, de sus fichas o del DWG principal del libro).</summary>
+        public string DwgEfectivo(CeldaProyecto c)
+        {
+            var rDwg = c?.Regla?.Dwg;
+            if (!string.IsNullOrWhiteSpace(rDwg))
+            {
+                var f = Fuente(rDwg);
+                return !string.IsNullOrEmpty(f?.Nombre) ? f.Nombre : Path.GetFileName(rDwg.Trim());
+            }
+            var fDwg = c?.Objetos?.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o.Dwg))?.Dwg;
+            if (!string.IsNullOrWhiteSpace(fDwg)) return Path.GetFileName(fDwg.Trim());
+            return Dwg ?? "";
+        }
+
+        /// <summary>
+        /// Celda que indica en qué dibujo leer juntos los objetos de varias (los números de una misma celda de Excel).
+        /// Una regla sin dibujo escrito se compara por el de sus fichas o, si no tiene, por el activo, que es donde se mide:
+        /// dejarlo en blanco no la hace de otro dibujo. Error si de verdad son dibujos distintos; null si ninguna lo escribe.
+        /// </summary>
+        public CeldaProyecto CeldaDelDibujo(IEnumerable<CeldaProyecto> celdas, string activo)
+        {
+            var lista = (celdas ?? Enumerable.Empty<CeldaProyecto>()).Where(c => c != null).ToList();
+            var con = lista.Where(c => !string.IsNullOrWhiteSpace(c.Regla?.Dwg)).ToList();
+            if (con.Count == 0) return null;
+            string De(CeldaProyecto c)
+            {
+                bool propio = !string.IsNullOrWhiteSpace(c.Regla?.Dwg) || (c.Objetos?.Any(o => !string.IsNullOrWhiteSpace(o.Dwg)) ?? false);
+                return propio || string.IsNullOrWhiteSpace(activo) ? DwgEfectivo(c) : Path.GetFileName(activo.Trim());
+            }
+            var dibujos = lista.Select(De).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (dibujos.Count > 1)
+                throw new InvalidOperationException("Los números de esta celda salen de dibujos distintos (" + string.Join(", ", dibujos) + "): revísalos uno por uno en el panel.");
+            return con[0];
+        }
+
+        /// <summary>Ruta completa (si está registrada) o nombre de archivo efectivo de una celda para abrir/resolver en AutoCAD.</summary>
+        public string RutaDwgEfectiva(CeldaProyecto c)
+        {
+            var rDwg = c?.Regla?.Dwg;
+            if (!string.IsNullOrWhiteSpace(rDwg))
+            {
+                var f = Fuente(rDwg);
+                if (f != null && !string.IsNullOrWhiteSpace(f.Ruta)) return f.Ruta;
+                return rDwg.Trim();
+            }
+            var nom = DwgEfectivo(c);
+            var f2 = Fuente(nom);
+            if (f2 != null && !string.IsNullOrWhiteSpace(f2.Ruta)) return f2.Ruta;
+            return nom;
+        }
 
         [JsonIgnore] public string Ruta;
 

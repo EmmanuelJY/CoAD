@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
@@ -14,9 +15,113 @@ using Polyline = Autodesk.AutoCAD.DatabaseServices.Polyline;
 
 namespace VinculosMetrado
 {
+    internal sealed class ResultadoIr
+    {
+        public bool Ok;
+        public bool DibujoNoAbierto;
+        public string Dibujo = "";
+        public string Espacio = "";
+        public int Objetos;
+        public int Faltan;
+        public int OtrosEspacios;
+        public List<string> Borrados = new List<string>();
+        public List<string> OcultosHide = new List<string>();
+        public List<string> OtraPartida = new List<string>();   // no se dibujan por «Ver solo …» de la paleta de secciones
+        public List<string> CapasApagadas = new List<string>();
+        public List<string> CapasInutilizadas = new List<string>();
+        public bool HayOcultos => OcultosHide.Count > 0 || OtraPartida.Count > 0 || CapasApagadas.Count > 0 || CapasInutilizadas.Count > 0;
+        public string Advertencia = "";
+        public string Mensaje = "";
+        public long Hwnd;
+
+        public object AObjetoApi() => new
+        {
+            ok = Ok,
+            dibujoNoAbierto = DibujoNoAbierto,
+            dibujo = Dibujo,
+            espacio = Espacio,
+            objetos = Objetos,
+            faltan = Faltan,
+            otrosEspacios = OtrosEspacios,
+            borrados = Borrados,
+            ocultosHide = OcultosHide,
+            otraPartida = OtraPartida,
+            capasApagadas = CapasApagadas,
+            capasInutilizadas = CapasInutilizadas,
+            hayOcultos = HayOcultos,
+            advertencia = Advertencia,
+            mensaje = string.IsNullOrEmpty(Mensaje) ? Advertencia : Mensaje,
+            hwnd = Hwnd,
+        };
+    }
+
     internal static class Acciones
     {
         static Document Doc => AcCore.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("No hay un dibujo abierto en AutoCAD.");
+
+        /// <summary>Documento abierto por su ruta o, si el pedido no trae carpeta, por su nombre (con o sin .dwg). Vacío = el activo; null = no está abierto.</summary>
+        public static Document ResolverDoc(string dibujo = null)
+        {
+            var dm = AcCore.DocumentManager;
+            if (string.IsNullOrWhiteSpace(dibujo)) return dm.MdiActiveDocument;
+            var l = dm.Cast<Document>().Where(d => d != null).ToList();
+            var ruta = DibujoPedido.Abierto(l.Select(d => d.Name), dibujo);
+            return ruta == null ? null : l.First(d => d.Name == ruta);
+        }
+
+        /// <summary>Pasa a ese dibujo. Solo fuera del contexto de comando. Si AutoCAD no cambia, error: lo que sigue actuaría sobre el que no es.</summary>
+        internal static void Activar(Document doc)
+        {
+            var dm = AcCore.DocumentManager;
+            if (dm.MdiActiveDocument != doc) dm.MdiActiveDocument = doc;
+            if (dm.MdiActiveDocument != doc) throw new InvalidOperationException("AutoCAD no pudo pasar al dibujo " + Path.GetFileName(doc.Name) + ". Actívalo y repite.");
+        }
+
+        /// <summary>Lista todos los dibujos abiertos actualmente en esta instancia de AutoCAD (Multi-DWG).</summary>
+        public static object DibujosAbiertos()
+        {
+            var dm = AcCore.DocumentManager;
+            var activo = dm.MdiActiveDocument;
+            var lista = new List<object>();
+            foreach (Document d in dm)
+            {
+                if (d == null) continue;
+                double factor = 1.0;
+                string ins = "";
+                try
+                {
+                    ins = d.Database.Insunits.ToString();
+                    factor = d.Database.Insunits == UnitsValue.Centimeters ? 0.01 : d.Database.Insunits == UnitsValue.Millimeters ? 0.001 : 1.0;
+                }
+                catch { }
+                lista.Add(new
+                {
+                    nombre = Path.GetFileName(d.Name ?? ""),
+                    ruta = d.Name ?? "",
+                    activo = ReferenceEquals(d, activo),
+                    insunits = ins,
+                    factorSugerido = factor,
+                });
+            }
+            return new { dibujos = lista, hwnd = Ventana() };
+        }
+
+        /// <summary>Abre un archivo DWG en AutoCAD (cuando el usuario confirma abrir un dibujo cerrado en modo Multi-DWG).</summary>
+        public static object AbrirDibujo(string ruta)
+        {
+            if (string.IsNullOrWhiteSpace(ruta)) return new { ok = false, mensaje = "No se indicó la ruta del dibujo." };
+            var ya = ResolverDoc(ruta);
+            if (ya != null)
+            {
+                Activar(ya);
+                return new { ok = true, yaAbierto = true, dibujo = ya.Name, nombre = Path.GetFileName(ya.Name), hwnd = Ventana() };
+            }
+            if (!File.Exists(ruta))
+                return new { ok = false, mensaje = "El archivo no existe en disco: " + ruta };
+            var doc = AcCore.DocumentManager.Open(ruta, false);
+            Activar(doc);
+            return new { ok = true, yaAbierto = false, dibujo = doc.Name, nombre = Path.GetFileName(doc.Name), hwnd = Ventana() };
+        }
 
         public static ObjectId Id(Database db, string handle)
         {
@@ -28,40 +133,167 @@ namespace VinculosMetrado
             catch { return ObjectId.Null; }
         }
 
-        /// <summary>Selecciona los objetos y encuadra la vista. Si están en otro layout (o en el modelo), cambia a ese espacio.</summary>
-        public static object Ir(List<string> handles, bool seleccionar = true)
+        /// <summary>Selecciona los objetos y encuadra la vista (soporta Multi-DWG, diagnóstico de ocultos por HIDEOBJECTS/capas y opción mostrarOcultos).</summary>
+        public static object Ir(List<string> handles, bool seleccionar = true, string dibujo = null, bool mostrarOcultos = false) =>
+            IrDetallado(handles, seleccionar, dibujo, mostrarOcultos).AObjetoApi();
+
+        internal static ResultadoIr IrDetallado(List<string> handles, bool seleccionar = true, string dibujo = null, bool mostrarOcultos = false)
         {
-            var doc = Doc; var db = doc.Database; var ed = doc.Editor;
-            var ids = handles.Select(h => Id(db, h)).Where(i => !i.IsNull).Distinct().ToList();
-            if (ids.Count == 0) return new { ok = false, mensaje = "Ningún objeto existe en el dibujo activo." };
+            var res = new ResultadoIr { Hwnd = Ventana() };
+            if (handles == null || handles.Count == 0) { res.Mensaje = "No se indicaron objetos."; return res; }
+            Document doc;
+            if (!string.IsNullOrWhiteSpace(dibujo))
+            {
+                doc = ResolverDoc(dibujo);
+                if (doc == null)
+                {
+                    res.DibujoNoAbierto = true;
+                    res.Dibujo = dibujo;
+                    res.Mensaje = "El dibujo «" + Path.GetFileName(dibujo) + "» no está abierto en AutoCAD.";
+                    return res;
+                }
+                Activar(doc);
+            }
+            else
+            {
+                doc = Doc;
+            }
+
+            res.Dibujo = Path.GetFileName(doc.Name ?? "");
+            var db = doc.Database;
+            var ed = doc.Editor;
+            var ids = new List<ObjectId>();
+            var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var h in handles)
+            {
+                if (string.IsNullOrWhiteSpace(h) || !vistos.Add(h.Trim())) continue;
+                var id = Id(db, h.Trim());
+                if (id.IsNull) res.Borrados.Add(h.Trim());
+                else ids.Add(id);
+            }
+            res.Faltan = res.Borrados.Count;
+            if (ids.Count == 0)
+            {
+                res.Mensaje = "Ningún objeto vinculado existe en el dibujo «" + res.Dibujo + "» (fueron borrados o pertenecen a otro DWG).";
+                res.Advertencia = res.Mensaje;
+                return res;
+            }
+
             string espacio = null;
             Extents3d? ext = null;
             var enEspacio = new List<ObjectId>();
+            var capasApagadas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var capasInutilizadas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var idsOcultosHide = new List<ObjectId>();
+            var idsCapasMostrar = new HashSet<ObjectId>();
+            var capasObjetos = new HashSet<ObjectId>();
+
             using (var tr = db.TransactionManager.StartOpenCloseTransaction())
             {
-                // el espacio de la mayoría de los objetos
-                var porEspacio = ids.GroupBy(i => ((Entity)tr.GetObject(i, OpenMode.ForRead)).OwnerId).OrderByDescending(g => g.Count()).First();
+                var entidades = new List<(ObjectId id, Entity ent)>();
+                foreach (var i in ids)
+                {
+                    if (tr.GetObject(i, OpenMode.ForRead, false) is Entity ent) entidades.Add((i, ent));
+                    else res.Borrados.Add(i.Handle.ToString());
+                }
+                if (entidades.Count == 0)
+                {
+                    tr.Commit();
+                    res.Faltan = res.Borrados.Count;
+                    res.Mensaje = "Ningún objeto gráfico vinculado existe en «" + res.Dibujo + "».";
+                    res.Advertencia = res.Mensaje;
+                    return res;
+                }
+                var porEspacio = entidades.GroupBy(x => x.ent.OwnerId).OrderByDescending(g => g.Count()).First();
                 var btr = (BlockTableRecord)tr.GetObject(porEspacio.Key, OpenMode.ForRead);
                 espacio = btr.LayoutId.IsNull ? "Model" : ((Layout)tr.GetObject(btr.LayoutId, OpenMode.ForRead)).LayoutName;
-                foreach (var i in porEspacio)
+                foreach (var (i, ent) in porEspacio)
                 {
                     enEspacio.Add(i);
-                    try { var e = ((Entity)tr.GetObject(i, OpenMode.ForRead)).GeometricExtents; if (ext == null) ext = e; else { var x = ext.Value; x.AddExtents(e); ext = x; } } catch { }
+                    capasObjetos.Add(ent.LayerId);
+                    if (SoloPartida.Oculta(ent)) res.OtraPartida.Add(i.Handle.ToString());
+                    if (!ent.Visible)
+                    {
+                        res.OcultosHide.Add(i.Handle.ToString());
+                        idsOcultosHide.Add(i);
+                    }
+                    try
+                    {
+                        var ltr = (LayerTableRecord)tr.GetObject(ent.LayerId, OpenMode.ForRead);
+                        if (ltr.IsOff) { capasApagadas.Add(ltr.Name); idsCapasMostrar.Add(ent.LayerId); }
+                        if (ltr.IsFrozen) { capasInutilizadas.Add(ltr.Name); idsCapasMostrar.Add(ent.LayerId); }
+                    }
+                    catch { }
+                    try { var e = ent.GeometricExtents; if (ext == null) ext = e; else { var x = ext.Value; x.AddExtents(e); ext = x; } } catch { }
                 }
                 tr.Commit();
             }
+
+            if (mostrarOcultos && res.OtraPartida.Count > 0)
+            {
+                // todas las capas de los objetos, también las que encendió la opción: al quitarla se apagarían y dejarían de verse
+                SoloPartida.Conservar(doc, capasObjetos);
+                PaletaSecciones.MostrarTodo();
+                if (SoloPartida.Pendiente) PaletaSecciones.Refrescar();   // dentro de un comando se completa cuando AutoCAD quede libre
+                res.OtraPartida.Clear();
+            }
+            else if (mostrarOcultos) SoloPartida.Conservar(doc, capasObjetos);
+
+            // Si el usuario pidió explícitamente mostrar los elementos ocultos (botón "Mostrar / Encender")
+            if (mostrarOcultos && (idsOcultosHide.Count > 0 || idsCapasMostrar.Count > 0))
+            {
+                using (doc.LockDocument())
+                using (var tr = db.TransactionManager.StartTransaction())
+                {
+                    foreach (var lid in idsCapasMostrar)
+                    {
+                        try
+                        {
+                            var ltr = (LayerTableRecord)tr.GetObject(lid, OpenMode.ForWrite);
+                            if (ltr.IsOff) ltr.IsOff = false;
+                            if (ltr.IsFrozen && lid != db.Clayer) ltr.IsFrozen = false;
+                        }
+                        catch { }
+                    }
+                    foreach (var eid in idsOcultosHide)
+                    {
+                        try
+                        {
+                            var ent = (Entity)tr.GetObject(eid, OpenMode.ForWrite);
+                            ent.Visible = true;
+                        }
+                        catch { }
+                    }
+                    tr.Commit();
+                }
+                // Recalcular extensión tras mostrar y limpiar avisos ya resueltos
+                capasApagadas.Clear();
+                capasInutilizadas.Clear();
+                res.OcultosHide.Clear();
+                ext = null;
+                using (var tr = db.TransactionManager.StartOpenCloseTransaction())
+                {
+                    foreach (var i in enEspacio)
+                        try { var e = ((Entity)tr.GetObject(i, OpenMode.ForRead)).GeometricExtents; if (ext == null) ext = e; else { var x = ext.Value; x.AddExtents(e); ext = x; } } catch { }
+                    tr.Commit();
+                }
+                try { ed.Regen(); } catch { }
+            }
+
+            res.CapasApagadas.AddRange(capasApagadas.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+            res.CapasInutilizadas.AddRange(capasInutilizadas.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+
             var lm = LayoutManager.Current;
             if (!string.Equals(lm.CurrentLayout, espacio, StringComparison.OrdinalIgnoreCase))
-                lm.CurrentLayout = espacio;
+                using (doc.LockDocument())
+                    // recién activado el dibujo, LayoutManager puede fallar con eSetFailed; a Modelo también se llega por TILEMODE
+                    try { lm.CurrentLayout = espacio; } catch (Autodesk.AutoCAD.Runtime.Exception) when (espacio == "Model") { AcCore.SetSystemVariable("TILEMODE", 1); }
             else if (espacio != "Model" && db.TileMode == false)
                 try { ed.SwitchToPaperSpace(); } catch { }
             if (ext != null) Encuadrar(ed, ext.Value);
             if (seleccionar)
             {
                 ed.SetImpliedSelection(enEspacio.ToArray());
-                // La selección hecha desde un pedido externo no siempre queda con pinzamientos al volver a AutoCAD:
-                // se repite con sssetfirst en la línea de comando, que se ejecuta cuando AutoCAD queda libre.
-                // Solo con hasta 400 objetos, para no escribir una línea enorme en la línea de comando.
                 if (enEspacio.Count <= 400)
                 {
                     var hs = string.Join(" ", enEspacio.Select(i => "\"" + i.Handle.ToString() + "\""));
@@ -70,7 +302,27 @@ namespace VinculosMetrado
             }
             else ed.SetImpliedSelection(new ObjectId[0]);
             try { Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView(); } catch { }
-            return new { ok = true, espacio, objetos = enEspacio.Count, faltan = handles.Count - ids.Count, otrosEspacios = ids.Count - enEspacio.Count, hwnd = Ventana() };
+
+            var partesAviso = new List<string>();
+            if (res.OcultosHide.Count > 0)
+                partesAviso.Add(res.OcultosHide.Count + " objeto(s) oculto(s) mediante HIDEOBJECTS/ISOLATEOBJECTS (" + string.Join(", ", res.OcultosHide.Take(5)) + (res.OcultosHide.Count > 5 ? "…" : "") + ")");
+            if (res.OtraPartida.Count > 0)
+                partesAviso.Add(res.OtraPartida.Count + " objeto(s) de otra revisión: oculto(s) por «Ver solo " + Rutina.De(PaletaSecciones.Partida).Titulo + "» (" + string.Join(", ", res.OtraPartida.Take(5)) + (res.OtraPartida.Count > 5 ? "…" : "") + ")");
+            if (res.CapasApagadas.Count > 0)
+                partesAviso.Add("capa(s) apagada(s): " + string.Join(", ", res.CapasApagadas));
+            if (res.CapasInutilizadas.Count > 0)
+                partesAviso.Add("capa(s) inutilizada(s): " + string.Join(", ", res.CapasInutilizadas));
+            if (res.Borrados.Count > 0)
+                partesAviso.Add(res.Borrados.Count + " handle(s) no existen o fueron borrados (" + string.Join(", ", res.Borrados.Take(5)) + ")");
+            if (partesAviso.Count > 0)
+                res.Advertencia = "Elemento(s) no visible(s) en «" + res.Dibujo + "»: " + string.Join(" · ", partesAviso) + ".";
+
+            res.Ok = true;
+            res.Espacio = espacio;
+            res.Objetos = enEspacio.Count;
+            res.OtrosEspacios = ids.Count - enEspacio.Count;
+            res.Hwnd = Ventana();
+            return res;
         }
 
         public static object Seleccion()
@@ -187,9 +439,10 @@ namespace VinculosMetrado
             catch { try { return System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle.ToInt64(); } catch { return 0; } }
         }
 
-        public static object Capas()
+        public static object Capas(string dibujo = null)
         {
-            var db = Doc.Database;
+            var doc = string.IsNullOrWhiteSpace(dibujo) ? Doc : (ResolverDoc(dibujo) ?? throw new InvalidOperationException("El dibujo «" + Path.GetFileName(dibujo) + "» no está abierto en AutoCAD."));
+            var db = doc.Database;
             var capas = new List<object>();
             var bloques = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var layouts = new List<string>();

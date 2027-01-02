@@ -1,4 +1,56 @@
-# VinculosMetradoExcel v0.6.1: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.9.4: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.9.4:** la observada grave se muestra solo como **Error** en todas las vistas, contadores, filtros y en las respuestas MCP (se sigue guardando como Observada grave). El combo de grupo de la compacta usa filas como datos con plantilla y el tema estira el contenido elegido (`HorizontalContentAlignment`), así el avance «x/y» ya no se recorta después de elegir otro grupo.
+
+> **0.9.3:** en la ventana Revisión (compacta y completa), la celda, su estado, su valor y su elemento (columna · elemento; en la completa también objetos y otros grupos) comparten una sola fila, con rótulos pequeños encima (CELDA · ESTADO · VALOR · ELEMENTO). El elemento se corta con «…» y se ve entero en el tooltip. Los rótulos se ocultan en **⋯ Grupos › Mostrar rótulos de la celda** (activados por defecto).
+
+> **0.9.2:** la lista de estados del panel sale para **cualquier celda**: si no está en ningún grupo muestra «Sin estado» (antes «Sin revisión») y, al elegir otro estado, la celda se agrega al grupo con el código de su partida (se crea si no existe). En la ventana Revisión, la celda, su estado y su valor van en **una sola fila** (columna, elemento, objetos y otros grupos en una línea pequeña debajo; la fecha de marca en el tooltip del estado) para dar más espacio a las notas. Íconos de estado con la fuente de íconos de Windows (Segoe Fluent Icons / MDL2) en botones, lista, contadores y panel, y sin el doble check en Aprobada.
+
+> **0.9.1:** nuevo estado **Sin estado** (◌, gris azulado): la celda sigue en el grupo pero sin etapa ni color de MLINK, y recupera su relleno original; no cuenta como cerrada y su contador solo aparece si hay alguna. Se pone con su botón, la tecla 7, la lista del panel o `vmt_revisar` con estado «Sin estado». Los ocho botones de estado pasan a ir **sin relleno**: recuadro, símbolo y texto del color del estado; el actual lleva ✓, recuadro más grueso y negrita.
+
+> **0.9.0:** **Pendiente** también se elige a mano (botón, tecla 6, lista del panel y `vmt_revisar` con estado Pendiente), aunque la celda tenga dato; sin dato, MLINK la sigue poniendo sola. En el panel, el estado se muestra y se cambia en una sola lista desplegable en la línea de la celda (sin el indicador aparte), con los siete estados y un punto de color. En la ventana Revisión los siete botones de estado son iguales: relleno sólido del color del estado, texto blanco, más compactos y del mismo tamaño en las dos vistas; el actual lleva ✓ y un anillo.
+
+> **0.8.9:** la pestaña de la cinta y el panel se llaman solo **MLINK**. En el panel, el estado de revisión se elige en una **lista desplegable** con todos los estados (el primero es Pendiente o Por verificar, según el valor). En la vista completa de la ventana Revisión, el botón **⋯ Grupos** va junto al recuadro de grupos, cada grupo muestra también su porcentaje cerrado, y el resumen por estado (contadores y barra) pasa encima del detalle de la celda. El título **Notas**, sus botones y la nota rápida quedan fijos: solo se desplazan las tarjetas de notas. **⧉ Nota en ventana** abre una ventana con el editor completo (Markdown en vivo, categoría y propiedades) para escribir una nota nueva, y **⧉ En ventana** en cada nota la edita allí. El combo de grupo de la compacta ya no recorta el avance. En el **Índice** se quita «Con alertas»: las notas solo se cuentan (no son alerta); la única alerta es que el dibujo difiera. Columnas: Partida, Avance, Estados, Cerradas, Nombre, Und, Notas y Dif.
+
+> **0.8.8:** el **estado de revisión se cambia también desde el panel lateral** (pestaña Celda): si la celda está en algún grupo, aparecen los seis botones de estado y los grupos que la tienen; el cambio se copia a todos sus grupos, pinta la celda según Configuración › Revisión y actualiza la ventana Revisión si está abierta. En la vista completa el recuadro de **grupos va encima de la lista de celdas** (ya no en una columna aparte), con cada grupo en una línea: nombre, barra de estados y cerradas/total. En la compacta solo el nombre y «21/30», alineado a la derecha del combo.
+
+> **0.8.7:** cada grupo de revisión muestra su avance como **cerradas/total** (p. ej. «21/30»: aprobadas y no aplica sobre el total). En la vista completa los grupos van en un recuadro a la izquierda, como lista seleccionable con su barra de estados; en la compacta se eligen en el combo de arriba, que ahora ocupa todo el ancho libre. Con una celda elegida, la celda, sus datos y los botones de estado quedan **fijos** y solo se desplazan las notas. Los seis botones de estado tienen el mismo estilo: fondo del tema con texto y recuadro del color del estado; el estado actual va relleno con texto blanco.
+
+> **0.8.6:** **partidas repetidas independientes**: cuando un mismo código aparece varias veces en la hoja (p. ej. 501.A en dos estructuras), cada aparición se muestra numerada («501.A (1)», «501.A (2)») y su avance sale solo de las celdas en revisión dentro de **su** rango de filas; una puede quedar Completa sin la otra. Las revisiones siguen siendo de una sola celda y los grupos de revisión siguen siendo libres: un grupo puede reunir las celdas de varias partidas (o de las dos 501.A) y una celda puede estar en varios grupos. **Avance por estado**: una barra de colores con un tramo por estado (Aprobada, No aplica, Corregida, Observada, Error, Por verificar, Pendiente) en la ventana Revisión, en «Partida y avance» del panel (con la cantidad de cada estado y los grupos que tienen celdas de la partida) y en el Índice, con una columna **Estados** por partida. La vista completa de la ventana Revisión usa **filas de dos líneas más altas** (celda, columna, estado y valor arriba; elemento y última nota abajo) y una lista más ancha; la compacta sigue en una línea. `vmt_partidas` devuelve la etiqueta numerada y los estados de revisión de cada partida. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.8.5:** todos los estados tienen color: **Pendiente** en naranja claro y **Por verificar** en lila, además de los que ya tenían. Las celdas que ya estaban en revisión se pintan solas la primera vez que se abre la ventana Revisión. Al quitar una celda de todos sus grupos vuelve su color de antes. El filtro de la lista usa los nombres de los botones: **Todas**, **Sin cerrar** (antes «Por revisar»), Pendiente, Por verificar, Observada, **Error** (antes «Observada (error)»), Corregida, Aprobada y No aplica. `=VMT.ESTADO` ya no responde «Propuesta». No cambia el conector de AutoCAD (0.7.4).
+
+> **0.8.4:** en la vista compacta de **Revisión**, el avance muestra el ícono y la cantidad de cada estado, como la 0.7. En el panel, la etiqueta junto a la celda muestra su **estado de revisión** (Por verificar, Observada, Aprobada…, o «Sin revisión» si no está en ningún grupo) en lugar del estado de la regla antigua (Propuesta, Confirmada). No cambia el conector de AutoCAD (0.7.4).
+
+> **0.8.3:** la ventana **Revisión** se parece más a la 0.7: la lista tiene filas chatas de una línea (celda · columna — elemento «última nota» y valor). La vista **compacta** conserva todos los filtros y botones de la completa, con todo un poco más chico. Al editar una nota en la compacta se ve el formato en vivo, sin barra de herramientas. Se quita de la ventana la casilla **Pintar la celda en Excel** (sigue en Configuración › Revisión). No cambia el conector de AutoCAD (0.7.4).
+
+> **0.8.2:** la ventana **Revisión** junta lista, estados y notas en las dos vistas. La **compacta** vuelve a mostrar la lista de revisión (arriba, con filtro y búsqueda) y la celda elegida abajo; un divisor arrastrable reparte el alto. En las dos vistas hay una **nota rápida** siempre visible (Enter guarda) y la nota más reciente de la celda se abre sola al entrar; **＋ Con formato** pasa lo escrito al editor completo. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.8.1:** la revisión se simplifica. Se retira el **sistema de reglas por criterio** (la variabilidad de los planos no da propiedades repetibles): los objetos de cada celda se eligen a mano, y se quitan **Proponer**, **Confirmar regla**, **Escribir confirmadas**, la opción de Configuración y las herramientas MCP `vmt_regla_poner`, `vmt_proponer` y `vmt_confirmar`. El **estado de la celda** es lo que cuenta: se quita el sustento (Directo, Supuesto), la categoría de nota Supuesto y las propiedades «Plano o lámina» y «Consultar a». Las notas son opcionales: una observada ya no pide nota. Se retira la pestaña **Revisión** del panel. La ventana **Revisión** tiene seis botones de estado (Por verificar, Observada, Error, Corregida, Aprobada, No aplica), notas como en la pestaña Notas (una fila por nota, clic la despliega, doble clic la edita) y una **vista compacta** con una celda a la vez y notas rápidas. El Índice y «Partida y avance» muestran las celdas revisadas. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.8.0:** revisión por **estados de celda**: Pendiente, Por verificar, Observada (amarillo, o rojo si es error), Corregida (azul, la pone MLINK cuando cambia el valor de una observada), Aprobada (verde) y No aplica (gris). Directo y Supuesto dejan de ser estados y pasan a ser el **sustento** del dato. Una celda en varios grupos tiene un solo estado. Solo hay **notas**: los comentarios de la revisión pasan a ser notas, con título, categoría y propiedades (etiquetas, plano o lámina, consultar a, prioridad y las que agregues), y se escriben con un editor de **Markdown en vivo**. **Revisión** se rehízo: lista con el título de la última nota y la nota completa en la misma ventana, grupos que reúnen otros grupos. El panel suma la pestaña **Revisión** (celdas por revisar), cambia de pestaña con un clic y pierde los botones que saltaban a otras pestañas. Nueva ventana **Rangos de partida**. Los **criterios de regla** quedan en pausa (Configuración › Revisión): el panel solo pide los objetos a mano. Cinta reordenada por grupos. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.7.10:** **Revisión celdas** muestra las notas de la celda elegida. Con la casilla «Resolver la nota al aprobar» (activa al inicio, se recuerda), marcar la celda Aprobada o No aplica da también por resueltas sus notas abiertas; las de Referencia y Medición no se tocan. Cada nota tiene además **Resolver** / **Reabrir**. El texto propio de la revisión pasa a llamarse «comentario» en los botones. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.7.9:** correcciones de una inspección del código. Las celdas de **Revisión celdas** siguen a su fila al insertar, borrar o mover filas; si se borra la suya quedan como «(borrada)». No se escribe un valor medido en otro dibujo, ni en una celda que cambió desde que se analizó, ni sobre un cálculo con referencias. Cerrar guardando y **Guardar como** conservan lo último leído. Si los datos del libro no se pueden leer, se guarda una copia en `%APPDATA%\VinculosMetrado\rescatados`. Con varios AutoCAD abiertos se conecta al que tiene el dibujo del libro. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.7.8:** abre y recorre celdas más rápido. Al abrir un libro sin cambios se analiza el archivo del disco, sin `SaveCopyAs`. Al entrar en una celda se leen sus objetos y se muestran; lo leído se escribe en el libro al guardarlo, no en cada celda, y recorrer celdas ya no deja el libro como modificado. Un objeto sin valor posible queda en blanco.
+
+> **0.7.7:** en **Revisión celdas** la fila elegida queda resaltada en la lista y se suelta al pasar a otra celda en Excel; se retiró la casilla «Resaltar celda y fila» (la **Guía fila/col** sigue en la cinta). En el panel, los **objetos vinculados** muestran solos su valor (longitud de una cota o línea, área de un sombreado…) aunque la regla sea «Automática», al vincularlos y al abrir Excel. Es informativo: no cambia el valor medido de la celda. No cambia el conector de AutoCAD (0.7.4).
+
+> **0.7.6:** en **Revisión celdas**: pasa a la celda siguiente al poner un estado, ordena la lista y busca por celda o rango, elemento o comentario. En el **Índice**, el color de la fila es el avance (verde: completa o revisada; azul: en proceso) y las alertas van aparte, en naranja. No cambia el conector de AutoCAD (0.7.4) ni los datos guardados en el libro.
+
+> **0.7.5:** en **Toda la celda** se puede quitar cualquier objeto elegido a mano, también los de un número (`.1`, `.2`…); la fórmula de Excel no cambia. **Procesar** ya no da por distintos los dibujos cuando un número tiene el DWG escrito en su regla y el listado de la celda no: solo se detiene si los objetos son de dibujos diferentes, y los nombra. No cambia el conector de AutoCAD, que sigue en 0.7.4.
+
+> **0.7.4:** el reporte por secciones reconoce 202 y 205.A por el título de su columna de área, y no pide longitud a las partidas que no la miden.
+
+> **0.7.3:** los DWG de un libro con nombres que empiezan igual (…CORR-1, …CORR-16) ya no comparten alias. En un libro que los tenga repetidos, la medición se detiene y pide elegir otra vez el dibujo.
+
+> **0.7.2:** la ventana **Procesar** y la prueba de reglas pasan por la misma comprobación. La primera vez que se mide, el libro recuerda la carpeta del dibujo: hazlo con el DWG vigente. Para cambiarla, regístralo en las fuentes DWG del libro.
+
+> **0.7.1:** no mide en una copia del DWG de otra carpeta. Compara con la ruta registrada en el libro y, si solo tiene el nombre, avisa cuando hay varios abiertos iguales. El instalador ya no borra las opciones de Excel del usuario.
+
+> **Novedades 0.7.0:** pestaña **MLINK · Metrados**, corrección de teclado en ventanas no modales (`Revisión celdas` y `Cambios y avance`), doble clic / `◎ Ir` bidireccional sin cambiar de fila, advertencia de elementos ocultos (`HIDEOBJECTS` / capa apagada o inutilizada) con botón de restauración, **Copiar / Pegar metadatos** + aviso discreto tras `Ctrl+C`/`Ctrl+V`, soporte **Multi-DWG** (selector por regla y pregunta antes de abrir DWG cerrados), personalización del reconocimiento de partidas (**Definir partida** y **Perfiles planilla**), y exclusión automática de fórmulas derivadas en `+ Desde partida`.
 
 ## Qué hace
 
@@ -6,9 +58,8 @@ Complemento de Excel que trabaja en los dos sentidos con AutoCAD o Civil 3D. Al 
 
 - su partida y el avance;
 - los objetos del dibujo de donde sale el dato (doble clic y AutoCAD los selecciona);
-- la regla por criterio;
 - la fórmula, con explicación de cada referencia;
-- un historial de notas, con una entrada por cada revisión del metrado.
+- sus notas (título, categoría, propiedades y texto en Markdown).
 
 Desde AutoCAD, la cinta salta a la celda que usa lo seleccionado o agrega objetos a la celda activa. Las reglas, el avance y las notas quedan **dentro del libro**.
 
@@ -33,49 +84,87 @@ Para probar sin instalar: Excel → Archivo → Abrir → `build\bin\publish\Vin
 
 1. Abre el metrado y pulsa **Analizar hoja**. Si el libro ya tiene datos de VMT, se analiza solo al abrirlo (botón **Analizar al abrir**). Si junto al Excel existe un `<libro>.vmt.json` de la aplicación VMT, sus reglas se importan al libro.
 2. Abre AutoCAD con el dibujo y pulsa **Conectar AutoCAD**. Se conecta solo si ya estaba abierto.
-3. Elige una celda. El panel se actualiza y, si la celda tiene regla, la mide en el dibujo.
+3. Elige una celda. El panel se actualiza y, si la celda tiene objetos, los mide en el dibujo.
 4. En **Objetos vinculados**:
    - doble clic en un objeto: se selecciona y encuadra en AutoCAD;
    - **Designar en AutoCAD…**: eliges los objetos fuente a mano y sus marcas (handles) se guardan en la celda;
    - Supr: quita los objetos elegidos a mano.
-5. **Proponer partida** y **Medir partida** trabajan con la partida donde está el cursor.
-6. **Escribir confirmadas** cambia el Excel, previa confirmación. Antes de la primera escritura copia el archivo a `_RESPALDO_antes_vinculos_AAAAMMDD` y verifica la copia con su hash.
+5. **Medir partida** mide las celdas con objetos de la partida donde está el cursor.
+6. **✎ Escribir medido** (panel) escribe el valor medido en la celda. Antes de la primera escritura copia el archivo a `_RESPALDO_antes_vinculos_AAAAMMDD` y verifica la copia con su hash.
+7. La revisión se hace en la ventana **Revisión** (ver más abajo).
 
 ### Panel lateral (tres pestañas: Celda, Notas e Índice)
 
-La pestaña **Celda** tiene secciones desplegables:
+Las pestañas cambian con un solo clic, también después de moverse por las celdas. La pestaña **Celda** tiene secciones desplegables:
 
 | Sección | Contenido |
 |---|---|
-| Cabecera | Celda, partida, elemento, columna y unidad; valor del Excel y valor medido; estado (OK, Difiere, Propuesta, Sin objetos). Si la fórmula tiene varios números, se elige cuál vincular. |
-| Partida y avance | Datos de la partida, cuántos tienen regla, cuántos están confirmados y cuántos coinciden con el dibujo. Estado de avance (Pendiente, En proceso, Completa, Revisada) y acceso al **Índice**. |
-| Objetos vinculados | Estado (✔ aprobado, ⚑ pendiente, ↻ actualizado), handle, objeto, **Valor**, **Comentario**, capa y origen (criterio o a mano). **Valor** muestra la medida del objeto (en vivo, o la última guardada en gris y cursiva) y no se edita, porque sale de una propiedad. Solo los objetos sin medida numérica (textos) aceptan un valor escrito. Para medir con otra propiedad: **Procesar…** → Medida **Propiedad**. Doble clic: ir en AutoCAD. Menú: copiar handles, quitar, borrar valor y comentario, estado de revisión. |
-| Criterio de la regla | Capas, clases DXF (DIMENSION, MULTILEADER, INSERT…), filtro por propiedad, bloques, texto cercano, medida, factor y propiedad. Guardar propuesta / Confirmar / Quitar. |
+| Cabecera | Celda, partida, elemento, columna y unidad; valor del Excel, valor medido y su diferencia; etiqueta con el estado de revisión de la celda (o «Sin revisión»). Si la fórmula tiene varios números, se elige cuál vincular. |
+| Partida y avance | Datos de la partida y cómo va su revisión: celdas aprobadas, no aplica, observadas, corregidas y por verificar. Estado de avance (Pendiente, En proceso, Completa, Revisada) y **Medir partida**. |
+| Objetos vinculados | Estado (✔ aprobado, ⚑ pendiente, ↻ actualizado), handle, objeto, **Valor**, **Comentario**, capa y origen (criterio o a mano). **Valor** muestra la medida del objeto (en vivo, o la última guardada en gris y cursiva) y no se edita, porque sale de una propiedad. Solo los objetos sin medida numérica (textos) aceptan un valor escrito. Para medir con otra propiedad: **Procesar…** → Medida **Propiedad**. Doble clic: ir en AutoCAD. Menú: copiar handles, quitar, borrar valor y comentario, estado de revisión. Abajo: el dibujo fuente (Multi-DWG) y **Quitar todos los objetos**. |
 | Fórmula con asistencia | Editor de la fórmula en el idioma de Excel. Sugiere funciones mientras escribes (Tab o Enter) y muestra su sintaxis. Cada referencia muestra su valor, qué dato es (columna y unidad), si está vinculada y avisos: celda vacía, texto, error, otra partida, difiere del dibujo, `#REF!`. **Editor avanzado…** abre la ventana Procesar, donde están las funciones rápidas, los objetos y las celdas de Excel. |
-| Notas de VMT | Resumen de las notas de la celda (cuántas, pendientes y la última) con los botones **Ver notas** y **+ Nueva nota**. |
 
 #### Pestaña Notas
 
-Cada celda tiene un **historial de notas**: una entrada por cada revisión o actualización del metrado, sin pisar las anteriores. Se guardan dentro del libro y no se ven en la hoja.
+Cada celda puede tener varias notas, sin pisar las anteriores. Se guardan dentro del libro y no se ven en la hoja. Desde la 0.8.0 no hay comentarios aparte: los de la revisión pasan solos a ser notas (categoría Observación) al abrir el libro.
 
-- La lista muestra la más reciente arriba, con tipo, título, fecha, autor y el valor de la celda en ese momento. Al hacer clic en una entrada se despliega hacia abajo con su texto; las demás quedan cerradas.
-- **Tipos:** Revisión, Observación, Supuesto, Pendiente, Referencia y Medición. Un Pendiente se marca como resuelto con **✓ Resuelta**.
-- **Markdown** en el texto: `# títulos`, `**negrita**`, `*cursiva*`, `` `código` ``, `~~tachado~~`, listas `- ` y `1. `, casillas `- [ ]` y `- [x]`, citas `> `, líneas `---`, tablas `| a | b |` y bloques con tres comillas invertidas. Ctrl+Enter guarda y Esc cancela.
-- **Ámbito:** esta celda, esta partida o toda la hoja; filtro por tipo, solo pendientes y búsqueda en título, texto, autor o celda. En partida y hoja, **Ir a la celda** salta a la de cada nota.
-- Lo que escribes en una entrada no se pierde al cambiar de celda: el borrador queda guardado hasta que lo guardes o canceles.
-- **Escribir medido** agrega solo una entrada de tipo Medición (valor anterior → nuevo, dibujo y objetos), en vez de alargar un texto.
-- Una nota antigua de un solo texto pasa sola a ser la primera entrada del historial. `=VMT.NOTA(celda)` devuelve el texto de la entrada más reciente.
-- La lista dibuja solo lo que se ve: con 18 000 entradas abre en menos de 0,1 s y se puede saltar a cualquiera.
+- La lista muestra la más reciente arriba, con categoría, título, etiquetas y fecha. Clic en una nota: se despliega con sus propiedades y su texto; **✎ Editar** (o doble clic) la edita ahí mismo; **⤢ Ampliar** la abre en una ventana grande.
+- **Categorías:** Observación, Criterio de metrado, Consulta, Referencia y Medición. Las notas antiguas de tipo Revisión, Pendiente o Supuesto se siguen mostrando.
+- **Propiedades** (como en Notion), guardadas en el libro: Etiquetas y Prioridad (Alta, Media, Baja). **＋ Agregar propiedad** crea otra (texto, número, fecha, casilla, selección o etiquetas) para todas las notas del libro; clic derecho sobre una propiedad la quita.
+- **Markdown en vivo:** el texto se ve con su formato mientras escribes (títulos, **negrita**, *cursiva*, `código`, ~~tachado~~, listas, casillas, citas, líneas, tablas y bloques de código). Las marcas (`**`, `#`…) solo se ven en la línea del cursor. Ctrl+B, Ctrl+I, Ctrl+E (código), Ctrl+Mayús+X (tachado) y Ctrl+Mayús+H (título); Enter sigue la lista; Ctrl+Enter guarda y Esc cancela. Se guarda como Markdown estándar.
+- **Ámbito:** esta celda, esta partida o toda la hoja; filtro por categoría y búsqueda en título, texto, propiedades, autor o celda. En partida y hoja, **Ir a la celda** salta a la de cada nota.
+- Una nota a medio escribir no se pierde al cambiar de celda.
+- **Escribir medido** agrega una nota de categoría Medición (valor anterior → nuevo, dibujo y objetos). `=VMT.NOTA(celda)` devuelve el texto de la nota más reciente.
+
+- **Valor propio de los objetos:** cuando la regla no les da medida, se muestra lo que marca el objeto: longitud de cotas y líneas, área de sombreados, volumen de sólidos. Un texto o directriz solo da valor si tiene un único número. Se guarda en el libro (`Lectura`) para verlo sin AutoCAD y no se suma a la celda. Si la celda tiene objetos pero su regla no los mide, la etiqueta dice **Sin medida**.
 
 #### Pestaña Índice
 
-Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cuántos datos tienen regla confirmada, cuántos difieren del dibujo y cuántos pendientes de nota hay.
+Resumen de la hoja analizada: cuántas partidas están completas o revisadas, cuántas celdas en revisión están aprobadas o no aplica, cuántos datos difieren del dibujo y cuántos pendientes de nota hay.
 
-- Una fila por partida: código, avance, vínculos confirmados sobre el total, diferencias, notas (y pendientes ⚑) y nombre. Las partidas con diferencias o pendientes salen en naranja.
+- Una fila por partida: código, avance, celdas revisadas sobre las que están en revisión, diferencias, notas (y pendientes ⚑) y nombre. El color de la fila es el **avance**: verde con ✔ si está completa, verde en negrita con ✔✔ si está revisada, azul con ◐ si está en proceso y sin color si está pendiente. Las diferencias y las notas pendientes salen en naranja solo en las columnas **Dif.** y **Notas**, sea cual sea el avance.
 - **Doble clic o Enter:** va a la partida en la hoja. Al moverte por la hoja, el índice marca la partida de la celda activa.
 - Clic en un encabezado: ordena. Buscar por código o nombre, filtrar por avance y **Con alertas**.
 - Clic derecho: cambia el avance de las partidas elegidas.
 - **Medir todo** mide la hoja en el dibujo; luego **↻** actualiza el índice. Se calcula en una sola pasada y solo cuando la pestaña está a la vista: con 600 partidas y 18 000 datos tarda 0,1 s.
+
+### Ventana Revisión
+
+Revisión celda por celda, por **grupos** (una partida, p. ej. `504.A`, o un grupo que reúne otros, p. ej. «Todo el puente»). Se abre con **Revisión** en la cinta o con `VMX.REVISION`.
+
+**Estados de la celda.** Uno solo por celda, aunque esté en varios grupos.
+
+| Estado | Color en Excel | Quién lo pone |
+|---|---|---|
+| Pendiente | naranja claro | MLINK: la celda aún no tiene dato. |
+| Por verificar | lila | MLINK: tiene dato y nadie lo revisó. El botón **Por verificar** vuelve a este estado. |
+| Observada | amarillo (duda) o rojo (error) | El revisor. |
+| Corregida | azul | MLINK, cuando cambia el valor de una celda observada; también el revisor. Falta volver a revisarla. |
+| Aprobada | verde | El revisor. Si después cambia su valor, vuelve a Por verificar. |
+| No aplica | gris | El revisor. |
+
+La revisión aprueba o no el **valor** de la celda. Una partida queda **Completa** cuando todas sus celdas están Aprobadas o No aplica; **Revisada** la marca el revisor. Las **notas** son opcionales: ayudan a entender la celda, pero no deciden su estado. Los valores se releen al abrir la ventana y al volver a ella.
+
+- **Arriba:** grupo, menú **⋯ Grupos**, ↻ y **Siempre visible**; un resumen por estado (clic en uno filtra la lista) y la barra de avance.
+- **Lista:** vista (Por revisar, Todas, cada estado), campo y búsqueda, orden y notas (con o sin). Cada fila muestra el título de la última nota. ↑/↓, **Anterior** y **Siguiente** recorren la lista; la celda se selecciona en Excel.
+- **Detalle**, en la misma ventana: valor, otras apariciones en grupos, quién la marcó, los seis botones de estado y las notas de la celda.
+- **Notas**, como en la pestaña Notas: una fila con el título por nota; clic la despliega y doble clic en el texto la edita ahí mismo (Markdown en vivo y propiedades). Al entrar a una celda se abre sola su nota más reciente.
+- **Nota rápida**, en las dos vistas: se escribe en la caja de arriba y se guarda con Enter (Mayús+Enter agrega una línea; si hay varias, la primera es el título). **＋ Con formato** lleva lo escrito al editor completo con categoría y propiedades.
+- **Lista:** una fila chata por celda, como en la 0.7: ícono de estado, celda · columna — elemento, «última nota» y valor.
+- **Vista compacta** (botón **⤡ Compacta**): ventana angosta con la lista de revisión arriba, con los mismos filtros, orden y botones que la completa, y la celda abajo con sus estados y notas; todo un poco más chico. El divisor entre las dos se arrastra. Al editar una nota hay solo título y texto, con el formato en vivo y sin barra. **⤢** vuelve a la vista completa. Se recuerda.
+- En la vista completa también se arrastra el divisor entre la lista y el detalle.
+- **Teclas:** 1 Observada, 2 Error, 3 Aprobada, 4 No aplica, 5 Corregida, 0 Por verificar, N nota nueva.
+- **⋯ Grupos:** crear desde la partida activa o desde la selección de Excel, grupo vacío, grupo que reúne otros, renombrar, editar los grupos reunidos, quitar celdas, exportar CSV (con estado y última nota) y borrar.
+- **Pasar a la siguiente al marcar** y **Encuadrar en AutoCAD** se recuerdan. Pintar la celda con el color de su estado se activa en Configuración › Revisión. Al quitar una celda de todos sus grupos vuelve el color que tenía antes de la revisión.
+- **Libros anteriores:** al abrirlos, Revisar pasa a Observada, Alerta a Observada con error, y Directo o Supuesto quedan sin marca (se les quita el azul o naranja); los comentarios pasan a notas.
+
+### Ventana Rangos de partida
+
+Se abre con **Rangos de partida** en la cinta o con `VMX.RANGOS`. Lista las partidas que MLINK detecta en la hoja (código, nombre, filas, celdas de medida y si es automática o personalizada). Elegir una selecciona su rango en Excel.
+
+- A la derecha se corrigen código, nombre, unidad, filas (**Tomar selección** usa las filas elegidas en Excel), fila de encabezados y de unidades (vacío = la detecta MLINK), columna del elemento, **Solo estas** columnas y **Omitir**. Las columnas detectadas salen como fichas: clic para omitirlas o volver a incluirlas.
+- La vista previa dice cuántas celdas de medida quedan con lo escrito, sin guardar nada.
+- **Guardar rango** la guarda en el libro como partida personalizada, con prioridad sobre la detección automática, y vuelve a analizar la hoja. **Volver a automática** quita la personalización. **＋ Nueva desde la selección** define una partida que MLINK no detectó.
 
 ### Ventana Procesar objetos
 
@@ -144,24 +233,15 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 
 **Avance.** Por corredor: secciones por estado, las que los controles dejaron en REVISAR o ERROR, cuántas de ellas ya decidiste y las que quedan por atender.
 
-## Cinta de Excel (pestaña Metrados)
+## Cinta de Excel (pestaña MLINK)
 
-| Botón | Qué hace |
+| Grupo | Botones |
 |---|---|
-| Panel VMT | Muestra u oculta el panel. |
-| Analizar hoja | Detecta partidas y columnas de medida. |
-| Conectar AutoCAD | Busca AutoCAD / Civil 3D con el conector (puertos 7797, 7796, 7795 y 7794). |
-| Proponer partida | Propone reglas por criterio para las celdas sin regla. |
-| Medir partida / Medir hoja | Mide en el dibujo las celdas con regla. |
-| Escribir confirmadas | Escribe los valores medidos de las reglas confirmadas, con respaldo. |
-| Informe CSV | Celda, regla, valor medido y estado, junto al libro. |
-| Ir a objetos | Selecciona en AutoCAD los objetos de la celda activa. |
-| Celdas de la selección | Toma lo seleccionado en AutoCAD y salta a la celda que lo usa. |
-| Procesar objetos | Ventana para llevar las medidas a una unidad común, concatenarlas y pasarlas a la fórmula. |
-| Revisión celdas | Ventana independiente de seguimiento celda por celda por **Grupos de Revisión** (ej. `504.A - Subestructura`), con la paleta oficial de 6 estados + `Quitar marca`, cambio automático de color en Excel, filtros, búsqueda, comentarios y exportación CSV. |
-| Ver sección, Siguiente por revisar, Cambios y avance | Ver [Reporte por secciones](#reporte-por-secciones). |
-| Configuración | Ventana con todas las opciones: tema; al ir a los objetos, si AutoCAD **pasa a ser la ventana activa** y si **el puntero va a su centro**, y si quedan seleccionados; al elegir una celda, resaltar, encuadrar y medir; con pedidos desde AutoCAD, si Excel pasa al frente y si el puntero va a su centro; analizar al abrir, escribir en azul, copia `.vmx.json` y puerto. **Restablecer** vuelve a los valores por defecto y **Abrir excel.json** abre el archivo. |
-| Modo nocturno, Resaltar en AutoCAD, Encuadrar al elegir, Analizar al abrir | Opciones. Se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
+| Libro | **Panel MLINK**, **Revisión** (ventana de revisión), **Analizar hoja**, **Rangos de partida** y **Perfiles de planilla**. |
+| AutoCAD | **Ir a objetos**, **Celdas de la selección** (toma lo seleccionado en AutoCAD y salta a la celda que lo usa), **Procesar objetos**, **Conectar** (puertos 7797, 7796, 7795 y 7794) y el menú **Medir**: Medir partida, Medir hoja e Informe CSV. |
+| Celda | **Guía fila/col** (resalta la fila, la columna y los encabezados de la celda activa sin alterar el archivo; también `VMX.GUIA`), **Copiar metadatos** y **Pegar metadatos**. |
+| Secciones | **Ver sección**, **Siguiente por revisar** y **Cambios y avance**: ver [Reporte por secciones](#reporte-por-secciones). |
+| Opciones | **Configuración** (tema; al ir a los objetos y al elegir una celda; pedidos desde AutoCAD; libro; **Revisión**: pintar el estado en Excel; conexión), **Resaltar en AutoCAD**, **Encuadrar al elegir**, **Modo nocturno**, **Versión** y **Ayuda**. Las opciones se guardan en `%APPDATA%\VinculosMetrado\excel.json`, o en un `excel.json` junto al `.xll` si existe. |
 
 ## Comandos
 
@@ -170,10 +250,10 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 | `VMTCELDAS` | AutoCAD (cinta CoAD) | Envía lo seleccionado. Excel salta a la celda que lo usa. |
 | `VMTSECEXCEL` | AutoCAD (paleta `VMTSEC`) | Va a la fila de la sección en el reporte por secciones. |
 | `VMTAGREGAR` | AutoCAD (cinta CoAD) | Agrega lo seleccionado a la celda activa de Excel como objetos elegidos a mano. |
-| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.REVISION`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
+| `VMX.PANEL`, `VMX.ANALIZAR`, `VMX.IR`, `VMX.MEDIR`, `VMX.PROCESAR`, `VMX.REVISION`, `VMX.RANGOS`, `VMX.GUIA`, `VMX.TEMA` | Excel (Alt+F8) | Macros que se pueden asignar a un atajo de teclado. |
 | `VMX.CAPTURA` | Excel (Alt+F8) | Guarda una imagen del panel completo en `%TEMP%\VMX_panel.png`, para soporte. |
 | `=VMT.MEDIDO(celda)` | Hoja | Valor medido en el dibujo. Da `#N/D` si la celda no se midió. |
-| `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Propuesta, Sin objetos o Sin regla. |
+| `=VMT.ESTADO(celda)` | Hoja | OK, Difiere, Sin objetos o Sin regla. |
 | `=VMT.NOTA(celda)` | Hoja | Nota de VMT de la celda. |
 | `=VMT.AVANCE(celda)` | Hoja | Avance de la partida a la que pertenece la celda. |
 
@@ -228,11 +308,11 @@ Los formatos de configuración de cada cliente cambian con sus versiones: si uno
 |---|---|
 | `vmt_estado`, `vmt_partidas`, `vmt_celdas`, `vmt_regla_ver` | Leen el libro: hoja, partidas con avance, celdas con regla, valor medido, estado y nota. |
 | `vmt_capas`, `vmt_clases`, `vmt_objetos` | Leen el dibujo de AutoCAD (solo lectura). |
-| `vmt_regla_poner`, `vmt_proponer` | Ponen reglas como **Propuesta** con autor `claude`. No reemplazan reglas confirmadas. |
+| `vmt_revision_grupos` | Grupos de revisión con el resumen por estado de celda y, con `conItems`, sus celdas (estado y título de la última nota). |
+| `vmt_revision_marcar` | Pone Observada, Error, Aprobada, No aplica, Corregida o Quitar en celdas de un grupo; con `nota` agrega una nota (opcional). Pinta la celda salvo `pintar=false`. |
 | `vmt_probar` | Mide reglas en el dibujo. Con `regla` y una celda prueba una regla sin guardarla. |
 | `vmt_nota` | Agrega una entrada (con título, tipo y markdown) al historial de notas de una celda, con autor `claude`; con texto vacío borra las notas de la celda. |
-| `vmt_regla_quitar` | Quita reglas propuestas. |
-| `vmt_confirmar` | Confirma reglas, solo si el usuario lo pide. |
+| `vmt_regla_quitar` | Quita los objetos guardados de una celda. |
 | `vmt_ir` | Selecciona la celda y, si se pide, sus objetos en AutoCAD. |
 | `vmt_objeto` | Ficha de un objeto: valor extraído, comentario y `estadoRevision` (pasa un objeto Aprobado a Actualizado tras corregir el Excel). `vmt_estado` lista los `cambiosAprobados` y `vmt_celdas` trae las `fichas` con su estado. |
 
@@ -245,6 +325,41 @@ Los formatos de configuración de cada cliente cambian con sus versiones: si uno
 Las herramientas del metrado por partidas no escriben en las celdas (la única que escribe es `vmt_secciones_aplicar`): los valores los escribe el usuario con **Escribir confirmadas**. El panel se actualiza al momento con lo que hace Claude.
 
 ## Pruebas
+
+**0.9.4**, 2027-01-02: núcleo 237/237; `Probar-Revision.ps1` 21/21; `Probar-Datos.ps1` 5/5; `Probar-Secciones.ps1` 20/20; en pantalla: «Error» en lista y leyenda, combo de la compacta con el avance completo.
+
+**0.9.3**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: fila única con rótulos en completa y compacta.
+
+**0.9.2**, 2027-01-02: `Probar-Revision.ps1` 21/21; en pantalla: cabecera en una fila, botones con íconos nuevos sin doble check, íconos en lista, contadores y panel. La lista del panel en una celda sin grupo no se probó en pantalla (no se pudo elegir esa celda en segundo plano).
+
+**0.9.1**, 2027-01-02: núcleo 237/237; `Probar-Revision.ps1` 21/21; en pantalla: botones sin relleno en 4×2, marcar Sin estado deja la celda sin color, con su contador y la lista del panel en «Sin estado».
+
+**0.9.0**, 2027-01-02: núcleo 236/236 (Pendiente a mano); `Probar-Revision.ps1` 21/21; en pantalla: botones rellenos en completa y compacta, marcar Pendiente pinta la celda de naranja y la lista del panel lo muestra.
+
+**0.8.9**, 2027-01-02: `Probar-Revision.ps1` 21/21; revisión en pantalla de la vista completa (grupos con ⋯ Grupos, resumen sobre el detalle, notas con cabecera fija), la ventana de nota, la compacta (combo sin recorte), la cinta «MLINK» y la lista de estados del panel.
+
+**0.8.8**, 2027-01-01: `Probar-Revision.ps1` 21/21; revisión en pantalla del recuadro de grupos sobre la lista y de los botones de estado en el panel (el clic en el panel no se probó en pantalla: usa el mismo marcado que la ventana Revisión, cubierto por la prueba).
+
+**0.8.7**, 2027-01-01: `Probar-Revision.ps1` 21/21 y `Probar-Secciones.ps1` 20/20; revisión en pantalla de la vista completa (recuadro de grupos, botones) y la compacta (combo con 3/9, notas con su propio desplazamiento).
+
+**0.8.6**, 2027-01-01: núcleo 234/234, `Probar-Revision.ps1` 21/21 (suma una partida 501.A repetida: cada aparición cuenta sus celdas y la segunda queda Completa sola), `Probar-Datos.ps1` 5/5 y `Probar-Secciones.ps1` 20/20.
+
+**0.8.5**, 2027-01-01: núcleo 234/234 (suma colores de Pendiente y Por verificar, paso a esquema 3 y filtro Error), `Probar-Revision.ps1` 17/17, `Probar-Datos.ps1` 5/5 y `Probar-Secciones.ps1` 20/20.
+
+**0.8.4**, 2027-01-01: `Probar-Revision.ps1` 17/17; avance compacto y etiqueta del panel revisados en pantalla.
+
+**0.8.3**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas revisadas en pantalla.
+
+**0.8.2**, 2027-01-01: `Probar-Revision.ps1` 17/17 y vistas completa y compacta revisadas en pantalla.
+
+**0.8.1**, 2027-01-01, con libros ficticios en un Excel aparte: `tests/Probar-Revision.ps1` 17/17 (suma Corregida a mano y una observada sin nota), `Probar-Datos.ps1` 5/5, `Probar-Secciones.ps1` 20/20 y núcleo 231/231. Vistas completa y compacta de la ventana Revisión revisadas en pantalla.
+
+**0.8.0**, probado el 2027-01-01 en Excel de Microsoft 365 (64 bits), con libros de prueba ficticios en la carpeta temporal y sin AutoCAD:
+
+- `tests/Probar-Revision.ps1`: 15/15. Paso de los estados antiguos (Revisar, Alerta, Directo) a los nuevos, comentario convertido en nota, colores en Excel, Observada → Corregida y Aprobada → Por verificar al cambiar el valor, un solo estado por celda en dos grupos, quitar la marca y «Proponer» desactivado.
+- `tests/Probar-Datos.ps1`: 5/5 y `tests/Probar-Secciones.ps1`: 20/20.
+- Pruebas del núcleo: 231/231.
+- Vistos en pantalla: la ventana de revisión (lista, detalle, editor de notas), las pestañas Notas y Revisión del panel (cambian con un clic) y **Rangos de partida** (vista previa, omitir una columna y guardar el rango).
 
 Probado el 2026-12-16 en **Excel de Microsoft 365 (64 bits)**, con una copia de un metrado real en la carpeta temporal y AutoCAD 2027 abierto, conectado en solo lectura:
 
@@ -298,8 +413,10 @@ No probado todavía:
 | `src/Complemento.cs` | Arranque, eventos de Excel, acciones de la cinta y pedidos de AutoCAD. |
 | `src/Cinta.cs` | Pestaña Metrados e iconos. |
 | `src/PanelVmt.cs` | Panel lateral WPF dentro del panel de tareas de Excel (pestaña Celda). |
-| `src/VistasPanel.cs` | Pestañas Notas (historial desplegable) e Índice de partidas. |
-| `src/Notas.cs` | Modelo de las notas: entradas, tipos y compatibilidad con la nota antigua. |
+| `src/VistasPanel.cs` | Pestañas Notas (notas desplegables con editor en el lugar) e Índice de partidas. |
+| `src/Notas.cs` | Modelo de las notas: entradas, categorías, propiedades y compatibilidad con la nota antigua. |
+| `src/NotaUi.cs` | Piezas de las notas: editor con propiedades, visor y fila de la lista. |
+| `src/EditorVivo.cs` | Editor de Markdown en vivo. |
 | `src/Markdown.cs` | Visor de markdown para las notas, sin dependencias. |
 | `src/LibroVmt.cs` | Estado por libro: análisis, reglas, avance, notas, medición y escritura con respaldo. |
 | `src/Almacen.cs` | Lectura y escritura de los datos de VMT dentro del libro. |
@@ -315,9 +432,14 @@ No probado todavía:
 | `src/HojaSecciones.cs` | Reporte por secciones: lectura de la hoja, dibujo de cada corredor, comparación y escritura con respaldo. |
 | `src/AccionesSecciones.cs` | Ver sección, siguiente por revisar, encuadrar al elegir y pedidos de la paleta `VMTSEC`. |
 | `src/VentanaSecciones.cs` | Ventana Cambios y avance. |
-| `src/VentanaRevision.cs` | Ventana independiente de seguimiento de revisión celda por celda por Grupos de Revisión, con paleta oficial de 6 estados y cambio de color en Excel. |
+| `src/VentanaRevision.cs` | Ventana Revisión: grupos, estados de celda, detalle y notas en la misma ventana; vista completa y compacta. |
+| `src/RevisionExcel.cs` | Estados de celda en Excel: color, lectura de valores (Corregida / Por verificar) y avance de la partida. |
+| `src/VentanaRangos.cs` | Ventana Rangos de partida. |
+| `src/VentanaPartidaManual.cs` | Ventana Perfiles de planilla. |
 | `tools/VmxLote/Program.cs` | Utilidad CLI (`VmxLote`) para validar, extraer e inyectar por lotes `urn:coad:vinculosmetrado:1` y `.vmx.json` en archivos `.xlsx` sin abrir Excel COM. |
 | `tests/Probar-Secciones.ps1` | Prueba del reporte por secciones en un Excel aparte, con AutoCAD simulado. |
+| `tests/Probar-Revision.ps1` | Prueba de los estados de celda y las notas en un libro ficticio, en un Excel aparte. |
+| `tests/Probar-Datos.ps1` | Prueba de los datos guardados en el libro (filas insertadas o borradas, cerrar guardando, Guardar como) sobre una copia, en un Excel aparte. |
 | `Compilar.ps1`, `Instalar.bat`, `Desinstalar.bat` | Compilación e instalación por usuario. |
 
 El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCad.cs` y `Tema.cs` de la aplicación VMT, sin copiar código.
@@ -326,6 +448,21 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.9.4 | 2027-01-02 | «Observada (error)» pasa a «Error»; combo de grupo sin recorte. |
+| 0.9.3 | 2027-01-02 | Fila de la celda con elemento y rótulos ocultables. |
+| 0.9.2 | 2027-01-02 | Lista de estados del panel para toda celda; cabecera de celda en una fila; íconos de Windows. |
+| 0.9.1 | 2027-01-02 | Estado «Sin estado»; botones de estado sin relleno. |
+| 0.9.0 | 2027-01-02 | Pendiente elegible; estado del panel en una lista en la línea de la celda; botones de estado rellenos y compactos. |
+| 0.8.9 | 2027-01-02 | Cinta «MLINK»; estado en lista desplegable en el panel; ⋯ Grupos junto al recuadro y resumen sobre el detalle; notas con cabecera fija y ventana de edición; Índice sin alertas de notas. |
+| 0.8.8 | 2027-01-01 | Estado de revisión desde el panel lateral; recuadro de grupos encima de la lista con barra y cerradas/total en una línea. |
+| 0.8.7 | 2027-01-01 | Avance cerradas/total en la lista de grupos; recuadro de grupos en la vista completa; celda y estados fijos con notas desplazables; botones de estado uniformes. |
+| 0.8.6 | 2027-01-01 | Partidas con el código repetido independientes (avance por su rango, etiqueta numerada); barra de avance por estado en la ventana Revisión, el panel y el Índice; filas de dos líneas en la vista completa. |
+| 0.8.5 | 2027-01-01 | Color para Pendiente (naranja claro) y Por verificar (lila); al quitar una celda de sus grupos vuelve su color; filtro con los nombres de los botones (Todas, Sin cerrar, Error); `VMT.ESTADO` sin «Propuesta». |
+| 0.8.4 | 2027-01-01 | Avance con íconos y cantidades en la vista compacta de Revisión; la etiqueta del panel muestra el estado de revisión de la celda en lugar del de la regla. |
+| 0.8.3 | 2027-01-01 | Ventana Revisión: filas chatas de una línea como la 0.7; la compacta conserva todos los filtros y botones, más chicos; editor de notas con formato en vivo en la compacta; se quita la casilla Pintar la celda de la ventana. |
+| 0.8.2 | 2027-01-01 | Ventana Revisión: la vista compacta muestra la lista de revisión con la celda debajo (divisor arrastrable, también en la completa); nota rápida en las dos vistas; la última nota se abre sola al entrar a la celda. |
+| 0.8.1 | 2027-01-01 | Se retira el sistema de reglas por criterio, el sustento, la pestaña Revisión del panel y las propiedades «Plano o lámina» y «Consultar a». Notas opcionales. Ventana Revisión con seis botones de estado, notas desplegables como en la pestaña Notas y vista compacta. El estado se pone sobre el valor actual de la celda. |
+| 0.8.0 | 2027-01-01 | Estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con sustento aparte y un solo estado por celda; solo notas, con propiedades y editor de Markdown en vivo; ventana Revisión rehecha; pestaña Revisión en el panel; ventana Rangos de partida (`VMX.RANGOS`); criterios de regla en pausa; cinta por grupos. `vmt_revision_grupos` y `vmt_revision_marcar` usan los estados nuevos. |
 | 0.6.1 | 2026-12-26 | **Editor visual directo de Markdown básico (`RichTextBox` ⇄ Markdown):** las notas se editan viendo directamente el estilo (títulos `H1–H3`, negrita, cursiva, tachado, código, listas `•`/`1.`, casillas clicables `☐`/`☑` y citas) en un solo cuadro con atajos al escribir (`# `, `- `, `1. `, `- [ ] `, `> `, `**...**`, `*...*`, `` `...` ``) y botón discreto `MD` para texto crudo; al guardar serializa a Markdown estándar 100 % compatible. |
 | 0.6.0 | 2026-12-26 | **Seguimiento de revisión celda por celda por Grupos (`VentanaRevision`, botón `Revisión celdas`, macro `VMX.REVISION`, MCP `vmt_revision_grupos` / `vmt_revision_marcar`):** independiente de AutoCAD, agrupa celdas por partida (p. ej. `504.A`), marca estados con la paleta oficial de 6 colores (`Aprobada`, `Directo`, `Supuesto`, `Revisar`, `Alerta`, `No aplica` y `Quitar marca` restaurando el color previo), filtra, busca, comenta y exporta CSV; guardado en `DatosInternos.GruposRevision`. **Objetos textuales/compuestos (`MULTILEADER`, `MTEXT`, cotas sobreescritas):** la columna `Valor` admite el valor recortado (numérico o texto, p. ej. `0.15` o `1/2"`) y rellena automáticamente `Comentario` con el texto completo original (`"Acero Z1: 1/2\" @ 0.15"`). **Notas Markdown mejoradas (`Markdown.cs` + `EditorMarkdown`):** barra de formato (`B`, `I`, código, listas, casillas, tabla, plantillas de metrado), atajos `Ctrl+B/I/\` `, auto-continuación de listas, vista previa en vivo (`Escribir` / `Previa` / `Dividida`), casillas `- [ ]` clicables sin abrir editor, doble clic para editar, copiar y editor ampliado. **Utilidad CLI `VmxLote`:** valida, extrae e inyecta `urn:coad:vinculosmetrado:1` + `.vmx.json` por lotes sin abrir Excel COM. |
 | 0.5.2 | 2026-12-24 | Si el dibujo no registra una sección como atendida, la hoja queda en **Por atender** en lugar de **Sí**. |

@@ -33,7 +33,7 @@ Trama ANSI31 a escala 0.025, no asociativa.
 ## 5. Elevación frontal
 - Los límites entre elementos siguen las líneas que dibuja la propia vista, no franjas horizontales tomadas de la sección. Por ejemplo, si el asiento o cajuela (color 40) es escalonado, su sombreado respeta los escalones.
 - El parapeto es complementario a la cajuela: cubre todo lo que la cajuela no cubre hasta el borde superior real, aunque ese borde sea inclinado (pendiente o esviaje). Entre ambos no quedan huecos ni solapes.
-- Los aleros vistos en la elevación se sombrean en verde y se descuentan de los demás elementos.
+- En CONCRETO los aleros no se sombrean en la frontal: la pantalla y la cajuela ocupan todo el ancho exterior y las orejas (parte alta de los aleros junto al parapeto) son de la cajuela. Ver la sección 11.
 
 ## 6. Vistas laterales (alero)
 - La pantalla, la cajuela y el parapeto vistos detrás del alero suelen estar dibujados con línea discontinua. Se ubican según ese contorno oculto: se ajustan posición, espejo y escala horizontal para considerar el esviaje.
@@ -47,13 +47,29 @@ Trama ANSI31 a escala 0.025, no asociativa.
 - Las elevaciones pueden estar alineadas con el eje del puente, y ese eje puede estar esviado. Las longitudes en elevación y planta pueden diferir de las de la sección. Por eso la ubicación en cada vista se toma de su propia geometría: líneas propias, contorno oculto o bordes de planta, y no solo de un desplazamiento fijo.
 - El borde superior puede ser inclinado por la pendiente del tablero. El sombreado llega hasta ese borde real.
 
-## 9. Encofrado
-- Recuadro ENCOFRADO en la columna SUBESTRUCTURA, con copia de las vistas. En la sección, cada cara encofrada lleva su color y su longitud "L =". Se completa con una tabla de áreas.
-- Criterio vigente (pendiente de revisión):
-  - Se cuentan las caras verticales o inclinadas y los fondos de voladizo, por la longitud.
-  - Se cuentan los extremos de la zapata y de la pantalla.
-  - Aleros: 2 caras. Contrafuertes: 2 caras por unidad.
-  - No se cuentan las caras superiores ni los apoyos.
+## 9. Encofrado: 515.A, 515.B y 515.C
+Indicación de Emmanuel Jurado del 22 dic 2026. Ejemplos: puentes 02, 03, 04 y 05. Aplicado en 07, 09, 10 y 11. Reemplaza el criterio anterior, que contaba caras por tramo sin separar partidas. En el recuadro ENCOFRADO manda esta sección. Las reglas de medición están en `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_515A_515B_515C_ENCOFRADO_ESTRIBOS.md`.
+
+| Cara | Partida | Color |
+|---|---|---|
+| Pantalla y alero exterior bajo el NAME | 515.C | 32 (naranja) |
+| Pantalla y alero exterior sobre el NAME | 515.B | 6 (magenta) |
+| Cabezal o cajuela, cara frontal | 515.B | 40 |
+| Parapeto y orejas, cara interior | 515.A | 4 (cian) |
+| Cara interior de estribo y aleros, tapa de alero | 515.A | 3 (verde) |
+| Contrafuertes | 515.A | 8 (gris) |
+| Zapata | 515.C bajo el NAME, 515.A fuera del agua | 5 (azul) |
+| Línea NAME | | 1 (rojo), discontinua |
+
+- Frontal: zapata, pantalla a todo el ancho partida en el NAME, cajuela y parapeto. Sin verde.
+- Sección: una polilínea por cara con su color y su longitud "L =". La cara posterior es una sola línea verde, de la zapata a la corona del parapeto.
+- Lateral: se sombrea toda la cara exterior, partida en el NAME. El área interior del alero va encima como contorno verde discontinuo y la oreja como contorno cian discontinuo.
+- Sección de alero: sombreado verde (tapa), con la cara exterior partida en el NAME.
+- Planta: caras en polilíneas de color, sin sombreado.
+- Etiquetas con el código de la partida y fondo de máscara, delante del sombreado. La tabla ENCOFRADO agrupa las filas por partida e indica el NAME, el fondo de cimentación y la altura entre ambos.
+- Si el NAME queda bajo el fondo de cimentación, no se dibuja la línea ni hay naranja, y la tabla lo indica.
+- Rutinas: `enc_estribos_caras.py` (caras y medidas), `enc_estribos_aplicar.py` (reemplaza en una copia) y `enc_estribos_verificar.py` (compara por handle y relee áreas y longitudes).
+- En una directriz con el texto a la izquierda, cambiar también el enganche del lado derecho (códigos 175 y 95 a 1). Si no, AutoCAD dibuja un subrayado largo.
 
 ## 10. Revisión final obligatoria
 Por cada vista y elemento:
@@ -62,3 +78,25 @@ Por cada vista y elemento:
 3. Sin solapes entre elementos visibles distintos.
 
 La rutina informa esto por vista: número de piezas por color, área fuera del contorno y solapes.
+
+## 11. Partición de CONCRETO según las filas del metrado (503.C y 503.H)
+Indicación de Emmanuel Jurado del 22 dic 2026. Ejemplos: puentes 02, 03, 04 y 05. Aplicado en 07, 09, 10 y 11. El sombreado sirve para identificar las piezas del estribo y seguir el metrado, por lo que cada color corresponde a una fila de 503.C. Si esta sección difiere de otra, manda esta para el recuadro CONCRETO Y SOLADO. Las reglas de medición están en `Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_503C_503H_CONCRETO_ESTRIBOS_SOLADO.md`.
+
+| Fila del metrado | Color | Área que se mide | Se multiplica por |
+|---|---|---|---|
+| Zapata | 5 | largo x ancho | altura |
+| Pantalla, con ménsula | 6 | sección A-A, hasta la base de la cajuela | ancho exterior del estribo |
+| Aleros | 3 | elevación lateral, detrás de la cara posterior de pantalla, ménsula y cajuela | espesor promedio, dos aleros |
+| Estribo (cajuela con orejas) | 40 | elevación frontal, todo el ancho | espesor de la cajuela en la sección (1.20 m en 07, 09, 10 y 11) |
+| Parapeto | 4 | elevación frontal, entre orejas | espesor en la sección (0.30 m) |
+| Contrafuertes, si existen | 30 | sección | espesor y cantidad |
+
+- Frontal: zapata, pantalla a todo el ancho, cajuela escalonada con orejas hasta el borde superior del alero, y parapeto entre orejas. Sin verde.
+- Sección: la ménsula va con la pantalla, no con la cajuela.
+- Lateral: pantalla y ménsula (trama a 90°), bloque de cajuela de 1.20 m hasta el borde superior del alero (trama a 90°) y alero en el resto.
+- Sección de alero: alero y zapata.
+- Planta: aleros solo detrás del parapeto. Cajuela, parapeto y pantalla no pasan del borde del estribo ni invaden la zapata.
+- El solado (503.H) no se sombrea: se mide con la planta de la zapata por 0.10 m y se anota en la tabla.
+- Cada área lleva su etiqueta en la vista donde se mide, y la tabla DESPIECE DE VOLUMEN 503.C usa las mismas filas y nombres.
+- Rutinas: `som_estribos_particion.py` (vértices de cada pieza ajustados al dibujo) y `som_estribos_aplicar.py` (reemplaza los hatch, etiquetas y tabla en una copia).
+- Verificación: comparar por handle (solo cambian hatch, etiquetas y tabla de `00-MTR`) y leer las áreas del DWG nuevo contra las calculadas.

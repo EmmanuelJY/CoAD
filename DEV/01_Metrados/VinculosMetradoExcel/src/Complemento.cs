@@ -1,4 +1,4 @@
-// Entrada del complemento de Excel: eventos de Excel, acciones de la cinta y pedidos que llegan desde AutoCAD.
+﻿// Entrada del complemento de Excel: eventos de Excel, acciones de la cinta y pedidos que llegan desde AutoCAD.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,29 +24,33 @@ namespace VinculosMetradoExcel
                 Vmx.IniciarTema();
                 app = Vmx.App;
                 app.SheetSelectionChange += AlCambiarSeleccion;
-                app.WorkbookActivate += wb => { Vmx.Panel?.AlActivar(); Vmx.Cinta?.Invalidar(); };
-                app.WindowActivate += (wb, w) => { try { Vmx.HwndExcel = w.Hwnd; } catch { } Vmx.Cinta?.Invalidar(); };
+                app.WorkbookActivate += wb => { Vmx.Panel?.AlActivar(); Vmx.Cinta?.Invalidar(); ServicioResaltador.NotificarCeldaActiva(true); };
+                app.WindowActivate += (wb, w) => { try { Vmx.HwndExcel = w.Hwnd; } catch { } Vmx.Cinta?.Invalidar(); ServicioResaltador.NotificarCeldaActiva(true); };
                 Vmx.RecordarVentana();
                 Vmx.Pref.AplicarACad();
-                app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => Vmx.Olvidar(wb);
+                app.WorkbookBeforeClose += (Excel.Workbook wb, ref bool cancelar) => { _ = Task.Delay(3000).ContinueWith(_ => Vmx.EnMacro(Vmx.OlvidarCerrados)); try { if (app.Workbooks.Count <= 1) ServicioResaltador.OcultarTemporal(); } catch { } };
                 app.WorkbookOpen += AlAbrirLibro;
                 app.SheetChange += AlCambiarHoja;
-                app.SheetActivate += hoja => RevisarNombreHoja(hoja as Excel.Worksheet);
+                app.SheetActivate += hoja => { try { VentanaRevision.CeldaCambiada(Vmx.App.ActiveCell); } catch { } RevisarNombreHoja(hoja as Excel.Worksheet); ServicioResaltador.NotificarCeldaActiva(true); };
                 app.WorkbookBeforeSave += (Excel.Workbook wb, bool comoUi, ref bool cancelar) => AntesDeGuardar(wb);
                 app.WorkbookAfterSave += (wb, ok) => { if (ok) DespuesDeGuardar(wb); };
                 // libros que ya estaban abiertos cuando cargó el complemento (Excel abierto con doble clic en el archivo)
                 try { foreach (Excel.Workbook wb in app.Workbooks) AlAbrirLibro(wb); } catch { }
                 try { escucha = new Escucha(); escucha.Iniciar(Vmx.Pref.Puerto); }
                 catch (Exception ex) { Registro.Log("no se pudo abrir el puerto " + Vmx.Pref.Puerto + ": " + ex.Message); escucha = null; }
-                _ = LibroVmt.Cad.Buscar_YConectar();
+                if (Vmx.Pref.GuiaVisualCelda) ServicioResaltador.EstablecerActivo(true, false);
+                Vmx.EnUi(async () => { await LibroVmt.Cad.Buscar_YConectar(); if (LibroVmt.Cad.Conectado) Vmx.Panel?.TrasConectar(); });
             }
             catch (Exception ex) { Registro.Log("AutoOpen: " + ex); }
         }
 
-        public void AutoClose() { escucha?.Detener(); }
+        public void AutoClose() { escucha?.Detener(); ServicioResaltador.Detener(); }
 
         static void AlCambiarSeleccion(object hoja, Excel.Range rango)
         {
+            // Guía visual primero (t = 0 ms) antes de actualizar el panel lateral
+            ServicioResaltador.NotificarDesdeRango(rango);
+            VentanaRevision.CeldaCambiada(rango);
             if (VentanaProcesar.Capturando)
             {   // la fórmula de Procesar toma la referencia; el panel se queda en su celda
                 try { VentanaProcesar.Referencia(RefDe(rango, VentanaProcesar.HojaCaptura, VentanaProcesar.SepCaptura)); }
@@ -54,6 +58,13 @@ namespace VinculosMetradoExcel
                 return;
             }
             RevisarNombreHoja(hoja as Excel.Worksheet);
+            try
+            {
+                var ws = hoja as Excel.Worksheet;
+                var lvSel = Vmx.Existente(ws?.Parent as Excel.Workbook);
+                if (lvSel != null) CopiaMetadatos.ObservarSeleccion(lvSel, rango);
+            }
+            catch { }
             Vmx.Panel?.AlSeleccionar();
             AccionesSecciones.AlSeleccionar(Estado);
         }
@@ -80,7 +91,7 @@ namespace VinculosMetradoExcel
                 if (!Vmx.Pref.AnalizarAlAbrir || wb == null || wb.IsAddin) return;
                 var lv = Vmx.Libro(wb);
                 if (lv.Origen == null || lv.Analizado) return;
-                _ = Task.Delay(1500).ContinueWith(_ => Vmx.EnMacro(() => AnalizarSolo(lv, "al abrir")));
+                _ = Task.Delay(400).ContinueWith(_ => Vmx.EnMacro(() => AnalizarSolo(lv, "al abrir")));
             }
             catch (Exception ex) { Registro.Log("al abrir: " + ex.Message); }
         }
@@ -107,8 +118,7 @@ namespace VinculosMetradoExcel
         }
 
         static System.Threading.Timer reloj;
-        static LibroVmt pendiente;
-        static bool pendienteEstructura;
+        static readonly Dictionary<LibroVmt, bool> pendientes = new Dictionary<LibroVmt, bool>();   // libro → ¿filas o columnas enteras?
 
         /// <summary>Cualquier cambio en una hoja de un libro analizado: poco después se leen las anclas (Excel las movió si
         /// se insertaron, borraron o movieron filas, columnas o celdas). Si cambió algo, se vuelve a analizar.</summary>
@@ -116,16 +126,22 @@ namespace VinculosMetradoExcel
         {
             try
             {
-                if (!Vmx.Pref.AnalizarAlAbrir) return;
                 var ws = hoja as Excel.Worksheet;
                 var lv = Vmx.Existente(ws?.Parent as Excel.Workbook);
+                // Detección discreta de copia y pegado de celdas que tenían notas o vínculos (MLINK 0.7.0)
+                if (lv != null && Vmx.Pref.AvisarCopiaMetadatos)
+                {
+                    var pegado = CopiaMetadatos.DetectarPegado(lv, ws, rango);
+                    if (pegado != null)
+                        Vmx.Panel?.MostrarAvisoCopia(pegado.Value.origen, pegado.Value.hojaDest, pegado.Value.refsDest);
+                }
+                if (!Vmx.Pref.AnalizarAlAbrir) return;
                 if (lv == null || !lv.Analizado) return;
                 bool estructura = false;
                 if (string.Equals(ws.Name, lv.Hoja, StringComparison.OrdinalIgnoreCase))
                     estructura = rango.Rows.Count == ws.Rows.Count || rango.Columns.Count == ws.Columns.Count;   // filas o columnas enteras
-                if (!estructura && lv.Internos.Anclas.Count == 0) return;
-                pendiente = lv;
-                pendienteEstructura |= estructura;
+                if (!estructura && !lv.Internos.HayAnclas) return;
+                pendientes[lv] = estructura || (pendientes.TryGetValue(lv, out var ya) && ya);
                 reloj?.Dispose();
                 reloj = new System.Threading.Timer(_ => Vmx.EnMacro(RevisarPendiente), null, 1200, System.Threading.Timeout.Infinite);
             }
@@ -134,13 +150,17 @@ namespace VinculosMetradoExcel
 
         static void RevisarPendiente()
         {
-            var lv = pendiente; bool estructura = pendienteEstructura;
-            pendiente = null; pendienteEstructura = false;
-            if (lv == null) return;
+            var l = pendientes.ToList();
+            pendientes.Clear();
+            foreach (var kv in l) Revisar(kv.Key, kv.Value);
+        }
+
+        static void Revisar(LibroVmt lv, bool estructura)
+        {
             try
             {
                 int n = lv.Reanclar();    // reanaliza si algo se movió
-                if (n > 0) { RefrescarPanel(lv); Estado(n + " vínculo(s), nota(s) o avance(s) siguieron a su celda."); }
+                if (n > 0) { RefrescarPanel(lv); VentanaRevision.RefrescarSiAbierta(); Estado(n + " vínculo(s), nota(s), avance(s) o revisiones siguieron a su celda."); }
                 else if (estructura) AnalizarSolo(lv, "por filas o columnas insertadas o borradas");
             }
             catch (Exception ex) { Registro.Log("revisar anclas: " + ex.Message); }
@@ -183,7 +203,8 @@ namespace VinculosMetradoExcel
                 if (!TieneDatos(lv) || guardando || lv.Copiando) return;
                 guardando = true;
                 // sin reanalizar aquí (el análisis hace SaveCopyAs): solo claves al día; el análisis queda para después
-                int n = Anclas.Reanclar(lv);
+                int n = 0;
+                try { n = Anclas.Reanclar(lv); } catch (Exception ex) { Registro.Log("reanclar al guardar: " + ex.Message); }   // los datos se escriben igual
                 lv.Guardar();
                 if (n > 0 && lv.Analizado) _ = Task.Delay(500).ContinueWith(_ => Vmx.EnMacro(() => AnalizarSolo(lv, "después de guardar")));
             }
@@ -217,6 +238,10 @@ namespace VinculosMetradoExcel
                 switch (id)
                 {
                     case "analizar": Analizar(); break;
+                    case "definirPartida": VentanaRangos.Abrir(); break;
+                    case "perfiles": VentanaPerfiles.Abrir(); break;
+                    case "copiarMeta": CopiarMetadatos(); break;
+                    case "pegarMeta": PegarMetadatos(); break;
                     case "conectar":
                         if (!Vmx.PanelVisible) Vmx.MostrarPanel(true);
                         await Vmx.Panel.BuscarCad();
@@ -280,6 +305,7 @@ namespace VinculosMetradoExcel
 
         public static async Task Proponer()
         {
+            if (!Vmx.Pref.CriteriosRegla) throw new InvalidOperationException("El sistema de reglas por criterio se retiró en MLINK 0.8.1: los objetos de cada celda se eligen a mano.");
             var lv = Requerir();
             var p = PartidaActual(lv) ?? throw new InvalidOperationException("Coloca el cursor dentro de una partida.");
             await AsegurarCad();
@@ -320,6 +346,7 @@ namespace VinculosMetradoExcel
             var p = PartidaActual(lv) ?? throw new InvalidOperationException("Coloca el cursor dentro de una partida.");
             await AsegurarCad();
             var ds = lv.DatosDe(p).Where(d => lv.Celda(d)?.Regla.Estado == EstadoRegla.Confirmada).ToList();
+            lv.RefrescarValores(ds);      // la lista de cambios muestra lo que hay ahora en la celda
             await lv.Evaluar(ds, false);
             var cambian = ds.Where(d => lv.Resultados.TryGetValue(d.Clave, out var r) && r.Valor != null && Math.Abs(r.Valor.Value - d.Valor) > 1e-9).ToList();
             if (cambian.Count == 0) { Estado("Nada que escribir en " + p.Codigo + ": las confirmadas ya coinciden con el dibujo."); return; }
@@ -349,16 +376,63 @@ namespace VinculosMetradoExcel
             Vmx.Panel?.Mostrar();
             await Task.Delay(50);
             var lv = Requerir();
-            var d = DatoActivo(lv);
-            if (d == null || lv.Celda(d) == null) { Estado("La celda activa no tiene vínculos" + (lv.Hoja != null ? " (o no está en la hoja \"" + lv.Hoja + "\")" : "") + "."); return; }
-            if (!lv.Resultados.TryGetValue(d.Clave, out var r)) { await lv.Evaluar(new[] { d }, true); lv.Resultados.TryGetValue(d.Clave, out r); }
-            var hs = (r?.Handles ?? new List<string>()).Union(lv.Celda(d).Regla.Handles ?? new List<string>()).Distinct().ToList();
+            var cAct = app.ActiveCell;
+            if (cAct == null) { Estado("Selecciona una celda del metrado."); return; }
+            var wsAct = (Excel.Worksheet)cAct.Worksheet;
+            var claveAct = wsAct.Name + "!" + RefXl.Ref(cAct.Row, cAct.Column);
+            // Reunir todas las reglas/fichas de la celda activa (celda base y sub-celdas .1, .2…)
+            var celdasP = lv.Proyecto.Celdas.Where(cp => string.Equals(VentanaRevision.ClaveBase(cp.Clave), claveAct, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (celdasP.Count == 0) { Estado("La celda activa no tiene vínculos" + (lv.Hoja != null ? " (o no está en la hoja \"" + lv.Hoja + "\")" : "") + "."); return; }
+            var sinEval = celdasP.Where(cp => !lv.Resultados.ContainsKey(cp.Clave))
+                                 .Select(cp => lv.DatoPorClave(cp.Clave, false)).Where(d => d != null).ToList();
+            if (sinEval.Count > 0) await lv.Evaluar(sinEval, true);
+            var hs = new List<string>();
+            foreach (var cp in celdasP)
+            {
+                if (lv.Resultados.TryGetValue(cp.Clave, out var r) && r?.Handles != null) hs.AddRange(r.Handles);
+                if (cp.Regla?.Handles != null) hs.AddRange(cp.Regla.Handles);
+                if (cp.Objetos != null) hs.AddRange(cp.Objetos.Select(o => o.Handle));
+            }
+            hs = hs.Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (hs.Count == 0) { Estado("La celda no tiene objetos en el dibujo."); return; }
+            var dwg = lv.Proyecto.DwgEfectivo(lv.Proyecto.CeldaDelDibujo(celdasP, LibroVmt.Cad.Dibujo) ?? celdasP[0]);
             await Bloqueado.Pedir(async () =>
             {
-                await LibroVmt.Cad.Ir(hs);
-                Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
+                var res = await lv.IrAObjetosMultiDwg(hs, dwg, true, false);
+                Vmx.Panel?.MostrarAvisoIr(res, hs, dwg);
+                if (!string.IsNullOrEmpty(res.Advertencia)) Estado("⚠ " + res.Advertencia);
+                else if (!res.Ok) Estado("⚠ " + res.Mensaje);
+                else Estado(res.Objetos + " objeto(s) seleccionados en " + (string.IsNullOrEmpty(res.Dibujo) ? "AutoCAD" : res.Dibujo) + ".");
             }, s => Estado(s));
+        }
+
+        static void CopiarMetadatos()
+        {
+            var lv = Vmx.Actual ?? throw new InvalidOperationException("Abre el libro del metrado.");
+            var cap = CopiaMetadatos.CopiarActiva(lv);
+            if (cap == null) { Estado("La celda activa no tiene notas ni vínculos MLINK para copiar."); return; }
+            Estado("Copiados metadatos de " + cap.RefCelda + " (" + cap.Resumen() + "). Selecciona destino y pulsa Pegar metadatos.");
+        }
+
+        static void PegarMetadatos()
+        {
+            var lv = Vmx.Actual ?? throw new InvalidOperationException("Abre el libro del metrado.");
+            var cap = CopiaMetadatos.Portapapeles ?? CopiaMetadatos.OrigenCopiaExcel;
+            if (cap == null) { Estado("No hay metadatos copiados. Selecciona una celda con notas o vínculos y pulsa Copiar metadatos."); return; }
+            var sel = app.Selection as Excel.Range;
+            if (sel == null) return;
+            var ws = (Excel.Worksheet)sel.Worksheet;
+            var dests = new List<string>();
+            int lim = 0;
+            foreach (Excel.Range area in sel.Areas)
+                foreach (Excel.Range c in area.Cells)
+                {
+                    if (++lim > 200) break;
+                    dests.Add(RefXl.Ref(c.Row, c.Column));
+                }
+            var (nNotas, nVinc) = CopiaMetadatos.PegarEn(lv, cap, ws.Name, dests, true, true);
+            Vmx.Panel?.Mostrar();
+            Estado("Pegados metadatos desde " + cap.RefCelda + ": " + nNotas + " nota(s) y " + nVinc + " vínculo(s).");
         }
 
         static async Task CeldasDeSeleccionCad()
@@ -381,6 +455,7 @@ namespace VinculosMetradoExcel
             if (lv != null)
             {
                 ctx.Cfg = lv.Cfg;
+                ctx.OrigenActivo = () => lv.OrigenDe(null);
                 ctx.UsarMedida = (m, prop, hs) => Vmx.EnUiResultado(async () =>
                 {
                     var pedidos = new HashSet<string>(hs, StringComparer.OrdinalIgnoreCase);
@@ -483,6 +558,11 @@ namespace VinculosMetradoExcel
                     return hs;
                 }
                 f.Handles = Handles().ToList();
+                f.Origen = () =>
+                {
+                    var celdas = datos.Select(lv.Celda).Where(x => x != null).ToList();
+                    return lv.OrigenDe(lv.Proyecto.CeldaDelDibujo(celdas, LibroVmt.Cad.Dibujo));
+                };
                 var sinMedir = datos.Where(d => lv.Celda(d) != null && !lv.Resultados.ContainsKey(d.Clave)).ToList();
                 if (sinMedir.Count > 0)
                     f.Medir = () => Vmx.EnUiResultado(async () =>
@@ -598,7 +678,12 @@ namespace VinculosMetradoExcel
                 // conectado, pero AutoCAD pudo cerrarse después: se comprueba antes de usar la conexión
                 if (cad.Conectado && await cad.Vivo()) return;
                 var l = await ClienteCad.Buscar();
-                if (l.Count > 0) await cad.Conectar(l[0].puerto);
+                if (l.Count == 0) return;
+                // con varios AutoCAD abiertos, el que tiene el dibujo del libro
+                string dwg = null;
+                try { dwg = Vmx.Existente(Vmx.App.ActiveWorkbook)?.Proyecto.Dwg; } catch { }
+                int i = string.IsNullOrEmpty(dwg) ? -1 : l.FindIndex(x => string.Equals(Path.GetFileName(x.dibujo), dwg, StringComparison.OrdinalIgnoreCase));
+                await cad.Conectar(l[Math.Max(0, i)].puerto);
             }
             catch { }
         }

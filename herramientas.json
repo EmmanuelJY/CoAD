@@ -1,6 +1,6 @@
 {
   "_descripcion": "Manifiesto de herramientas CoAD: una entrada por herramienta. Campos definidos en Documentation/DIRECTIVAS.md, seccion 9. Actualizar al crear o cambiar una herramienta. Cada herramienta vive en DEV/<area>/<id>.",
-  "_actualizado": "2026-12-24",
+  "_actualizado": "2026-12-30",
   "herramientas": [
     {
       "id": "SyncPlantilla",
@@ -104,23 +104,29 @@
       "id": "VinculosMetradoExcel",
       "tipo": "complemento-excel",
       "ruta": "DEV/01_Metrados/VinculosMetradoExcel",
-      "version": "0.6.1",
+      "version": "0.9.4",
       "estado": "beta",
       "prefijo": "VMX",
       "comandos": [
-        "Pestana Metrados (Excel)",
+        "Pestana MLINK · Metrados (Excel)",
         "VMX.PANEL",
         "VMX.ANALIZAR",
         "VMX.IR",
         "VMX.PROCESAR",
         "VMX.REVISION",
+        "VMX.RANGOS",
+        "VMX.GUIA",
         "VMT.MEDIDO()",
         "VMT.ESTADO()",
         "VMT.NOTA()",
         "VMT.AVANCE()"
       ],
-      "proposito": "Complemento de Excel (Excel-DNA, .NET 8) bilateral con AutoCAD / Civil 3D: panel lateral con la celda, su partida y avance, los objetos vinculados (valor recortado + texto completo en comentario para objetos textuales/compuestos, doble clic los selecciona en AutoCAD), regla por criterio, formula con asistencia, historial de notas con editor/visor Markdown mejorado (barra de formato, vista previa en vivo y casillas clicables) e indice de partidas; guarda reglas, avance, notas y Grupos de Revision dentro del libro. Ventana Revision celdas: seguimiento celda por celda por grupos con la paleta oficial de 6 colores e independiente de AutoCAD. Ventana Procesar objetos, Reporte por secciones, servidor MCP en :7791 y utilidad CLI VmxLote para inyectar y validar por lotes sin abrir Excel.",
+      "proposito": "MLINK Excel (VinculosMetradoExcel, Excel-DNA .NET 8) bilateral y Multi-DWG con AutoCAD / Civil 3D: panel lateral con pestanas Celda, Notas e Indice (cambio con un clic); objetos vinculados elegidos a mano con valor, comentario y aviso de objetos ocultos (sin sistema de reglas por criterio desde 0.8.1); revision por estados de celda (Pendiente, Por verificar, Observada, Corregida, Aprobada, No aplica) con un solo estado por celda y grupos que reunen otros grupos, en vista completa o compacta; notas opcionales con titulo, categoria, propiedades tipo Notion y editor de Markdown en vivo (los comentarios pasan a notas); ventana Rangos de partida y perfiles de planilla; formula con asistencia, copiar/pegar metadatos, Guia fila/col, Procesar objetos, Reporte por secciones, MCP en :7791 y CLI VmxLote.",
       "archivos": [
+        "src/VentanaRangos.cs",
+        "src/RevisionExcel.cs",
+        "src/EditorVivo.cs",
+        "src/NotaUi.cs",
         "src/Complemento.cs",
         "src/Cinta.cs",
         "src/PanelVmt.cs",
@@ -131,9 +137,12 @@
         "src/Almacen.cs",
         "src/Formulas.cs",
         "src/Anclas.cs",
+        "src/CopiaMetadatos.cs",
+        "src/VentanaPartidaManual.cs",
         "src/HerramientasVmx.cs",
         "src/VentanaProcesar.cs",
         "src/VentanaRevision.cs",
+        "src/ResaltadorCeldaExcel.cs",
         "src/Funciones.cs",
         "src/Escucha.cs",
         "src/HojaSecciones.cs",
@@ -209,10 +218,26 @@
       "id": "VinculosMetrado",
       "tipo": "plugin-net",
       "ruta": "DEV/01_Metrados/VinculosMetrado",
-      "version": "0.5.0",
+      "version": "0.7.4",
       "estado": "beta",
       "prefijo": "VMT",
       "comandos": [
+        "MLINK",
+        "MLINKCELDAS",
+        "MLINKAGREGAR",
+        "MLINKLIMPIAR",
+        "MLINKCONECTOR",
+        "MLINKESTADO",
+        "MLINKCAMBIOS",
+        "MLINKSEC",
+        "MLINKSECMARCAR",
+        "MLINKSECIR",
+        "MLINKSECEXCEL",
+        "MLINKSECEXPORTAR",
+        "MLINKREV",
+        "MLINKREVAGREGAR",
+        "MLINKREVEXPORTAR",
+        "MLINKAYUDA",
         "VMT",
         "VMTCELDAS",
         "VMTAGREGAR",
@@ -230,7 +255,7 @@
         "VMTREVEXPORTAR",
         "VMTAYUDA"
       ],
-      "proposito": "Aplicacion independiente (con conector para AutoCAD / Civil 3D y servidor MCP para IA) que vincula cada celda de un Excel de metrados con los objetos fuente mediante reglas por criterio (incluye HandlesRestar, Offset y rangos VAR a-b), mide, compara y escribe en el Excel con respaldo. Paleta VMTSEC para secciones y paleta VMTREV para grupos de revision de elementos de metrado con coloreado visual no destructivo (overrule). Soporte headless en accoreconsole para VMTVOLCAR.",
+      "proposito": "MLINK CAD (VinculosMetrado): aplicacion independiente y conector Multi-DWG para AutoCAD / Civil 3D (2024-2027) que vincula celdas de Excel de metrados con objetos de uno o varios DWG, diagnostica elementos ocultos (HIDEOBJECTS, capas apagadas o inutilizadas, borrados) con opcion de mostrarlos, soporta reconocimiento personalizado de partidas (PartidaManual y PerfilMetrado), paletas MLINKSEC/VMTSEC y MLINKREV/VMTREV con doble clic, re-clic en misma fila y coloreado visual no destructivo (overrule), y modo headless VMTVOLCAR.",
       "archivos": [
         "src/Nucleo/Excel.cs",
         "src/Nucleo/Metrado.cs",
@@ -276,7 +301,7 @@
       "tipo": "lisp",
       "area": "01_Metrados",
       "ruta": "DEV/01_Metrados/MetradoPerfilado",
-      "version": "1.2",
+      "version": "1.4",
       "estado": "beta",
       "prefijo": "MPF",
       "comandos": [
@@ -285,19 +310,23 @@
         "MPFCAMBIA",
         "MPFCONTROL",
         "MPFBORRA",
+        "MPFMEJ",
+        "MPFMEJBORRA",
         "MPFAYUDA"
       ],
-      "proposito": "Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes.",
+      "proposito": "Dibuja el metrado de perfilado y compactado en zona de corte (210.A) en secciones transversales desde un archivo de datos: trazo de subrasante en corte y marco de estado por seccion (CONFORME, REVISAR, ERROR), en el dibujo abierto o por lote sobre copias, y control de longitudes. Con MPFMEJ, sombrea y anota el corte por mejoramiento bajo la subrasante.",
       "archivos": [
         "MetradoPerfilado.lsp",
-        "plantilla_datos.txt"
+        "plantilla_datos.txt",
+        "plantilla_datos_mej.txt"
       ],
       "requiere": [],
-      "datos_dwg": "XDATA MPF en los objetos creados; lee y actualiza VMT_REVISION",
+      "datos_dwg": "XDATA MPF y MCM en los objetos creados; lee y actualiza VMT_REVISION",
       "acad": [
+        "2026",
         "2027"
       ],
-      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; lectura de marcas (1.2) por consola en dibujos de prueba (2026-12-24); comandos interactivos sin probar",
+      "probado": "AutoCAD 2027 (2026-12-23), dibujo por lote sobre copias, cambio de secciones y nueva medicion; lectura de marcas (1.2) por consola en dibujos de prueba (2026-12-24); corte por mejoramiento (1.4) en 14 dibujos por consola y uno abierto en AutoCAD 2026 (2026-12-29); comandos interactivos sin probar",
       "docs": [
         "Documentation/metrados/DIRECTIVAS_REVISION_METRADOS_210A_PERFILADO_COMPACTADO_ZONA_CORTE.md"
       ]
@@ -331,6 +360,33 @@
         "Documentation/datos/leyendas_geologia_codigos.csv"
       ],
       "area": "02_Geologia"
+    },
+    {
+      "id": "LayoutPlotStyle",
+      "tipo": "lisp",
+      "area": "03_Layouts",
+      "ruta": "DEV/03_Layouts/LayoutPlotStyle",
+      "version": "1.1 2026-12-30",
+      "estado": "sin-probar",
+      "prefijo": "LPS",
+      "comandos": [
+        "LPS",
+        "-LPS",
+        "LPSHELP"
+      ],
+      "proposito": "Cambia la tabla de estilos de trazado (CTB/STB) de varios layouts a la vez y guarda perfiles reutilizables.",
+      "archivos": [
+        "LayoutPlotStyle.lsp"
+      ],
+      "requiere": [],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "sin probar",
+      "docs": [],
+      "versiones_anteriores": null
     },
     {
       "id": "LayoutsTramo",
@@ -781,7 +837,7 @@
       "id": "ExportarImagenPlugin",
       "tipo": "plugin-net",
       "ruta": "DEV/06_Exportar/ExportarImagenPlugin",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "estado": "beta",
       "prefijo": "EXPIMG",
       "comandos": [
@@ -804,6 +860,8 @@
       ],
       "datos_dwg": null,
       "acad": [
+        "2024",
+        "2025",
         "2026",
         "2027"
       ],
@@ -1066,6 +1124,149 @@
       ],
       "probado": "en uso; sin registro de pruebas",
       "docs": []
+    },
+    {
+      "id": "LispManager",
+      "tipo": "plugin-net",
+      "area": "07_Productividad",
+      "ruta": "DEV/07_Productividad/LispManager",
+      "version": "1.0.0",
+      "estado": "sin-probar",
+      "prefijo": "LSM",
+      "comandos": [
+        "LSM",
+        "LSMSCAN",
+        "LSMNEWS",
+        "LSMSEEN",
+        "LSMCFG",
+        "LSMHELP"
+      ],
+      "proposito": "Panel acoplable y panel de cinta que listan las rutinas LISP y sus comandos, marcan las nuevas y actualizadas y permiten cargarlas y ejecutarlas.",
+      "archivos": [
+        "src/LispManager/Plugin.cs",
+        "src/LispManager/Scanner.cs",
+        "src/LispManager/Data.cs",
+        "src/LispManager/Panel.cs",
+        "src/LispManager/Ribbon.cs",
+        "src/LispManager/Commands.cs"
+      ],
+      "requiere": [],
+      "datos_dwg": null,
+      "acad": [
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "probado": "Compilado 2026/2027 y 15 pruebas fuera de AutoCAD, 2026-12-30; sin probar dentro de AutoCAD",
+      "docs": []
+    },
+    {
+      "id": "MediaRibbon",
+      "tipo": "plugin-net",
+      "ruta": "DEV/07_Productividad/MediaRibbon",
+      "version": "1.0.0",
+      "estado": "beta",
+      "prefijo": "MEDIA",
+      "comandos": [
+        "MEDIA",
+        "MEDIAOPEN",
+        "MEDIAPLAY",
+        "MEDIANEXT",
+        "MEDIAPREV",
+        "MEDIASRC",
+        "MEDIADIAG",
+        "MEDIAHELP"
+      ],
+      "proposito": "Controla desde la cinta la musica que suena en Windows (YouTube Music en el navegador y otros programas).",
+      "archivos": [
+        "src/MediaRibbon/Plugin.cs",
+        "src/MediaRibbon/MiniPlayer.cs",
+        "src/MediaRibbon/Bridge.cs",
+        "src/MediaBridge/WindowsMedia.cs"
+      ],
+      "requiere": [
+        "Windows 10 1809 o posterior"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-30, AutoCAD 2027 con YouTube Music en Brave; 2026 sin probar",
+      "docs": [],
+      "area": "07_Productividad"
+    },
+    {
+      "id": "PanelSpotify",
+      "tipo": "plugin-net",
+      "ruta": "DEV/07_Productividad/PanelSpotify",
+      "version": "1.1.0",
+      "estado": "beta",
+      "prefijo": "SPOTIFY",
+      "comandos": [
+        "SPOTIFY",
+        "SPOTIFYPLAY",
+        "SPOTIFYSIG",
+        "SPOTIFYANT",
+        "SPOTIFYSALIR",
+        "SPOTIFYAYUDA"
+      ],
+      "proposito": "Reproduce Spotify Premium dentro de AutoCAD: minirreproductor en una pestana de la cinta y panel acoplable con biblioteca, busqueda y cola.",
+      "archivos": [
+        "src/PanelSpotify/Plugin.cs",
+        "src/PanelSpotify/MiniPlayer.cs",
+        "src/PanelSpotify/PlayerControl.cs",
+        "src/PanelSpotify/SpotifyAuth.cs",
+        "src/PanelSpotify/web/app.js",
+        "installer/Installer.cs"
+      ],
+      "requiere": [
+        "Spotify Premium",
+        "WebView2 Runtime"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-29, AutoCAD 2027; 2026 sin probar",
+      "docs": [],
+      "area": "07_Productividad"
+    },
+    {
+      "id": "Civil3D-MCP",
+      "tipo": "plugin-net",
+      "ruta": "DEV/08_IA/Civil3D-MCP",
+      "version": "1.0.0",
+      "estado": "beta",
+      "prefijo": "C3M",
+      "comandos": [
+        "C3MSTART",
+        "C3MSTOP",
+        "C3MSTATUS",
+        "C3MLOG",
+        "C3MHELP"
+      ],
+      "proposito": "Servidor MCP dentro de Civil 3D (localhost:7786/mcp en 2026) para que un agente de IA consulte, cree y edite puntos, superficies, ejes, perfiles, corredores, secciones, volumenes y redes, y llame al resto de la API.",
+      "archivos": [
+        "src/Civil3DMcp/Plugin.cs",
+        "src/Civil3DMcp/Civ.cs",
+        "src/Civil3DMcp/Reflect.cs",
+        "src/Civil3DMcp/Tools/ToolCatalog.cs"
+      ],
+      "requiere": [
+        "Civil 3D",
+        "Cliente o agente MCP",
+        "AutoCAD-MCP (solo para compilar)"
+      ],
+      "datos_dwg": null,
+      "acad": [
+        "2026",
+        "2027"
+      ],
+      "probado": "2026-12-30, Civil 3D 2026: 31 de 31 comprobaciones; 2027 sin probar",
+      "docs": [],
+      "area": "08_IA"
     },
     {
       "id": "AutoCAD-MCP",

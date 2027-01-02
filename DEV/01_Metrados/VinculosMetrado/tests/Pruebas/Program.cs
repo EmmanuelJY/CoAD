@@ -67,6 +67,8 @@ static class Program
         var na = EstadoSeccion.CambiarRotulo(rot, "NO APLICA");
         Ok(EstadoSeccion.Normalizar("Noaplica") == "NO APLICA" && EstadoSeccion.EnRotulo(na) == "NO APLICA" && EstadoSeccion.CambiarRotulo(na, "CONFORME") == rot && EstadoSeccion.Capa("NO APLICA") == "95-EMET-NA", "estado NO APLICA");
         Ok(S("x", "NO APLICA", "NO APLICA", 5).Aviso.Contains("con longitud") && S("x", "NO APLICA", "NO APLICA", 0).Aviso == "" && Revisiones.Filtrar(new[] { S("x", "NO APLICA", "NO APLICA", 0) }, "Por revisar", "").Count == 0, "NO APLICA no queda por revisar");
+        var lp = new[] { "99+900.00", "100+000.00", "100+020.00" }.Select(i => S(i, "REVISAR", "REVISAR", 5)).ToList();
+        Ok(Revisiones.Siguiente(lp, "100+000.00") == 2 && Revisiones.Siguiente(lp, "99+950.00") == 1 && Revisiones.Siguiente(lp, "100+020.00") == -1, "siguiente sección desde la marcada, esté o no en la lista");
         Ok(Revisiones.Comparar("ALC-2", "ALC-10") < 0 && Revisiones.Comparar("99+900.00", "100+000.00") < 0, "orden natural");
         todas[0].Marca.Comentario = "a; \"b\"";
         var inf = Revisiones.Informe(todas, "x.dwg");
@@ -120,6 +122,29 @@ static class Program
         Ok(pide && col.App == "MPF" && Rutina.EnTexto("longitud 201.b, sin via existente (m)") == "MDB" && Rutina.EnTexto("Longitud (m)") == "", "partida del título de la longitud");
         Ok(EstadoSeccion.Capa("REVISAR", "MDB") == "95-EMET-REV-201B" && EstadoSeccion.DeCapa("95-EMET-REV-201B") == "REVISAR" && EstadoSeccion.Capa("REVISAR", "MPF") == "95-EMET-REV" && EstadoSeccion.DeCapa("95-EMET-REVX") == "", "capas de la 201.B");
         Ok(Revisiones.Filtrar(new[] { new SeccionLeida { App = "MDB", Id = "1+000.00", Estado = "REVISAR", Longitud = 5, Recuadro = "A", Motivo = "No se distingue la vía existente" } }, "Por revisar", "via existente").Count == 1, "filtro por el texto del motivo");
+        // revisiones declaradas en el dibujo: nombre siempre, partida solo si la hay
+        Ok(Rutina.De("MPF").Titulo == "Perfilado · 210.A" && Rutina.De("PMA").Titulo == "Alcantarillas" && Rutina.De("XYZ").Titulo == "Sin nombre (XYZ)", "título de la revisión");
+        Rutina.Registrar(new[] { new Rutina { App = "MHS", Nombre = "Muros secciones", Sufijo = "-MURSEC" }, new Rutina { App = "MHP", Nombre = "Muros perfil", Sufijo = "-MURPERF" }, new Rutina { App = "MCO", Sufijo = "-202" }, new Rutina { App = "MPF", Nombre = "Otro", Sufijo = "-X" } });
+        Ok(Rutina.Todas.Length == 8 && Rutina.De("MPF").Titulo == "Perfilado · 210.A" && EstadoSeccion.Capa("REVISAR", "MPF") == "95-EMET-REV", "un dibujo no cambia las revisiones fijas");
+        Ok(EstadoSeccion.Capa("ERROR", "MHS") == "95-EMET-ERR-MURSEC" && EstadoSeccion.DeCapa("95-EMET-NA-MURPERF") == "NO APLICA" && EstadoSeccion.SufijoDeCapa("95-EMET-REV-202") == "-202" && EstadoSeccion.SufijoDeCapa("95-EMET-REV") == "" && EstadoSeccion.SufijoDeCapa("00-MTR") == "", "capas de una revisión nueva");
+        Rutina.Registrar(new[] { new Rutina { App = "MCO", Nombre = "Corte", Partida = "202", Sufijo = "-202" } });
+        Rutina.Registrar(new[] { new Rutina { App = "MCO", Sufijo = "-202B" } });
+        Ok(Rutina.Todas.Length == 8 && Rutina.De("MCO").Titulo == "Corte · 202" && Rutina.De("MCO").Sufijo == "-202B", "se actualiza sin repetirla ni perder el nombre");
+        var cl = Rutina.Claves(new[] { "MPF", "MHS", "MHP", "PMA", "XYZ" });
+        Ok(cl["MPF"] == "Perfilado210A" && cl["MHS"] == "MurosSecciones" && cl["MHP"] == "MurosPerfil" && cl["PMA"] == "Alcantarillas" && cl["XYZ"] == "XYZ", "palabras clave de la línea de comandos");
+        Rutina.Registrar(new[] { new Rutina { App = "MH2", Nombre = "Muros - secciones" } });
+        Ok(Rutina.Claves(new[] { "MHS", "MH2" }).Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2, "dos revisiones con el mismo nombre no comparten palabra clave");
+        Ok(Rutina.EnTexto("Longitud 201.B (m)") == "MDB" && Rutina.EnTexto("Alcantarillas") == "" && Rutina.EnTexto("Longitud 2026") == "" && Rutina.EnTexto("Longitud 1202 m") == "", "revisiones sin partida en el título de la hoja");
+        Ok(EstadoSeccion.EsRotulo("MU01 180+370.00 (2) REVISAR", "MU01 180+370.00 (2)") && EstadoSeccion.EsRotulo("MU01 REVISAR", "MU01") && Revisiones.Comparar("MU02 180+000.00", "MU10 180+000.00") < 0, "secciones de muros");
+        Ok(new SeccionLeida { App = "MHS", Id = "MU01 180+370.00", Estado = "CONFORME", Rotulo = "CONFORME", Recuadro = "A", Recuadros = 1 }.Aviso == "", "una revisión sin medida no avisa por la longitud");
+        // 202 y 205.A: medidas por área, la partida está en el título del área y no se pide una longitud
+        var t202 = new[] { "Corredor", "Progresiva", "Área 202 usada (m2)", "Estado" }; var t205 = new[] { "Corredor", "Progresiva", "Área 205.A usada (m2)", "Estado" };
+        var c202 = ColumnasSecciones.Buscar((f, k) => f == 1 ? t202[k - 1] : null, 3, 4);
+        Ok(c202 != null && c202.App == "MEX" && c202.Longitud == 0 && ColumnasSecciones.Buscar((f, k) => f == 1 ? t205[k - 1] : null, 3, 4).App == "MTE", "partida del título del área");
+        var f202 = new[] { new FilaSeccion { Fila = 2, Corredor = "CORR-1", Seccion = "IN-04 0+020.00", Estado = "REVISAR" } };
+        SeccionDibujo S202(string app, string usuario) { var x = M("IN-04 0+020.00", "REVISAR", usuario, null); x.App = app; return x; }
+        var p202 = ReporteSecciones.Comparar(f202, new[] { new LecturaDibujo { Dibujo = "a.dwg", Corredor = "CORR-1", Secciones = { S202("MEX", "CONFORME"), S202("MTE", "ERROR") } } }, "MEX");
+        Ok(p202.Cambios.Single().Despues == "CONFORME" && p202.Cambios[0].Tipo == CambioSeccion.Pasar, "202 conforme pasa sin pedir longitud");
         var ar = ReporteSecciones.Areas(filas, p1.Cambios);
         Ok(ar["CONFORME"][0] == 230 && ar["CONFORME"][1] == 335 && ar["REVISAR"][0] - ar["REVISAR"][1] == 105, "área por estado antes y después");
         Ok(P(M("1+010.00", "REVISAR", "CONFORME", 11.0, "ver borde")).Cambios[0].Tipo == CambioSeccion.Atender, "con comentario hay que leerlo");
@@ -512,6 +537,160 @@ static class Program
         Ok(MotorRevision.Filtrar(grp.Items, "Por revisar", "").Count == 2 && MotorRevision.Filtrar(grp.Items, "Todas", "L4").Count == 1, "filtros de MotorRevision");
         var csvRev = MotorRevision.ExportarCsv(grp, "libro.xlsx");
         Ok(csvRev.Contains("504.A - Losa y Vigas") && csvRev.Contains("F755") && csvRev.Contains("Supuesto"), "exportación CSV de GrupoRevision");
+
+        // Excel 0.8.0: estados de celda
+        {
+            var ra = new ItemRevision { Id = "H!F1", Estado = EstadoRevisionMetrado.Revisar };
+            var rb = new ItemRevision { Id = "H!F2", Estado = EstadoRevisionMetrado.Alerta };
+            var rc = new ItemRevision { Id = "H!F3", Estado = EstadoRevisionMetrado.Directo, ValorTexto = "5" };
+            var rd = new ItemRevision { Id = "H!F4", Estado = EstadoRevisionMetrado.Supuesto, ValorTexto = "" };
+            var re = new ItemRevision { Id = "H!F5", Estado = EstadoRevisionMetrado.Aprobada };
+            foreach (var x in new[] { ra, rb, rc, rd, re }) RevisionCeldas.Migrar(x);
+            Ok(ra.Estado == EstadoCelda.Observada && !ra.Grave && rb.Estado == EstadoCelda.Observada && rb.Grave, "paso de Revisar y Alerta a Observada");
+            Ok(rc.Estado == "" && rc.Repintar && rd.Estado == "" && rd.Repintar && re.Estado == EstadoCelda.Aprobada, "Directo y Supuesto pasan a sustento");
+            Ok(EstadoCelda.Visible(rc) == EstadoCelda.PorVerificar && EstadoCelda.Visible(rd) == EstadoCelda.Pendiente && EstadoCelda.Visible(rb) == EstadoCelda.Error, "etapa visible según el valor");
+            Ok(!RevisionCeldas.Migrar(ra) && ra.Esquema == 3, "el paso se hace una sola vez");
+            var rf = new ItemRevision { Id = "H!F6", Estado = "", ValorTexto = "2.5", Esquema = 2 };
+            var rg = new ItemRevision { Id = "H!F7", Estado = EstadoCelda.Aprobada, ValorTexto = "2.5", Esquema = 2 };
+            Ok(RevisionCeldas.Migrar(rf) && rf.Repintar && rf.Esquema == 3 && RevisionCeldas.Migrar(rg) && !rg.Repintar, "0.8.5: las por verificar de 0.8.0 se pintan una vez; las aprobadas no");
+            Ok(EstadoCelda.BgrExcel(rf) == EstadoCelda.BgrPorVerificar && EstadoCelda.BgrExcel(rd) == EstadoCelda.BgrPendiente && EstadoCelda.EsRellenoMlink(EstadoCelda.BgrPendiente), "Pendiente y Por verificar tienen color");
+            Ok(RevisionCeldas.Filtrar(new[] { rb, ra }, RevisionCeldas.VistaError, null, "", null).Count == 1 && RevisionCeldas.Filtrar(new[] { rb, ra, re }, "Por revisar", null, "", null).Count == 2, "filtro Error y el nombre anterior «Por revisar»");
+            var rp = new ItemRevision { Id = "H!F8", ValorTexto = "3.2" };
+            RevisionCeldas.Poner(rp, EstadoCelda.Pendiente, "yo", DateTime.Now);
+            Ok(rp.Estado == EstadoCelda.Pendiente && EstadoCelda.Visible(rp) == EstadoCelda.Pendiente && !EstadoCelda.Cerrada(rp) && EstadoCelda.BgrExcel(rp) == EstadoCelda.BgrPendiente, "0.9.0: Pendiente se pone a mano aunque la celda tenga dato");
+            RevisionCeldas.Poner(rp, EstadoCelda.AccionQuitar, "yo", DateTime.Now);
+            Ok(EstadoCelda.Visible(rp) == EstadoCelda.PorVerificar, "quitar la marca de una Pendiente con dato la deja Por verificar");
+            RevisionCeldas.Poner(rp, EstadoCelda.SinEstado, "yo", DateTime.Now);
+            var rsE = RevisionCeldas.Resumir(new[] { rp });
+            Ok(EstadoCelda.Visible(rp) == EstadoCelda.SinEstado && EstadoCelda.BgrExcel(rp) < 0 && rsE.SinEstado == 1 && rsE.Cerradas == 0 && !rsE.Completa, "0.9.1: Sin estado no pinta, se cuenta aparte y no cierra");
+
+            var it = new ItemRevision { Id = "H!G1", ValorTexto = "10" };
+            RevisionCeldas.ActualizarValor(it, "10");
+            RevisionCeldas.Poner(it, EstadoCelda.Observada, "yo", DateTime.Now);
+            Ok(!RevisionCeldas.ActualizarValor(it, "10.0") && it.Estado == EstadoCelda.Observada, "mismo número no es un cambio");
+            Ok(RevisionCeldas.ActualizarValor(it, "12") && it.Estado == EstadoCelda.Corregida, "observada que cambia pasa a Corregida");
+            RevisionCeldas.Poner(it, EstadoCelda.Aprobada, "yo", DateTime.Now);
+            Ok(RevisionCeldas.ActualizarValor(it, "13") && it.Estado == "" && EstadoCelda.Visible(it) == EstadoCelda.PorVerificar, "aprobada que cambia vuelve a Por verificar");
+            RevisionCeldas.Poner(it, EstadoCelda.AccionError, "yo", DateTime.Now);
+            Ok(it.Estado == EstadoCelda.Observada && it.Grave && EstadoCelda.BgrExcel(it) == EstadoRevisionMetrado.BgrExcel(EstadoRevisionMetrado.Alerta), "error pinta en rojo");
+
+            var g1 = new GrupoRevision { Id = "g1", Nombre = "504.A" };
+            var g2 = new GrupoRevision { Id = "g2", Nombre = "505.A" };
+            var todo = new GrupoRevision { Id = "t", Nombre = "Todo P04", Incluye = new List<string> { "g1", "g2", "t" } };
+            g1.Items.Add(new ItemRevision { Id = "H!A1", Etiqueta = "A1" });
+            g2.Items.Add(new ItemRevision { Id = "H!B1", Etiqueta = "B1" });
+            var gs = new List<GrupoRevision> { g1, g2, todo };
+            Ok(RevisionCeldas.Expandir(gs) == 2 && todo.Items.Count == 2 && RevisionCeldas.Expandir(gs) == 0, "grupo que reúne a otros, sin duplicar ni ciclos");
+            var enTodo = todo.Item("H!A1");
+            RevisionCeldas.Poner(enTodo, EstadoCelda.Aprobada, "yo", DateTime.Now);
+            Ok(RevisionCeldas.Sincronizar(gs, enTodo) == 1 && g1.Item("H!A1").Estado == EstadoCelda.Aprobada, "el estado se copia a todos los grupos");
+            g2.Item("H!B1").Estado = EstadoCelda.Observada; g2.Item("H!B1").Fecha = DateTime.Now.AddMinutes(5);
+            Ok(RevisionCeldas.Unificar(gs) == 1 && todo.Item("H!B1").Estado == EstadoCelda.Observada, "vale el estado marcado más tarde");
+            var rs = RevisionCeldas.Resumir(todo.Items);
+            Ok(rs.Total == 2 && rs.Aprobada == 1 && rs.Observada == 1 && !rs.Completa, "resumen por etapa");
+            Ok(RevisionCeldas.Filtrar(todo.Items, RevisionCeldas.VistaPorRevisar, null, "", null).Count == 1
+               && RevisionCeldas.Filtrar(todo.Items, RevisionCeldas.VistaTodas, RevisionCeldas.EnNota, "gancho", null, x => x.Id == "H!A1" ? "Falta el gancho" : "").Count == 1, "filtros por etapa y por nota");
+            Ok(RevisionCeldas.TextoValor(12.5) == "12.5" && RevisionCeldas.TextoValor(null) == "" && !RevisionCeldas.MismoValor("1", "1.001") && RevisionCeldas.MismoValor("1", "1.0000000001"), "texto estable del valor");
+        }
+
+        // 0.6.0 / 0.7.0 (MLINK): Multi-DWG (FuentesDwg, Regla.Dwg, DwgEfectivo)
+        var prMulti = new Proyecto { Excel = "puente.xlsx", Hoja = "M. PTE 05", Dwg = "PRINCIPAL.dwg" };
+        var fSec = prMulti.RegistrarFuente(@"C:\planos\DETALLES_ESTRIBO.dwg", "DET", "ES-02", 0.01, "Detalles en cm");
+        Ok(prMulti.FuentesDwg.Count == 1 && fSec.Alias == "DET" && fSec.Nombre == "DETALLES_ESTRIBO.dwg" && Cerca(fSec.Factor, 0.01), "registro de fuente Multi-DWG");
+        var cPrinc = new CeldaProyecto { Clave = "M. PTE 05!F10", Regla = new Regla { Handles = new List<string> { "1A" } } };
+        var cSec = new CeldaProyecto { Clave = "M. PTE 05!F11", Regla = new Regla { Dwg = "DET", Handles = new List<string> { "2B" } } };
+        prMulti.Celdas.Add(cPrinc); prMulti.Celdas.Add(cSec);
+        Ok(prMulti.DwgEfectivo(cPrinc) == "PRINCIPAL.dwg" && prMulti.DwgEfectivo(cSec) == "DETALLES_ESTRIBO.dwg", "DwgEfectivo resuelve alias Multi-DWG y fallback principal");
+        Ok(cSec.Regla.Resumen().StartsWith("[DET]"), "Resumen de regla muestra alias Multi-DWG");
+        var prMulti2 = Proyecto.DeJson(prMulti.AJson());
+        Ok(prMulti2.FuentesDwg.Count == 1 && prMulti2.Celdas[1].Regla.Dwg == "DET" && prMulti2.RutaDwgEfectiva(prMulti2.Celdas[1]).EndsWith("DETALLES_ESTRIBO.dwg"), "Multi-DWG JSON ida y vuelta");
+
+        // 0.7.7: valor propio de un objeto que la regla no mide
+        Ok(LecturaPropia.Valor("DIMENSION", "", 21.5226, 1) == 21.5226 && LecturaPropia.Valor("DIMENSION", "", 2000, 0.001) == 2 && LecturaPropia.Valor("DIMENSION", "L=3.50", 3.5, 0.001) == 3.5, "cota: su longitud en metros; con texto propio, lo escrito");
+        Ok(LecturaPropia.Valor("MULTILEADER", "5 Ø1/2\" @ 0.20", 5, 1) == null && LecturaPropia.Valor("MTEXT", "e = 0.25 m", 0.25, 1) == 0.25 && LecturaPropia.Valor("TEXT", "", 1, 1) == null && LecturaPropia.Valor("DIMENSION", "", null, 1) == null, "texto: solo si tiene un único número");
+        Ok(LecturaPropia.MedidaDe("LWPOLYLINE") == Medida.Longitud && LecturaPropia.MedidaDe("HATCH") == Medida.Area && LecturaPropia.MedidaDe("3DSOLID") == Medida.Volumen && LecturaPropia.MedidaDe("INSERT") == Medida.Conteo && LecturaPropia.MedidaDe("ALIGNED_DIMENSION") == Medida.Valor, "medida natural por clase");
+
+        // 0.7.6: buscar por campo, ordenar y pasar a la siguiente
+        ItemRevision Ir(string r, string est, string elem, string com, int dia) => new ItemRevision { Id = "M. PTE 04!" + r, Etiqueta = r, Estado = est, Elemento = elem, Comentario = com, Fecha = dia > 0 ? new DateTime(2026, 12, dia) : (DateTime?)null };
+        var lr = new List<ItemRevision> { Ir("L350", "Directo", "P10", "", 3), Ir("F350", "Supuesto", "P7", "ver F352", 2), Ir("F352", "Aprobada", "P2", "", 1), Ir("AA35", "", "V01", "eje", 0), Ir("F1350", "Alerta", "P2", "", 4) };
+        string Ids(IEnumerable<ItemRevision> x) => string.Join(" ", x.Select(i => i.Etiqueta));
+        string Fil(string campo, string t, string com = null, string vista = "Todas") => Ids(MotorRevision.Filtrar(lr, vista, campo, t, com));
+        Ok(Fil("Celda", "f35") == "F350 F352" && Fil("Celda", "F") == "F350 F352 F1350" && Fil("Celda", "350") == "L350 F350" && Fil("Celda", "$F$350, AA35") == "F350 AA35", "buscar por celda, columna, fila y varias");
+        Ok(Fil("Celda", "F350:L352") == "L350 F350 F352" && Fil("Celda", "l352 : f350") == "L350 F350 F352" && Fil("Celda", "G:AA") == "L350 AA35" && Fil("Celda", "351:2000") == "F352 F1350" && Fil("Celda", "F350:") == "F350" && Fil("Celda", "?") == "", "buscar por rango");
+        Ok(Fil("Comentario", "f352") == "F350" && Fil("Todo", "f352") == "F350 F352" && Fil("Elemento", "p2") == "F352 F1350", "buscar solo en el comentario o en el elemento");
+        Ok(Fil("Todo", "", "Con comentario") == "F350 AA35" && Fil("Celda", "F", "Sin comentario", "Por revisar") == "F1350", "con y sin comentario, junto con los otros filtros");
+        string Ord(string o, bool rev = false) => Ids(MotorRevision.Ordenar(lr, o, rev));
+        Ok(Ord("Por fila") == "AA35 F350 L350 F352 F1350" && Ord("Por fila", true) == "F1350 F352 L350 F350 AA35" && Ord("Por columna") == "F350 F352 F1350 L350 AA35", "orden por fila y por columna");
+        Ok(Ord("Por estado") == "F1350 F350 AA35 L350 F352" && Ord("Por elemento") == "F352 F1350 F350 L350 AA35" && Ord("Por fecha de revisión") == "AA35 F352 F350 L350 F1350" && Ord("Orden del grupo") == Ids(lr) && Ord("otro") == Ids(lr), "orden por estado, elemento y fecha");
+        var an = new[] { "a", "b", "c", "d" };
+        Ok(MotorRevision.SiguienteId(an, new[] { "b" }, new[] { "a", "c", "d" }) == "c" && MotorRevision.SiguienteId(an, new[] { "a", "b" }, new[] { "b", "d", "a" }) == "d" && MotorRevision.SiguienteId(an, new[] { "d" }, new[] { "a" }) == null, "la siguiente sale del orden anterior a la marca");
+
+        // 0.7.5: celda con un número de regla con dibujo escrito y un listado de la celda sin él (F350 del puente 04)
+        var pr4 = new Proyecto { Dwg = "P04_MTR.dwg" };
+        pr4.RegistrarFuente("P04_MTR.dwg", "P04"); pr4.RegistrarFuente("DET.dwg", "DET");
+        var c42 = new CeldaProyecto { Clave = "M. PTE 04!F350.2", Regla = new Regla { Dwg = "P04", PorCriterio = false, Handles = new List<string> { "117C16" } } };
+        var c40 = new CeldaProyecto { Clave = "M. PTE 04!F350", Regla = new Regla { Handles = new List<string> { "117BE2" } }, Objetos = new List<ObjetoVinculado> { new ObjetoVinculado { Handle = "117BE2", Dwg = "P04_MTR.dwg" } } };
+        var cDet = new CeldaProyecto { Clave = "M. PTE 04!F350.3", Regla = new Regla { Dwg = "DET" } };
+        var cVacia = new CeldaProyecto { Clave = "M. PTE 04!F350.4", Regla = new Regla { Handles = new List<string> { "1A" } } };
+        string Origen(string activo, params CeldaProyecto[] cs) { try { return pr4.CeldaDelDibujo(cs, activo)?.Clave ?? "activo"; } catch (InvalidOperationException) { return "error"; } }
+        Ok(Origen(@"C:\v\P04_MTR.dwg", c40, c42) == c42.Clave && Origen(@"C:\v\OTRO.dwg", c40, c42) == c42.Clave, "una regla sin dibujo escrito no se toma como de otro dibujo");
+        Ok(Origen(@"C:\v\p04_mtr.DWG", c42, cVacia) == c42.Clave && Origen(@"C:\v\OTRO.dwg", c42, cVacia) == "error", "sin dibujo ni fichas, cuenta el dibujo activo");
+        Ok(Origen("", c40, c42, cDet) == "error" && Origen("", c40, cVacia) == "activo" && Origen("") == "activo", "dibujos distintos de verdad siguen dando error");
+        c42.Objetos.Add(new ObjetoVinculado { Handle = "117C16" }); c42.Objetos.Add(new ObjetoVinculado { Handle = "9F" });
+        Ok(c42.QuitarManuales(new[] { "117c16", "9F" }) == 1 && c42.Regla.Handles.Count == 0 && c42.Objetos.Count == 1 && c42.Objetos[0].Handle == "9F" && c40.QuitarManuales(new[] { "117C16" }) == 0 && c40.Regla.Handles.Count == 1,
+           "quitar un objeto a mano lo saca de su regla y no toca los del criterio ni los de otro número");
+
+        // 0.7.9: una fórmula sin <v> no tiene valor guardado; con <v></v> su valor es un texto vacío
+        using (var ms = new MemoryStream())
+        {
+            using (var z = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+            {
+                void P(string n, string x) { using (var w = new StreamWriter(z.CreateEntry(n).Open())) w.Write(x); }
+                P("xl/_rels/workbook.xml.rels", "<Relationships><Relationship Id='r1' Target='worksheets/s.xml'/></Relationships>");
+                P("xl/workbook.xml", "<workbook xmlns:r='r'><sheets><sheet name='H' r:id='r1'/></sheets></workbook>");
+                P("xl/worksheets/s.xml", "<worksheet><sheetData><row r='1'><c r='A1'><f>1+1</f></c><c r='B1'><f>1+1</f><v>2</v></c><c r='C1' t='str'><f>B1</f><v></v></c><c r='D1'><v>3</v></c></row></sheetData></worksheet>");
+            }
+            Ok(LibroXl.Desde(ms.ToArray()).Hoja("H").SinValor == 1, "fórmulas sin valor guardado");
+        }
+        // 0.7.9: las revisiones siguen a su celda; no se escribe en una celda que cambió; origen local exacto
+        var g79 = new GrupoRevision { Items = { new ItemRevision { Id = "M. PTE 04!F350", Etiqueta = "F350" }, new ItemRevision { Id = "M. PTE 04!F351", Etiqueta = "F351" }, new ItemRevision { Id = "M. PTE 04!F352", Etiqueta = "F352" } } };
+        int n79 = MotorRevision.Mover(new[] { g79 }, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["m. pte 04!F351"] = "M. PTE 04!F350", ["M. PTE 04!F352"] = "M. PTE 04!F351" }, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "M. PTE 04!F350" });
+        Ok(n79 == 3 && g79.Items[0].Id == "M. PTE 04!#BORRADA:F350" && g79.Items[0].Etiqueta == "F350 (borrada)" && g79.Items[1].Id == "M. PTE 04!F350" && g79.Items[2].Etiqueta == "F351", "las celdas en revisión siguen a su fila");
+        Ok(Analizador.MotivoNoEscribir(2, 21.52, "0.15+21.52+0.15-0.1", "=0.15+21.52+0.15-0.1", 21.72) == null && Analizador.MotivoNoEscribir(0, 7.36, null, null, 7.36) == null && Analizador.MotivoNoEscribir(0, 7.36, "7.36", "=7.36", 7.36) == null, "se escribe si la celda sigue igual");
+        Ok(Analizador.MotivoNoEscribir(2, 21.52, "0.15+21.52+0.15-0.1", "=1+0.15+21.52+0.15-0.1", 22.72) != null && Analizador.MotivoNoEscribir(2, 21.52, "0.15+21.52", "=0.15+20", 20.15) != null && Analizador.MotivoNoEscribir(1, 2, "2+3", null, 5) != null
+           && Analizador.MotivoNoEscribir(0, 7.36, null, null, 8) != null && Analizador.MotivoNoEscribir(0, 7.36, null, "=B2*2", 7.36) != null, "no se escribe si la celda cambió o es un cálculo");
+
+        Ok(new SeccionLeida { App = "MPF", Id = "1+000.00", Estado = "CONFORME", Longitud = 5, Recuadro = "A", Recuadros = 2 }.Aviso.Contains("2 recuadros"), "avisa si una progresiva tiene dos recuadros");
+        // dibujos de una serie: el alias no puede confundirlos
+        var ps = new Proyecto(); var fs1 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-16_MTR.dwg"); var fs2 = ps.RegistrarFuente(@"C:\v\Secciones Transversales_CORR-1_MTR.dwg");
+        Ok(ps.FuentesDwg.Count == 2 && fs1.Alias != fs2.Alias && ps.Fuente(fs1.Alias) == fs1 && ps.Fuente(fs2.Alias) == fs2, "alias distinto para cada dibujo de una serie");
+        fs1.Alias = fs2.Alias = "Secciones Transversales_CORR";
+        bool ambiguo = false; try { ps.Fuente(fs1.Alias); } catch (InvalidOperationException) { ambiguo = true; }
+        Ok(ambiguo && ps.Fuente(fs2.Nombre) == fs2 && ps.Fuente(ps.ClaveFuente(fs2)) == fs2, "un alias repetido de un libro anterior da error y no mide en el primero");
+        // copias del mismo dibujo en carpetas distintas
+        string Falla(Func<string> f) { try { return f() ?? "null"; } catch (InvalidOperationException) { return "error"; } }
+        var ab = new[] { @"C:\v\C1.dwg", @"C:\v\C2.dwg" }; var dos2 = new[] { @"C:\v\C1.dwg", @"C:\ant\C1.dwg" };
+        Ok(Falla(() => DibujoPedido.Abierto(ab, @"c:\V\c1.DWG")) == ab[0] && Falla(() => DibujoPedido.Abierto(ab, @"C:\ant\C1.dwg")) == "null", "con ruta, solo ese dibujo");
+        Ok(Falla(() => DibujoPedido.Abierto(ab, "c1")) == ab[0] && Falla(() => DibujoPedido.Abierto(ab, "C2.dwg")) == ab[1] && Falla(() => DibujoPedido.Abierto(dos2, "C1.dwg")) == "error", "por nombre, error si hay dos iguales");
+        Ok(Falla(() => DibujoPedido.DelLibro(ab, "C1.dwg", @"C:\ant\C1.dwg", _ => true)) == "error" && Falla(() => DibujoPedido.DelLibro(ab, "C1.dwg", @"D:\otro\C1.dwg", _ => false)) == ab[0] &&
+           Falla(() => DibujoPedido.DelLibro(dos2, "C1.dwg", @"C:\ant\C1.dwg", _ => true)) == dos2[1] && Falla(() => DibujoPedido.DelLibro(ab, "C3.dwg", @"C:\v\C3.dwg", _ => true)) == "null", "la copia de otra carpeta no se mide en lugar de la registrada");
+
+        // 0.6.0 / 0.7.0 (MLINK): Personalización del reconocimiento de partidas (PartidaManual + PerfilMetrado)
+        var libroPers = LibroXl.Desde(LibroPrueba());
+        var hojaPers = libroPers.Hoja("M. PTE 05");
+        var pm = new PartidaManual
+        {
+            Hoja = "M. PTE 05", Codigo = "CUST-01", Nombre = "Partida personalizada", Unidad = "m3",
+            FilaIni = 15, FilaFin = 22, FilaEnc = 17, FilaUnd = 18, ColElemento = 1,
+            ColumnasEntrada = new List<int> { 6 },
+        };
+        var psMan = Analizador.Analizar(hojaPers, libroPers, null, new[] { pm });
+        var pCust = psMan.FirstOrDefault(x => x.Codigo == "CUST-01");
+        Ok(pCust != null && pCust.Datos.Count > 0 && pCust.Datos.All(x => x.Col == 6), "PartidaManual restringe columnas de entrada y reemplaza rango solapado");
+        var perf = new PerfilMetrado { Id = "test", Nombre = "Test", ColumnasOmitir = new List<string> { "H" } };
+        var psPerf = Analizador.Analizar(hojaPers, libroPers, perf, null);
+        Ok(psPerf.Count > 0 && psPerf.SelectMany(x => x.Datos).All(x => x.Col != 8), "PerfilMetrado omite columnas especificadas");
+        Ok(PerfilesMetrado.Predefinidos().Count >= 5, "catálogo de perfiles predefinidos disponible");
     }
     // ---------------------------------------------------------------- volcado de un libro real
 

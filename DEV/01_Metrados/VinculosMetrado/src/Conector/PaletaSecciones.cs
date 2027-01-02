@@ -26,7 +26,7 @@ namespace VinculosMetrado
             bool nueva = ps == null;
             if (nueva)
             {
-                ps = new PaletteSet("Secciones", "VMTSEC", new Guid("2D0B9F5E-8C41-4B7B-A3F6-71C5E2D94A18"))
+                ps = new PaletteSet("MLINK · Secciones", "VMTSEC", new Guid("2D0B9F5E-8C41-4B7B-A3F6-71C5E2D94A18"))
                 {
                     Style = PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowPropertiesMenu,
                     MinimumSize = new System.Drawing.Size(270, 420), DockEnabled = DockSides.Left | DockSides.Right, KeepFocus = false,
@@ -38,7 +38,8 @@ namespace VinculosMetrado
                 dm.DocumentCreated += (s, e) => Enganchar(e.Document);
                 dm.DocumentActivated += (s, e) => Refrescar();
                 dm.DocumentDestroyed += (s, e) => Refrescar();
-                ps.StateChanged += (s, e) => { if (e.NewState == StateEventIndex.Show) Refrescar(); };
+                dm.DocumentToBeDestroyed += (s, e) => SoloPartida.Olvidar(e.Document);
+                ps.StateChanged += (s, e) => { if (e.NewState == StateEventIndex.Show || e.NewState == StateEventIndex.Hide) Refrescar(); };
                 AcCore.SystemVariableChanged += (s, e) => { if (string.Equals(e.Name, "COLORTHEME", StringComparison.OrdinalIgnoreCase)) panel.Tema(); };
             }
             ps.Visible = true;
@@ -57,7 +58,10 @@ namespace VinculosMetrado
             {
                 var c = (e.GlobalCommandName ?? "").ToUpperInvariant();
                 if (c == "U" || c == "UNDO" || c == "REDO" || c == "MREDO") { deshecho = true; Refrescar(); }
+                else if (SoloPartida.Pendiente) Refrescar();
             };
+            d.CommandFailed += (s, e) => { if (SoloPartida.Pendiente) Refrescar(); };
+            d.CommandCancelled += (s, e) => { if (SoloPartida.Pendiente) Refrescar(); };
             d.LispEnded += (s, e) => { if (lisp) { lisp = false; Refrescar(); } };
             d.LispWillStart += (s, e) => { var t = (e.FirstLine ?? "").ToUpperInvariant(); lisp = Rutina.Todas.Any(r => t.Contains(r.App)); };
         }
@@ -76,12 +80,36 @@ namespace VinculosMetrado
         {
             AcCore.Idle -= AlReposo;
             sucia = false;
-            if (ps == null || !ps.Visible) return;
-            try { panel.Leer(); if (deshecho) panel.ElegirVisible(); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
+            if (ps == null) return;
+            if (!ps.Visible) { tras = null; Ver(null, ""); return; }   // con la paleta cerrada se ve todo
+            var desde = tras; tras = null;
+            try
+            {
+                if (deshecho && SoloPartida.Deshecho(AcCore.DocumentManager.MdiActiveDocument)) panel.QuitarSolo();
+                panel.Leer();
+                if (deshecho) panel.ElegirVisible();
+                else if (desde != null && desde.App == panel.partida) panel.Avanzar(desde.Id);
+            }
+            catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
             deshecho = false;
         }
 
-        /// <summary>Rutina de la partida que se está revisando en la paleta; "" si no está a la vista.</summary>
+        static SeccionLeida tras;   // última sección marcada: desde ella se pasa a la siguiente
+
+        /// <summary>El usuario puso un estado a estas secciones: actualiza la lista y, si está la opción, pasa a la que sigue.</summary>
+        internal static void Marcada(List<SeccionLeida> l)
+        {
+            if (Vigilante.Pref.AvanzarAlMarcar && ps != null && ps.Visible) tras = l.OrderBy(s => s.Id, Comparer<string>.Create(Revisiones.Comparar)).Last();
+            Refrescar();
+        }
+
+        /// <summary>doc null = vuelve a verse todo en todos los dibujos.</summary>
+        static void Ver(Document doc, string app)
+        {
+            try { if (doc == null) SoloPartida.Quitar(); else SoloPartida.Aplicar(doc, app); } catch (Exception ex) { Plugin.Log("ver solo la revisión: " + ex.Message); }
+        }
+
+        /// <summary>Rutina de la revisión elegida en la paleta; "" si no está a la vista.</summary>
         internal static string Partida => ps != null && ps.Visible ? panel.partida : "";
 
         /// <summary>Elige en la lista una sección que ya se está viendo, sin volver a encuadrarla. Si el filtro no la muestra, no elige ninguna.</summary>
@@ -91,14 +119,15 @@ namespace VinculosMetrado
             try { panel.partida = s.App; panel.Leer(); panel.Seleccionar(s); } catch (Exception ex) { Plugin.Log("paleta de secciones: " + ex.Message); }
         }
 
-        static void Enviar(string comando, ComandosSecciones.Pedido pedido)
+        static bool Enviar(string comando, ComandosSecciones.Pedido pedido)
         {
             var doc = AcCore.DocumentManager.MdiActiveDocument;
-            if (doc == null) return;
-            if (!string.IsNullOrEmpty(doc.CommandInProgress)) { Plugin.Decir("\nTermina o cancela el comando en curso antes de usar la paleta."); return; }
+            if (doc == null) return false;
+            if (!string.IsNullOrEmpty(doc.CommandInProgress)) { Plugin.Decir("\nTermina o cancela el comando en curso antes de usar la paleta."); return false; }
             ComandosSecciones.Siguiente = pedido;
             try { Autodesk.AutoCAD.Internal.Utils.SetFocusToDwgView(); } catch { }
             doc.SendStringToExecute("_" + comando + " ", true, false, false);
+            return true;
         }
 
         // ------------------------------------------------------------------ contenido
@@ -119,9 +148,12 @@ namespace VinculosMetrado
         readonly ListBox lista = new ListBox { Margin = new Thickness(2), SelectionMode = SelectionMode.Extended };
         List<SeccionLeida> todas = new List<SeccionLeida>();
         Document leido;
-        string partida = "";                       // app de la rutina; con varias partidas en el dibujo se revisa una a la vez
-        readonly ComboBox cPartida = new ComboBox { Margin = new Thickness(2), ToolTip = "Partida que se revisa. La misma progresiva puede tener un recuadro en cada una" };
+        string partida = "";                       // app de la rutina; con varias revisiones en el dibujo se recorre una a la vez
+        readonly ComboBox cPartida = new ComboBox { Margin = new Thickness(2), ToolTip = "Revisión que se recorre. La misma progresiva puede tener un recuadro en cada una" };
         bool cargando, comentarioEditado;
+        readonly CheckBox oSolo = new CheckBox { Margin = new Thickness(4, 3, 2, 1), ToolTip = "Oculta en el dibujo los recuadros y objetos de las otras revisiones. No los modifica: al quitarla, o al cerrar la paleta, vuelven a verse" };
+        readonly CheckBox oAvanzar = new CheckBox { Margin = new Thickness(4, 1, 2, 3), Content = "Pasar a la siguiente al marcar", ToolTip = "Al poner un estado encuadra la sección que sigue en la lista, desde la que acabas de marcar" };
+        DateTime pulsado;   // un doble clic en un estado marcaría también la siguiente, sin haberla visto
         int hueco;   // lugar de la sección recién marcada que salió de la lista: desde ahí siguen Anterior y Siguiente
 
         // las plantillas de Windows ponen fondo celeste al botón pulsado y blanco a la lista desplegable, sin respetar el tema
@@ -220,11 +252,26 @@ namespace VinculosMetrado
             filtro.Children.Add(cVista); filtro.Children.Add(tBuscar);
             Poner(filtro, GridLength.Auto);
 
+            foreach (var (o, valor) in new[] { (oSolo, Vigilante.Pref.SoloPartida), (oAvanzar, Vigilante.Pref.AvanzarAlMarcar) })
+            {
+                o.IsChecked = valor; o.Focusable = false; o.ClickMode = ClickMode.Press;
+                o.SetResourceReference(ForegroundProperty, "Texto");
+                o.Click += (s, e) =>
+                {
+                    Vigilante.Pref.SoloPartida = oSolo.IsChecked == true; Vigilante.Pref.AvanzarAlMarcar = oAvanzar.IsChecked == true;
+                    Vigilante.Pref.Guardar();
+                    if (s == oSolo) Refrescar();
+                };
+                Poner(o, GridLength.Auto);
+            }
+
             VirtualizingPanel.SetIsVirtualizing(lista, true);
             lista.SelectionChanged += (s, e) => { if (!cargando) { Detalle(); if (lista.SelectedItems.Count == 1) IrA(); } };
+            lista.MouseDoubleClick += (s, e) => { if (!cargando && lista.SelectedItems.Count == 1) IrA(); };
+            lista.KeyDown += (s, e) => { if (!cargando && e.Key == Key.Enter && lista.SelectedItems.Count == 1) { IrA(); e.Handled = true; } };
             Poner(lista, new GridLength(1, GridUnitType.Star));
 
-            Poner(Botones(("◀ Anterior", () => Mover(-1), "Sección anterior de la lista"), ("Siguiente ▶", () => Mover(1), "Sección siguiente de la lista"), ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
+            Poner(Botones(("◀ Ant.", () => Mover(-1), "Sección anterior de la lista"), ("◎ Ir", () => IrA(), "Encuadrar la sección elegida (funciona también sobre la misma fila)"), ("Sig. ▶", () => Mover(1), "Sección siguiente de la lista"), ("↻", Refrescar, "Volver a leer el dibujo")), GridLength.Auto);
             Poner(tDetalle, GridLength.Auto);
             tComentario.TextChanged += (s, e) => { if (!cargando) comentarioEditado = true; };
             Poner(tComentario, GridLength.Auto);
@@ -242,7 +289,7 @@ namespace VinculosMetrado
             Poner(est, GridLength.Auto);
             Poner(Botones(("Solo comentario", () => Marcar("Solocomentario"), "Guarda el comentario sin cambiar el estado"), ("Quitar marca", () => Marcar("Quitar"), "Quita tu marca; el recuadro vuelve al estado calculado")), GridLength.Auto);
             Poner(Botones(("Ver en Excel", VerEnExcel, "Va a la fila de la sección elegida en el reporte abierto en Excel")), GridLength.Auto);
-            Poner(Botones(("Marcar en el dibujo", () => Enviar("VMTSECMARCAR", null), "Haz clic dentro de una sección, o usa la selección actual"), ("Exportar", () => Enviar("VMTSECEXPORTAR", null), "Guarda <dibujo>_REVISION.csv junto al DWG")), GridLength.Auto);
+            Poner(Botones(("Marcar en el dibujo", () => Enviar("MLINKSECMARCAR", null), "Haz clic dentro de una sección, o usa la selección actual"), ("Exportar", () => Enviar("MLINKSECEXPORTAR", null), "Guarda <dibujo>_REVISION.csv junto al DWG")), GridLength.Auto);
             Content = g;
         }
 
@@ -278,14 +325,17 @@ namespace VinculosMetrado
                 cargando = true; lista.SelectedItems.Clear(); cargando = false;
                 hueco = 0; leido = doc;
             }
-            var apps = Rutina.Todas.Select(r => r.App).Where(a => todas.Any(s => s.App == a)).ToList();
+            // también las que solo dejaron marcas: su rutina puede no estar ya en el dibujo
+            var apps = Rutina.Todas.Select(r => r.App).Where(a => todas.Any(s => s.App == a)).Concat(todas.Select(s => s.App)).Distinct().ToList();
             if (apps.Count > 0 && !apps.Contains(partida)) partida = apps[0];
-            cPartida.Visibility = apps.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            cPartida.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             cargando = true;
             cPartida.Items.Clear();
-            foreach (var a in apps) cPartida.Items.Add(new ComboBoxItem { Content = "Partida " + Rutina.De(a).Partida, Tag = a, IsSelected = a == partida });
+            foreach (var a in apps) cPartida.Items.Add(new ComboBoxItem { Content = "Revisión: " + Rutina.De(a).Titulo, Tag = a, IsSelected = a == partida });
             cargando = false;
             todas = todas.Where(s => s.App == partida).ToList();
+            oSolo.Content = apps.Count == 0 ? "Ver solo la revisión elegida" : "Ver solo " + Rutina.De(partida).Titulo + " en el dibujo";
+            if (Vigilante.Pref.SoloPartida && doc != null) Ver(doc, todas.Count > 0 ? partida : ""); else Ver(null, "");
             tResumen.Text = todas.Count == 0
                 ? "Este dibujo no tiene recuadros de estado."
                 : Path.GetFileNameWithoutExtension(doc.Name) + "\n" + todas.Count + " secciones · " + todas.Count(s => s.Estado == EstadoSeccion.Revisar) + " REVISAR · " + todas.Count(s => s.Estado == EstadoSeccion.Error) +
@@ -293,14 +343,39 @@ namespace VinculosMetrado
             Listar();
         }
 
-        void ElegirVisible()
+        internal static void MostrarTodo() { if (panel == null) return; panel.QuitarSolo(); Ver(null, ""); }
+
+        void QuitarSolo() { oSolo.IsChecked = false; Vigilante.Pref.SoloPartida = false; Vigilante.Pref.Guardar(); }
+
+        void ElegirVisible() => Seleccionar(Visible());
+
+        /// <summary>La sección que está a la vista; null con la vista alejada.</summary>
+        SeccionLeida Visible()
         {
             var ed = AcCore.DocumentManager.MdiActiveDocument?.Editor;
-            if (ed == null) return;
+            if (ed == null) return null;
             var (c, ancho) = Acciones.Vista(ed);
             var s = Secciones.EnPunto(todas, c.X, c.Y);
-            Seleccionar(s != null && s.X1 - s.X0 > 0.25 * ancho ? s : null);   // con la vista alejada no hay una sección a la vista
+            return s != null && s.X1 - s.X0 > 0.25 * ancho ? s : null;
         }
+
+        /// <summary>Elige y encuadra la primera sección de la lista que sigue a esa.</summary>
+        void Avanzar(string id)
+        {
+            pulsado = DateTime.UtcNow;
+            int i = Revisiones.Siguiente(EnLista(), id);
+            if (i < 0)
+            {
+                Seleccionar(null);
+                hueco = lista.Items.Count;
+                tDetalle.Text = "No hay más secciones después de " + id + " en esta lista." + (lista.Items.Count > 0 ? " ◀ Ant. vuelve a las de antes." : "");
+                return;
+            }
+            Seleccionar(((Fila)((ListBoxItem)lista.Items[i]).Tag).S);
+            if (!IrA()) Seleccionar(null);   // sin encuadrarla, el siguiente estado caería en una que no se ve
+        }
+
+        List<SeccionLeida> EnLista() => lista.Items.OfType<ListBoxItem>().Select(i => ((Fila)i.Tag).S).ToList();
 
         void Seleccionar(SeccionLeida s)
         {
@@ -356,22 +431,29 @@ namespace VinculosMetrado
             cargando = false;
         }
 
-        void IrA()
+        bool IrA()
         {
             var l = Elegidas();
-            if (l.Count == 1) Enviar("VMTSECIR", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
+            return l.Count == 1 && Enviar("MLINKSECIR", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
         }
 
         void VerEnExcel()
         {
             var l = Elegidas();
             if (l.Count != 1) { tDetalle.Text = "Elige una sola sección de la lista."; return; }
-            Enviar("VMTSECEXCEL", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
+            Enviar("MLINKSECEXCEL", new ComandosSecciones.Pedido { Claves = new List<string> { l[0].App + "|" + l[0].Id } });
         }
 
         void Mover(int paso)
         {
             if (lista.Items.Count == 0) return;
+            if (lista.SelectedIndex < 0 && Visible() is SeccionLeida v)
+            {
+                // sin nada elegido se sigue desde la sección a la vista
+                int k = Revisiones.Siguiente(EnLista(), v.Id);
+                hueco = k < 0 ? lista.Items.Count : k;
+                if (paso < 0 && hueco > 0 && EnLista()[hueco - 1].Id == v.Id) hueco--;
+            }
             int i = lista.SelectedIndex < 0 ? Math.Max(0, Math.Min(lista.Items.Count - 1, paso > 0 ? hueco : hueco - 1)) : Math.Max(0, Math.Min(lista.Items.Count - 1, lista.SelectedIndex + paso));
             if (i == lista.SelectedIndex) { IrA(); return; }
             cargando = true;
@@ -383,11 +465,13 @@ namespace VinculosMetrado
 
         void Marcar(string accion)
         {
+            if ((DateTime.UtcNow - pulsado).TotalMilliseconds < 500) return;
             var l = Elegidas();
             if (l.Count == 0) { tDetalle.Text = "Elige una o más secciones de la lista, o usa Marcar en el dibujo."; return; }
             if (accion == "Solocomentario" && !comentarioEditado) { tDetalle.Text = "Escribe primero el comentario."; return; }
             if (l.Count > 20 && MessageBox.Show("Se van a marcar " + l.Count + " secciones. ¿Continuar?", "Secciones", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            Enviar("VMTSECMARCAR", new ComandosSecciones.Pedido { Accion = accion, Comentario = comentarioEditado ? tComentario.Text : null, Claves = l.Select(s => s.App + "|" + s.Id).ToList() });
+            pulsado = DateTime.UtcNow;
+            Enviar("MLINKSECMARCAR", new ComandosSecciones.Pedido { Accion = accion, Comentario = comentarioEditado ? tComentario.Text : null, Claves = l.Select(s => s.App + "|" + s.Id).ToList() });
         }
     }
 }

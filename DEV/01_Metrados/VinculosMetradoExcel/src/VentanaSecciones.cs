@@ -25,6 +25,7 @@ namespace VinculosMetradoExcel
             if (abierta == null)
             {
                 abierta = new VentanaSecciones();
+                System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(abierta);
                 abierta.Closed += (a, b) => abierta = null;
                 try { new WindowInteropHelper(abierta).Owner = new IntPtr(Vmx.App.Hwnd); } catch { }
                 abierta.Show();

@@ -34,6 +34,8 @@ namespace VinculosMetradoExcel
         /// <summary>Lee la celda activa de Excel como nueva fuente (en el hilo de Excel).</summary>
         public Func<Task<FuenteProc>> LeerFuente;
         public Config Cfg = new Config();
+        /// <summary>El dibujo activo, comprobado frente al del libro (null si no hay libro).</summary>
+        public Func<Task<(string dibujo, Config cfg)>> OrigenActivo;
         public string SepDecimal = ".";
         public string SepLista = ",";
         public bool Espanol;
@@ -59,6 +61,8 @@ namespace VinculosMetradoExcel
         public List<string> Handles = new List<string>();
         /// <summary>Algún número tiene regla sin medir: la mide y devuelve todos los objetos (null si no hace falta).</summary>
         public Func<Task<List<string>>> Medir;
+        /// <summary>Dibujo donde están esos objetos y su configuración, ya comprobado frente al del libro.</summary>
+        public Func<Task<(string dibujo, Config cfg)>> Origen;
     }
 
     public sealed class ObjetoProc : INotifyPropertyChanged
@@ -484,6 +488,8 @@ namespace VinculosMetradoExcel
             _ = Accion(() => CargarInicial(c, carga));
         }
 
+        string dibujo;  // donde se leyeron los objetos: se miden ahí aunque luego se active otro
+        Config cfgDibujo;
         int cargas;     // cada Cargar deja sin efecto la anterior si aún estaba esperando a AutoCAD
 
         async Task CargarInicial(ContextoProcesar c, int carga)
@@ -500,7 +506,7 @@ namespace VinculosMetradoExcel
                 Registro.Log("procesar: regla medida en " + sw.ElapsedMilliseconds + " ms");
                 if (carga != cargas) return;
             }
-            await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga);
+            await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga, f.Origen);
             Registro.Log("procesar: carga completa en " + sw.ElapsedMilliseconds + " ms (" + objetos.Count + " objetos)");
         }
 
@@ -526,7 +532,7 @@ namespace VinculosMetradoExcel
             objetos.Clear(); grupos.Clear(); Refrescar();
             var hs = new List<string>(f.Handles);
             if (f.Medir != null) { Estado("Midiendo en AutoCAD la regla de " + f.Celda + "…"); hs.AddRange(await f.Medir()); if (carga != cargas) return; }
-            await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga);
+            await CargarHandles(hs.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), false, carga, f.Origen);
         }
 
         async Task TraerSeleccion() => await TraerSeleccion(false);
@@ -536,21 +542,25 @@ namespace VinculosMetradoExcel
             if (!await HayCad()) { Estado("No hay conexión con AutoCAD: abre AutoCAD / Civil 3D con el conector de VinculosMetrado."); return; }
             var hs = await LibroVmt.Cad.Seleccion();
             if (hs.Count == 0) { Estado("No hay nada seleccionado en AutoCAD."); return; }
-            await CargarHandles(hs, agregar, ++cargas);
+            await CargarHandles(hs, agregar, ++cargas, ctx.OrigenActivo);
         }
 
-        async Task CargarHandles(List<string> hs, bool agregar, int carga)
+        async Task CargarHandles(List<string> hs, bool agregar, int carga, Func<Task<(string dibujo, Config cfg)>> origen)
         {
             if (!agregar) { objetos.Clear(); grupos.Clear(); }
             var nuevos = hs.Where(h => !objetos.Any(o => string.Equals(o.Handle, h, StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (nuevos.Count == 0) { Refrescar(); Estado(objetos.Count == 0 ? "La celda no tiene objetos vinculados. Trae la selección de AutoCAD." : "Nada nuevo que agregar."); return; }
             Estado("Leyendo " + nuevos.Count + " objeto(s) en AutoCAD…");
             if (!await HayCad()) { Estado("No hay conexión con AutoCAD: no se pueden leer las medidas. Abre AutoCAD / Civil 3D con el conector y pulsa \"Objetos de la celda\"."); return; }
+            var o0 = origen == null ? (dibujo: LibroVmt.Cad.Dibujo, cfg: ctx.Cfg) : await origen();
+            if (carga != cargas) return;
+            if (objetos.Count > 0 && !string.Equals(dibujo, o0.dibujo, StringComparison.OrdinalIgnoreCase)) { Estado("La selección es de otro dibujo (" + o0.dibujo + "). Los objetos de la lista son de " + dibujo + "."); return; }
+            (dibujo, cfgDibujo) = o0;
             // un solo pedido a AutoCAD: clase y capa de cada objeto, y de una vez sus medidas posibles (el dibujo se lee una sola vez)
             var pedidos = new List<(string, Regla, Medida)> { ("tipos", new Regla { Handles = nuevos, Medida = Medida.Conteo, SoloVisibles = false }, Medida.Conteo) };
             foreach (var m in new[] { Medida.Valor, Medida.Longitud, Medida.Area, Medida.Volumen })
                 pedidos.Add(("m:" + m, new Regla { Handles = nuevos, Medida = m, SoloVisibles = false }, m));
-            var todos = await LibroVmt.Cad.Evaluar(pedidos, ctx.Cfg, true, 60);
+            var todos = await LibroVmt.Cad.Evaluar(pedidos, cfgDibujo, true, 60, dibujo);
             if (carga != cargas) return;    // mientras tanto se pidió otra carga
             var r = todos.FirstOrDefault(x => x.Clave == "tipos");
             var detalle = r?.Detalle ?? new List<JsonElement>();
@@ -581,24 +591,18 @@ namespace VinculosMetradoExcel
             Refrescar();
             if (lbGrupos.Items.Count > 0 && lbGrupos.SelectedIndex < 0) lbGrupos.SelectedIndex = 0;
             Estado(objetos.Count + " objeto(s) en " + grupos.Count + " tipo(s)" + (faltan > 0 ? " · " + faltan + " no se encontraron en el dibujo" : "") + ".");
-            Dispatcher.BeginInvoke(new Action(EnfocarLista), DispatcherPriority.Input);
+            _ = Dispatcher.BeginInvoke(new Action(EnfocarLista), DispatcherPriority.Input);
         }
 
         /// <summary>Medida por defecto según la clase DXF (conector 0.2.1+) o el tipo general (conectores anteriores).</summary>
         GrupoProc NuevoGrupo(string clase)
         {
-            var c = (clase ?? "").ToUpperInvariant();
             var nombre = ClasesCad.Nombre(clase);
             if (string.IsNullOrEmpty(nombre) || nombre == clase) nombre = Tipos_.Nombre(clase);
             var g = new GrupoProc { Clase = clase, Nombre = nombre };
-            bool Es(params string[] xs) => xs.Any(x => c == x || (x.EndsWith("*") && c.StartsWith(x.TrimEnd('*'))));
-            if (Es("*DIMENSION*", "DIMENSION", "COTA") || c.Contains("DIMENSION")) { g.Medida = Medida.Valor; g.Dim = 1; g.Origen = UnidadDibujo(); }
-            else if (Es("MULTILEADER", "MLEADER", "TEXT", "MTEXT", "ATTRIB", "TEXTO", "DIRECTRIZ")) { g.Medida = Medida.Valor; g.Dim = 0; g.Origen = "-"; }
-            else if (Es("HATCH", "REGION") || c.Contains("SURFACE")) { g.Medida = Medida.Area; }
-            else if (Es("3DSOLID", "SOLIDO3D")) { g.Medida = Medida.Volumen; }
-            else if (Es("INSERT", "BLOQUE", "POINT", "PUNTO")) { g.Medida = Medida.Conteo; }
-            else if (c.Contains("LINE") || c.Contains("LINEA") || Es("ARC", "ARCO", "CIRCLE", "CIRCULO", "SPLINE", "ELLIPSE", "ELIPSE", "CIVIL") || c.Contains("ALIGNMENT") || c.Contains("FEATURE")) { g.Medida = Medida.Longitud; }
-            else { g.Medida = Medida.Valor; g.Dim = 0; g.Origen = "-"; }
+            g.Medida = LecturaPropia.MedidaDe(clase);
+            if (LecturaPropia.EsCota(clase)) { g.Dim = 1; g.Origen = UnidadDibujo(); }
+            else if (g.Medida == Medida.Valor) { g.Dim = 0; g.Origen = "-"; }
             AjustarPorMedida(g, false);
             return g;
         }
@@ -619,7 +623,7 @@ namespace VinculosMetradoExcel
 
         string UnidadDibujo()
         {
-            var f = ctx?.Cfg?.Factor ?? 1;
+            var f = (cfgDibujo ?? ctx?.Cfg)?.Factor ?? 1;
             if (Math.Abs(f - 0.01) < 1e-9) return "cm";
             if (Math.Abs(f - 0.001) < 1e-9) return "mm";
             return "m";
@@ -629,7 +633,7 @@ namespace VinculosMetradoExcel
         {
             var lista = gs.Where(g => g.Objetos.Count > 0).ToList();
             if (lista.Count == 0) return;
-            var res = await LibroVmt.Cad.Evaluar(lista.Select(g => (g.Clase, new Regla { Handles = g.Objetos.Select(o => o.Handle).ToList(), Medida = g.Medida, Propiedad = g.Propiedad ?? "", SoloVisibles = false }, g.Medida)), ctx.Cfg, true, 60);
+            var res = await LibroVmt.Cad.Evaluar(lista.Select(g => (g.Clase, new Regla { Handles = g.Objetos.Select(o => o.Handle).ToList(), Medida = g.Medida, Propiedad = g.Propiedad ?? "", SoloVisibles = false }, g.Medida)), cfgDibujo ?? ctx.Cfg, true, 60, dibujo);
             foreach (var r in res)
             {
                 var g = lista.FirstOrDefault(x => x.Clase == r.Clave);
@@ -925,7 +929,7 @@ namespace VinculosMetradoExcel
             if (!await HayCad()) { Estado("No hay conexión con AutoCAD."); return; }
             await Bloqueado.Pedir(async () =>
             {
-                await LibroVmt.Cad.Ir(hs);
+                await LibroVmt.Cad.Ir(hs, true, dibujo);
                 Estado(hs.Count + " objeto(s) seleccionados en AutoCAD.");
             }, s => Estado(s));
         }

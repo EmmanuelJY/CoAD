@@ -12,5 +12,10 @@ if (Test-Path $dest) {
 }
 Copy-Item -Recurse -Force $src $dest
 Get-ChildItem -Recurse -File $dest | Unblock-File
+$versiones = Get-ChildItem -Directory (Join-Path $dest 'Contents') -ErrorAction SilentlyContinue |
+    Where-Object { Test-Path (Join-Path $_.FullName 'ExportarImagen.dll') } | ForEach-Object Name
+$faltan = @('2024', '2025', '2026', '2027') | Where-Object { $versiones -notcontains $_ }
 Write-Host "Instalado en: $dest" -ForegroundColor Green
+Write-Host "Versiones incluidas (AutoCAD / Civil 3D): $($versiones -join ', ')"
+if ($faltan) { Write-Host "Sin DLL para: $($faltan -join ', '). Compile con Compilar.ps1 para incluirlas." -ForegroundColor Yellow }
 Write-Host 'Si AutoCAD ya estaba abierto y no aparece "ExportarImagen ... cargado", use NETLOAD con la DLL de Contents\<version>.'

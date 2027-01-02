@@ -165,6 +165,7 @@ namespace VinculosMetrado
             public string Partida;
             public string Estado;
             public string Comentario;
+            public bool MostrarOcultos;
             public List<string> ItemIds = new List<string>();
             public List<string> Handles = new List<string>();
         }
@@ -173,6 +174,7 @@ namespace VinculosMetrado
 
         static Pedido Tomar() { var p = Siguiente; Siguiente = null; return p; }
 
+        [CommandMethod("MLINKREV", CommandFlags.Modal)]
         [CommandMethod("VMTREV", CommandFlags.Modal)]
         public void AbrirPaleta()
         {
@@ -347,7 +349,15 @@ namespace VinculosMetrado
                         break;
 
                     case "Ir":
-                        if (p.Handles != null && p.Handles.Count > 0) Acciones.Ir(p.Handles, true);
+                        if (p.Handles != null && p.Handles.Count > 0)
+                        {
+                            var rIr = Acciones.IrDetallado(p.Handles, true, null, p.MostrarOcultos);
+                            if (!string.IsNullOrEmpty(rIr.Advertencia))
+                                Plugin.Decir("\n⚠ " + rIr.Advertencia + "\n");
+                            else if (!rIr.Ok && !string.IsNullOrEmpty(rIr.Mensaje))
+                                Plugin.Decir("\n⚠ " + rIr.Mensaje + "\n");
+                            PaletaRevision.MostrarAvisoIr(rIr, p.Handles);
+                        }
                         return;
 
                     case "Exportar":
@@ -369,6 +379,7 @@ namespace VinculosMetrado
             catch (System.Exception ex) { Plugin.Decir("\nVMTREV: " + ex.Message + "\n"); }
         }
 
+        [CommandMethod("MLINKREVAGREGAR", CommandFlags.Modal | CommandFlags.UsePickSet)]
         [CommandMethod("VMTREVAGREGAR", CommandFlags.Modal | CommandFlags.UsePickSet)]
         public void AgregarComando()
         {
@@ -376,6 +387,7 @@ namespace VinculosMetrado
             EjecutarPedido();
         }
 
+        [CommandMethod("MLINKREVEXPORTAR", CommandFlags.Modal)]
         [CommandMethod("VMTREVEXPORTAR", CommandFlags.Modal)]
         public void ExportarComando()
         {

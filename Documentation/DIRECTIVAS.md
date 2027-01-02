@@ -5,7 +5,7 @@ Reglas para crear y modificar rutinas LISP, plugins .NET y otras herramientas de
 - **Obligatorio** = se cumple siempre. **Preferido** = se cumple salvo que haya una razón, y la razón se anota en el README.
 - Si una regla choca con lo que pide el usuario en la conversación, manda el usuario; luego se evalúa si la regla debe cambiar.
 
-Versión de este documento: 1.1 (2026-12-29).
+Versión de este documento: 1.2 (2026-12-30).
 
 ---
 
@@ -293,6 +293,7 @@ Una entrada por herramienta. Campos:
 ## 10. Pruebas
 
 - **LISP con el servidor AutoCAD-MCP**: crear un documento nuevo (`vla-Add` en `Documents` + `vla-Activate`), armar los datos de prueba allí, ejecutar, verificar por coordenadas y conteos (no por capturas, que pueden quedar desactualizadas) y cerrar el documento de prueba. **Nunca** se crean objetos de prueba en el DWG del usuario.
+- **Cargar el LISP** nuevo o modificado en el AutoCAD abierto del usuario siempre que sea posible, para que quede listo para usar (indicado por Emmanuel Jurado, 2026-12-30). Cargar solo define comandos; las pruebas siguen haciéndose en un dibujo nuevo. Si `SECURELOAD` bloquea la carga, avisar antes para que el usuario acepte el aviso de seguridad.
 - Antes de usar una herramienta riesgosa o nueva por MCP, comprobar que **todos** los documentos abiertos estén guardados: un cierre inesperado de AutoCAD los pierde todos.
 - **Plugins**: un proyecto `tests/Pruebas` con la lógica que no depende de AutoCAD (lectura de listas, búsqueda, filtros, diseño de la interfaz) que `Compilar.ps1` ejecuta siempre.
 - Lo que no se pudo probar (diálogos interactivos, otra versión de AutoCAD) se escribe en el README.
@@ -319,3 +320,4 @@ Una entrada por herramienta. Campos:
 |---|---|---|
 | 1.0 | 2026-12-11 | Primera versión, deducida del repositorio. |
 | 1.1 | 2026-12-29 | Terminología nueva en inglés (sección 2); los textos siguen en español. |
+| 1.2 | 2026-12-30 | Cargar en AutoCAD cada LISP nuevo o modificado siempre que sea posible (sección 10). |

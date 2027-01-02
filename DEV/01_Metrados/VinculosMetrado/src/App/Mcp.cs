@@ -70,7 +70,7 @@ namespace VinculosMetrado
             {
                 var req = ctx.Request;
                 var origen = req.Headers["Origin"];
-                if (!string.IsNullOrEmpty(origen) && !(origen.StartsWith("http://localhost") || origen.StartsWith("http://127.0.0.1")))
+                if (!string.IsNullOrEmpty(origen) && !ClienteCad.OrigenLocal(origen))
                 { Responder(ctx, 403, "text/plain", "Origen no permitido"); return; }
                 var ruta = req.Url.AbsolutePath.TrimEnd('/');
                 if (req.HttpMethod == "GET" && (ruta == "" || ruta == "/health"))

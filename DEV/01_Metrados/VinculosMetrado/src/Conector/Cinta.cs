@@ -48,23 +48,23 @@ namespace VinculosMetrado
             var viejo = tab.Panels.FirstOrDefault(p => p.Source?.Id == IdPanel);
             if (viejo != null) tab.Panels.Remove(viejo);
 
-            var src = new RibbonPanelSource { Title = "Vínculos de metrado", Id = IdPanel };
-            src.Items.Add(Boton("Vínculos\nde metrado", "VMT", "Abre la aplicación: el Excel de metrados por partidas, con el formato original, y el editor de reglas que vinculan cada celda con sus objetos.", Icono("VM", Azul), true));
+            var src = new RibbonPanelSource { Title = "MLINK · Metrados", Id = IdPanel };
+            src.Items.Add(Boton("MLINK\nMetrados", "MLINK", "Abre la aplicación MLINK: metrados por partidas, vínculos Multi-DWG y editor de reglas.", Icono("ML", Azul), true));
 
             var col1 = new RibbonRowPanel();
-            col1.Items.Add(Boton("Celdas del objeto", "VMTCELDAS", "Designa objetos y la aplicación muestra qué celdas del metrado los usan.", Icono("▦", Verde), false));
+            col1.Items.Add(Boton("Celdas del objeto", "MLINKCELDAS", "Designa objetos y la aplicación muestra qué celdas del metrado los usan.", Icono("▦", Verde), false));
             col1.Items.Add(new RibbonRowBreak());
-            col1.Items.Add(Boton("Agregar a la celda", "VMTAGREGAR", "Designa objetos y se agregan como fuente de la celda abierta en la aplicación.", Icono("+", Ambar), false));
+            col1.Items.Add(Boton("Agregar a la celda", "MLINKAGREGAR", "Designa objetos y se agregan como fuente de la celda abierta en la aplicación.", Icono("+", Ambar), false));
             col1.Items.Add(new RibbonRowBreak());
-            col1.Items.Add(Boton("Quitar resaltado", "VMTLIMPIAR", "Quita los colores con que la aplicación resalta los objetos (el dibujo no se modifica).", Icono("×", Gris), false));
+            col1.Items.Add(Boton("Quitar resaltado", "MLINKLIMPIAR", "Quita los colores con que la aplicación resalta los objetos (el dibujo no se modifica).", Icono("×", Gris), false));
             src.Items.Add(col1);
 
             var col2 = new RibbonRowPanel();
-            col2.Items.Add(Boton("Conector", "VMTCONECTOR", "Muestra el estado del conector con la aplicación y lo reinicia si está detenido.", Icono("⇄", Morado), false));
+            col2.Items.Add(Boton("Conector", "MLINKCONECTOR", "Muestra el estado del conector con la aplicación y lo reinicia si está detenido.", Icono("⇄", Morado), false));
             col2.Items.Add(new RibbonRowBreak());
             col2.Items.Add(Boton("Volcar objetos", "VMTVOLCAR", "Guarda en %TEMP% los objetos tal como los lee el conector, con sus propiedades (revisión).", Icono("{ }", Gris), false));
             col2.Items.Add(new RibbonRowBreak());
-            col2.Items.Add(Boton("Ayuda", "VMTAYUDA", "Lista de comandos de VinculosMetrado.", Icono("?", Gris), false));
+            col2.Items.Add(Boton("Ayuda", "MLINKAYUDA", "Lista de comandos de MLINK.", Icono("?", Gris), false));
             src.Items.Add(col2);
 
             // cambios en objetos vinculados (VMX-08): modo y lo que el objeto seleccionado tiene en el Excel
@@ -93,10 +93,10 @@ namespace VinculosMetrado
             lblEstado = new RibbonLabel { Text = "", Width = 205 };
             col3.Items.Add(lblEstado);
             src.Items.Add(col3);
-            src.Items.Add(Boton("Estado del\nobjeto", "VMTESTADO", "Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca.", Icono("✔", Verde), true));
+            src.Items.Add(Boton("Estado del\nobjeto", "MLINKESTADO", "Marca los objetos designados como Aprobado, Pendiente o Actualizado en el Excel, o les quita la marca.", Icono("✔", Verde), true));
 
-            src.Items.Add(Boton("Secciones", "VMTSEC", "Paleta para recorrer las secciones con recuadro CONFORME, REVISAR o ERROR, cambiar su estado y dejar comentarios.", Icono("▣", Ambar), true));
-            src.Items.Add(Boton("Revisión\nelementos", "VMTREV", "Paleta de grupos de revisión para elementos de metrado (puentes, detalles, cotas): cambia el estado y colorea visualmente sin modificar las capas del DWG.", Icono("☑", Azul), true));
+            src.Items.Add(Boton("Secciones", "MLINKSEC", "Paleta para recorrer las secciones con recuadro CONFORME, REVISAR o ERROR, cambiar su estado y dejar comentarios.", Icono("▣", Ambar), true));
+            src.Items.Add(Boton("Revisión\nelementos", "MLINKREV", "Paleta de grupos de revisión para elementos de metrado (puentes, detalles, cotas): cambia el estado y colorea visualmente sin modificar las capas del DWG.", Icono("☑", Azul), true));
 
             tab.Panels.Add(new RibbonPanel { Source = src });
             Vigilante.RefrescarPronto();

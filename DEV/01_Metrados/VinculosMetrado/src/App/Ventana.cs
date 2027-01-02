@@ -109,7 +109,7 @@ namespace VinculosMetrado
         public Ventana(Preferencias pref, int puertoCad, string excel)
         {
             this.pref = pref;
-            Title = "VinculosMetrado " + App.Version;
+            Title = "MLINK (VinculosMetrado) " + App.Version;
             Width = 1400; Height = 820;
             if (pref.Ventana?.Length == 4) { Left = pref.Ventana[0]; Top = pref.Ventana[1]; Width = pref.Ventana[2]; Height = pref.Ventana[3]; WindowStartupLocation = WindowStartupLocation.Manual; }
             else WindowStartupLocation = WindowStartupLocation.CenterScreen;
