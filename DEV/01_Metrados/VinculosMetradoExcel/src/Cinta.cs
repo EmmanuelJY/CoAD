@@ -18,7 +18,7 @@ namespace VinculosMetradoExcel
 <customUI xmlns='http://schemas.microsoft.com/office/2009/07/customui' onLoad='AlCargar'>
   <ribbon>
     <tabs>
-      <tab id='vmxTab' label='MLINK · Metrados'>
+      <tab id='vmxTab' label='MLINK'>
         <group id='vmxLibro' label='Libro'>
           <toggleButton id='panel' label='Panel MLINK' size='large' getImage='Imagen' getPressed='Presionado' onAction='Alternar' screentip='Panel MLINK' supertip='La celda activa con sus objetos en AutoCAD (Multi-DWG), la fórmula con asistencia, sus notas, las celdas por revisar y el índice de partidas.'/>
           <button id='revision' label='Revisión' size='large' getImage='Imagen' onAction='Accion' screentip='Revisión de celdas' supertip='Revisa celda por celda, por grupos (una partida o varias): estados Pendiente, Por verificar, Observada, Corregida, Aprobada y No aplica, con su color en Excel y notas por celda.'/>

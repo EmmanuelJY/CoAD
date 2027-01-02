@@ -1,4 +1,6 @@
-# MLINK Excel (VinculosMetradoExcel) v0.8.8: el metrado vinculado con AutoCAD desde el propio Excel
+# MLINK Excel (VinculosMetradoExcel) v0.8.9: el metrado vinculado con AutoCAD desde el propio Excel
+
+> **0.8.9:** la pestaña de la cinta y el panel se llaman solo **MLINK**. En el panel, el estado de revisión se elige en una **lista desplegable** con todos los estados (el primero es Pendiente o Por verificar, según el valor). En la vista completa de la ventana Revisión, el botón **⋯ Grupos** va junto al recuadro de grupos, cada grupo muestra también su porcentaje cerrado, y el resumen por estado (contadores y barra) pasa encima del detalle de la celda. El título **Notas**, sus botones y la nota rápida quedan fijos: solo se desplazan las tarjetas de notas. **⧉ Nota en ventana** abre una ventana con el editor completo (Markdown en vivo, categoría y propiedades) para escribir una nota nueva, y **⧉ En ventana** en cada nota la edita allí. El combo de grupo de la compacta ya no recorta el avance. En el **Índice** se quita «Con alertas»: las notas solo se cuentan (no son alerta); la única alerta es que el dibujo difiera. Columnas: Partida, Avance, Estados, Cerradas, Nombre, Und, Notas y Dif.
 
 > **0.8.8:** el **estado de revisión se cambia también desde el panel lateral** (pestaña Celda): si la celda está en algún grupo, aparecen los seis botones de estado y los grupos que la tienen; el cambio se copia a todos sus grupos, pinta la celda según Configuración › Revisión y actualiza la ventana Revisión si está abierta. En la vista completa el recuadro de **grupos va encima de la lista de celdas** (ya no en una columna aparte), con cada grupo en una línea: nombre, barra de estados y cerradas/total. En la compacta solo el nombre y «21/30», alineado a la derecha del combo.
 
@@ -221,7 +223,7 @@ Con **Encuadrar al elegir** activado, basta moverse por las filas. Desde AutoCAD
 
 **Avance.** Por corredor: secciones por estado, las que los controles dejaron en REVISAR o ERROR, cuántas de ellas ya decidiste y las que quedan por atender.
 
-## Cinta de Excel (pestaña MLINK · Metrados)
+## Cinta de Excel (pestaña MLINK)
 
 | Grupo | Botones |
 |---|---|
@@ -313,6 +315,8 @@ Los formatos de configuración de cada cliente cambian con sus versiones: si uno
 Las herramientas del metrado por partidas no escriben en las celdas (la única que escribe es `vmt_secciones_aplicar`): los valores los escribe el usuario con **Escribir confirmadas**. El panel se actualiza al momento con lo que hace Claude.
 
 ## Pruebas
+
+**0.8.9**, 2027-01-02: `Probar-Revision.ps1` 21/21; revisión en pantalla de la vista completa (grupos con ⋯ Grupos, resumen sobre el detalle, notas con cabecera fija), la ventana de nota, la compacta (combo sin recorte), la cinta «MLINK» y la lista de estados del panel.
 
 **0.8.8**, 2027-01-01: `Probar-Revision.ps1` 21/21; revisión en pantalla del recuadro de grupos sobre la lista y de los botones de estado en el panel (el clic en el panel no se probó en pantalla: usa el mismo marcado que la ventana Revisión, cubierto por la prueba).
 
@@ -424,6 +428,7 @@ El núcleo se enlaza desde `../VinculosMetrado/src/Nucleo`, junto con `ClienteCa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.8.9 | 2027-01-02 | Cinta «MLINK»; estado en lista desplegable en el panel; ⋯ Grupos junto al recuadro y resumen sobre el detalle; notas con cabecera fija y ventana de edición; Índice sin alertas de notas. |
 | 0.8.8 | 2027-01-01 | Estado de revisión desde el panel lateral; recuadro de grupos encima de la lista con barra y cerradas/total en una línea. |
 | 0.8.7 | 2027-01-01 | Avance cerradas/total en la lista de grupos; recuadro de grupos en la vista completa; celda y estados fijos con notas desplazables; botones de estado uniformes. |
 | 0.8.6 | 2027-01-01 | Partidas con el código repetido independientes (avance por su rango, etiqueta numerada); barra de avance por estado en la ventana Revisión, el panel y el Índice; filas de dos líneas en la vista completa. |

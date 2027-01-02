@@ -889,33 +889,40 @@ namespace VinculosMetradoExcel
             var t = new TextBlock { Text = "Estado de revisión · " + string.Join(", ", grupos), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 5) };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             pRevision.Children.Add(t);
-            var ug = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+            // 0.8.9: una lista desplegable con todos los estados posibles; el primero es el que pone MLINK según el valor (Pendiente o Por verificar)
             var vis = EstadoCelda.Visible(it);
-            var ct = (TryFindResource("Texto") as SolidColorBrush)?.Color ?? Colors.Black;
-            bool oscuro = ct.R * 0.3 + ct.G * 0.59 + ct.B * 0.11 > 128;
+            var auto = EstadoCelda.ValorVacio(it.ValorTexto) ? EstadoCelda.Pendiente : EstadoCelda.PorVerificar;
+            var cb = new ComboBox { HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "Estado de la celda. Se copia a todos los grupos que la tienen." };
+            ComboBoxItem elegido = null;
             foreach (var (accion, visible, texto) in new[]
             {
-                (EstadoCelda.AccionQuitar, EstadoCelda.PorVerificar, "Por verificar"), (EstadoCelda.Observada, EstadoCelda.Observada, "Observada"),
-                (EstadoCelda.AccionError, EstadoCelda.Error, "Error"), (EstadoCelda.Corregida, EstadoCelda.Corregida, "Corregida"),
-                (EstadoCelda.Aprobada, EstadoCelda.Aprobada, "Aprobada"), (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica"),
+                (EstadoCelda.AccionQuitar, auto, auto + (auto == EstadoCelda.Pendiente ? " (sin dato)" : " (sin marca)")),
+                (EstadoCelda.Observada, EstadoCelda.Observada, "Observada"), (EstadoCelda.AccionError, EstadoCelda.Error, "Error"),
+                (EstadoCelda.Corregida, EstadoCelda.Corregida, "Corregida"), (EstadoCelda.Aprobada, EstadoCelda.Aprobada, "Aprobada"),
+                (EstadoCelda.NoAplica, EstadoCelda.NoAplica, "No aplica"),
             })
             {
-                bool activo = vis == visible || (visible == EstadoCelda.PorVerificar && vis == EstadoCelda.Pendiente);
-                var b = VentanaRevision.BotonEstadoUi(EstadoCelda.Icono(visible) + " " + texto, EstadoCelda.HexFuerte(visible), activo, oscuro, true);
-                b.ToolTip = visible == EstadoCelda.PorVerificar ? "Quita la marca: queda Por verificar (o Pendiente si no tiene dato)." : VentanaRevision.Explicacion(visible);
-                var a = accion; var item = it; var libro = lv;
-                b.Click += async (s, e) =>
-                {
-                    bool pintar = Vmx.Pref.PintarRevision;
-                    await Vmx.EnMacro(() => { RevisionExcel.Marcar(libro, new[] { item }, a, Environment.UserName, pintar); libro.Guardar(); });
-                    Estado(item.Etiqueta + ": " + EstadoCelda.Visible(item) + " (en " + grupos.Count + (grupos.Count == 1 ? " grupo)." : " grupos)."));
-                    VentanaRevision.RefrescarSiAbierta();
-                    vIndice.MarcarSucio();
-                    Mostrar();
-                };
-                ug.Children.Add(b);
+                var tb = new TextBlock();
+                tb.Inlines.Add(new System.Windows.Documents.Run(EstadoCelda.Icono(visible) + "  ") { Foreground = NotaUi.Pincel(EstadoCelda.HexFuerte(visible)), FontWeight = FontWeights.Bold });
+                tb.Inlines.Add(new System.Windows.Documents.Run(texto));
+                var ci = new ComboBoxItem { Content = tb, Tag = accion, ToolTip = VentanaRevision.Explicacion(visible) };
+                cb.Items.Add(ci);
+                if (vis == visible || (accion == EstadoCelda.AccionQuitar && (vis == EstadoCelda.Pendiente || vis == EstadoCelda.PorVerificar))) elegido = ci;
             }
-            pRevision.Children.Add(ug);
+            cb.SelectedItem = elegido;
+            var item = it; var libro = lv;
+            cb.SelectionChanged += async (s, e) =>
+            {
+                if (!(cb.SelectedItem is ComboBoxItem ci) || ci == elegido) return;
+                var a = (string)ci.Tag;
+                bool pintar = Vmx.Pref.PintarRevision;
+                await Vmx.EnMacro(() => { RevisionExcel.Marcar(libro, new[] { item }, a, Environment.UserName, pintar); libro.Guardar(); });
+                Estado(item.Etiqueta + ": " + EstadoCelda.Visible(item) + " (en " + grupos.Count + (grupos.Count == 1 ? " grupo)." : " grupos)."));
+                VentanaRevision.RefrescarSiAbierta();
+                vIndice.MarcarSucio();
+                Mostrar();
+            };
+            pRevision.Children.Add(cb);
         }
 
         /// <summary>Sus objetos están en el dibujo, aunque la regla no les saque una medida.</summary>

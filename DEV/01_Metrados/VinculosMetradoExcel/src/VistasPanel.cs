@@ -464,8 +464,9 @@ namespace VinculosMetradoExcel
         public string Vinculos => EnRevision == 0 ? "" : Revisadas + "/" + EnRevision;
         public string PctTxt => Datos == 0 ? "" : Pct.ToString("P0", CultureInfo.CurrentCulture);
         public string DifTxt => Difieren == 0 ? "" : Difieren.ToString(CultureInfo.InvariantCulture);
-        public string NotasTxt => Notas == 0 ? "" : Notas + (Pendientes > 0 ? " ⚑" + Pendientes : "");
-        public bool Alerta => Difieren > 0 || Pendientes > 0;
+        // 0.8.9: las notas solo explican la celda: se cuentan, no son alerta. La única alerta es que el dibujo no coincida.
+        public string NotasTxt => Notas == 0 ? "" : Notas.ToString(CultureInfo.CurrentCulture);
+        public bool Alerta => Difieren > 0;
         public string AvanceTxt => (Avance == EstadosAvance.Revisada ? "✔✔ " : Avance == EstadosAvance.Completa ? "✔ " : Avance == EstadosAvance.EnProceso ? "◐ " : "") + Avance;
         public int OrdenAvance => Array.IndexOf(EstadosAvance.Todos, Avance);
     }
@@ -486,7 +487,6 @@ namespace VinculosMetradoExcel
         readonly TextBlock tFiltro = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
         readonly TextBox edBuscar = new TextBox { ToolTip = "Buscar por código o nombre de partida" };
         readonly ComboBox cbAvance = new ComboBox { Width = 104, Margin = new Thickness(4, 0, 0, 0) };
-        readonly CheckBox ckAlertas = new CheckBox { Content = "Con alertas", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Partidas con diferencias frente al dibujo o con pendientes sin resolver" };
         readonly ListView lvIndice = new ListView { Margin = new Thickness(0, 6, 0, 0) };
         readonly TextBlock vacio = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 14, 6, 0) };
 
@@ -512,7 +512,7 @@ namespace VinculosMetradoExcel
             cbAvance.Items.Add("Todos");
             foreach (var s in EstadosAvance.Todos) cbAvance.Items.Add(s);
             cbAvance.SelectedIndex = 0;
-            l2.Children.Add(cbAvance); l2.Children.Add(ckAlertas);
+            l2.Children.Add(cbAvance);
             cab.Children.Add(l2);
             tFiltro.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
             cab.Children.Add(tFiltro);
@@ -522,12 +522,13 @@ namespace VinculosMetradoExcel
             var gv = new GridView();
             gv.Columns.Add(Col("Partida", "Codigo", "Codigo", 60));
             gv.Columns.Add(Col("Avance", "AvanceTxt", "OrdenAvance", 108));
-            gv.Columns.Add(Col("Revisadas", "Vinculos", "Pct", 66));
+            // mismo orden de lectura que la ventana Revisión: partida, avance, estados de sus celdas (barra y cerradas/total), nombre
             gv.Columns.Add(ColEstados("Estados", 86));
-            gv.Columns.Add(ColAlerta("Dif.", "DifTxt", "Difieren", 36));
-            gv.Columns.Add(ColAlerta("Notas", "NotasTxt", "Notas", 54));
+            gv.Columns.Add(Col("Cerradas", "Vinculos", "Pct", 66));
             gv.Columns.Add(Col("Nombre", "Nombre", "Nombre", 240));
             gv.Columns.Add(Col("Und", "Unidad", "Unidad", 40));
+            gv.Columns.Add(Col("Notas", "NotasTxt", "Notas", 48));
+            gv.Columns.Add(ColAlerta("Dif.", "DifTxt", "Difieren", 36));
             lvIndice.View = gv;
             lvIndice.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler(AlEncabezado));
             lvIndice.ToolTip = "Doble clic o Enter: ir a la partida en la hoja · clic en un encabezado: ordenar · clic derecho: avance";
@@ -566,7 +567,7 @@ namespace VinculosMetradoExcel
 
             edBuscar.TextChanged += (a, b) => Filtrar();
             cbAvance.SelectionChanged += (a, b) => Filtrar();
-            ckAlertas.Click += (a, b) => Filtrar();
+
             IsVisibleChanged += (a, b) => { if (IsVisible) { sucio = true; Refrescar(); } };
         }
 
@@ -673,8 +674,8 @@ namespace VinculosMetradoExcel
             filas = nuevo;
             int datos = filas.Sum(x => x.Datos), enRev = filas.Sum(x => x.EnRevision), revisadas = filas.Sum(x => x.Revisadas), dif = filas.Sum(x => x.Difieren), pend = filas.Sum(x => x.Pendientes);
             int completas = filas.Count(x => x.Avance == EstadosAvance.Completa || x.Avance == EstadosAvance.Revisada);
-            tResumen.Text = filas.Count + " partidas · " + completas + " completas o revisadas · " + datos + " datos · " + revisadas + " de " + enRev + " celdas en revisión aprobadas o no aplica"
-                            + (dif > 0 ? " · " + dif + " difieren del dibujo" : "") + (pend > 0 ? " · " + pend + " pendientes de nota" : "");
+            tResumen.Text = filas.Count + " partidas · " + completas + " completas o revisadas · " + revisadas + "/" + enRev + " celdas cerradas (aprobadas o no aplica) · " + datos + " datos"
+                            + (dif > 0 ? " · " + dif + " difieren del dibujo" : "");
             barra.Resumen = total;
             lvIndice.ItemsSource = filas;
             vista = CollectionViewSource.GetDefaultView(filas);
@@ -690,7 +691,7 @@ namespace VinculosMetradoExcel
             var q = edBuscar.Text.Trim();
             if (q.Length > 0 && f.Codigo.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) < 0 && f.Nombre.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) < 0) return false;
             if (cbAvance.SelectedIndex > 0 && f.Avance != (string)cbAvance.SelectedItem) return false;
-            if (ckAlertas.IsChecked == true && !f.Alerta) return false;
+
             return true;
         }
 

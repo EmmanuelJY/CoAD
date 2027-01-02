@@ -97,6 +97,12 @@ namespace VinculosMetradoExcel
         readonly Border panelGrupos = new Border();
         readonly TextBlock tGrupoEt = new TextBlock { Text = "Grupo", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         readonly List<FrameworkElement> filasCombo = new List<FrameworkElement>();
+        // 0.8.9: resumen por estado (chips, barra y texto) y botón de grupos: se mueven según la vista
+        readonly StackPanel bloqueResumen = new StackPanel();
+        readonly DockPanel cabGrupos = new DockPanel { Margin = new Thickness(2, 0, 0, 0) };
+        Button bMenu;
+        DockPanel fila1Cab;
+        StackPanel spCabecera;
         readonly Dictionary<string, List<Action<ResumenCeldas>>> avanceGrupos = new Dictionary<string, List<Action<ResumenCeldas>>>();
         readonly TextBlock tLibro = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         readonly WrapPanel pResumen = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -178,9 +184,9 @@ namespace VinculosMetradoExcel
             var cab = new Border { Padding = new Thickness(14, 10, 14, 10), BorderThickness = new Thickness(0, 0, 0, 1) };
             cab.SetResourceReference(Border.BackgroundProperty, "Superficie");
             cab.SetResourceReference(Border.BorderBrushProperty, "Borde");
-            var spCab = new StackPanel();
-            var fila1 = new DockPanel();
-            var bMenu = new Button { Content = "⋯  Grupos", ToolTip = "Crear, reunir, renombrar, exportar o borrar grupos", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0) };
+            var spCab = spCabecera = new StackPanel();
+            var fila1 = fila1Cab = new DockPanel();
+            bMenu = new Button { Content = "⋯  Grupos", ToolTip = "Crear, reunir, renombrar, exportar o borrar grupos", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0) };
             bMenu.Click += (s, e) => { var m = MenuGrupos(); m.PlacementTarget = bMenu; m.Placement = PlacementMode.Bottom; m.IsOpen = true; };
             var bAct = new Button { Content = "↻", ToolTip = "Volver a leer el libro activo y los valores de las celdas", Width = 32, Padding = new Thickness(0, 3, 0, 3), Margin = new Thickness(6, 0, 0, 0) };
             bAct.Click += (s, e) => _ = CargarLibroAsync();
@@ -198,7 +204,7 @@ namespace VinculosMetradoExcel
             DockPanel.SetDock(tLibro, Dock.Right);
             gGrupo.Children.Add(tLibro);
             cbGrupo.Margin = new Thickness(8, 0, 10, 0);
-            cbGrupo.SizeChanged += (s, e) => { foreach (var f in filasCombo) f.Width = Math.Max(120, cbGrupo.ActualWidth - 36); };
+            cbGrupo.SizeChanged += (s, e) => { foreach (var f in filasCombo) f.Width = Math.Max(120, cbGrupo.ActualWidth - 48); };
             gGrupo.Children.Add(cbGrupo);
             fila1.Children.Add(gGrupo);
             spCab.Children.Add(fila1);
@@ -212,10 +218,12 @@ namespace VinculosMetradoExcel
                 if (cargando || !(lbGrupos.SelectedItem is ListBoxItem it)) return;
                 ElegirGrupo((string)it.Tag);
             };
-            spCab.Children.Add(pResumen);
-            spCab.Children.Add(barra);
+            bloqueResumen.Children.Add(pResumen);
+            bloqueResumen.Children.Add(barra);
             tAvance.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
-            spCab.Children.Add(tAvance);
+            tAvance.TextWrapping = TextWrapping.Wrap;
+            bloqueResumen.Children.Add(tAvance);
+            spCab.Children.Add(bloqueResumen);
             cab.Child = spCab;
             DockPanel.SetDock(cab, Dock.Top);
             raiz.Children.Add(cab);
@@ -325,18 +333,21 @@ namespace VinculosMetradoExcel
             panelDetalle.Child = spD;
 
             var spG = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var tG = new DockPanel { Margin = new Thickness(2, 0, 0, 0) };
+            var tG = cabGrupos;
             var tG2 = NotaUi.Texto("cerradas / total", 11, "Texto2");
             tG2.ToolTip = "Cerradas = aprobadas y no aplica";
-            tG2.VerticalAlignment = VerticalAlignment.Bottom;
+            tG2.VerticalAlignment = VerticalAlignment.Center;
+            tG2.Margin = new Thickness(0, 0, 8, 0);
             DockPanel.SetDock(tG2, Dock.Right);
             tG.Children.Add(tG2);
-            tG.Children.Add(NotaUi.Texto("Grupos de revisión", 12.5, "Texto", FontWeights.SemiBold));
+            var tG1 = NotaUi.Texto("Grupos de revisión", 12.5, "Texto", FontWeights.SemiBold);
+            tG1.VerticalAlignment = VerticalAlignment.Center;
+            tG.Children.Add(tG1);
             DockPanel.SetDock(tG, Dock.Top);
             spG.Children.Add(tG);
             ScrollViewer.SetHorizontalScrollBarVisibility(lbGrupos, ScrollBarVisibility.Disabled);
             lbGrupos.SetResourceReference(BackgroundProperty, "Superficie");
-            lbGrupos.MaxHeight = 150;          // con muchos grupos se desplaza; la lista de celdas sigue teniendo el espacio
+            lbGrupos.MaxHeight = 170;          // con muchos grupos se desplaza; la lista de celdas sigue teniendo el espacio
             var marcoG = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(2), Child = lbGrupos };
             marcoG.SetResourceReference(Border.BackgroundProperty, "Superficie");
             marcoG.SetResourceReference(Border.BorderBrushProperty, "Borde");
@@ -377,6 +388,13 @@ namespace VinculosMetradoExcel
             spDet.Margin = compacta ? new Thickness(10, 2, 10, 8) : new Thickness(8, 10, 14, 8);
             // grupos en recuadro solo en la completa ancha; en la compacta o angosta se elige en el combo de arriba
             panelGrupos.Visibility = lado ? Visibility.Visible : Visibility.Collapsed;
+            // completa ancha: el botón de grupos va junto al recuadro de grupos y el resumen por estado encima del detalle (y de las notas)
+            Mover(bMenu, lado ? (Panel)cabGrupos : fila1Cab, lado ? 0 : 2);          // en la cabecera, en su lugar entre ↻ y Compacta
+            DockPanel.SetDock(bMenu, Dock.Right);
+            bMenu.Margin = lado ? new Thickness(0) : new Thickness(6, 0, 0, 0);
+            Mover(bloqueResumen, lado ? (Panel)spDet : spCabecera, lado ? 0 : -1);
+            DockPanel.SetDock(bloqueResumen, Dock.Top);
+            bloqueResumen.Margin = lado ? new Thickness(2, 0, 2, 10) : new Thickness(0);
             cbGrupo.Visibility = tGrupoEt.Visibility = lado ? Visibility.Collapsed : Visibility.Visible;
             if (lado)
             {
@@ -402,6 +420,14 @@ namespace VinculosMetradoExcel
                 divisor.ResizeDirection = GridResizeDirection.Rows; divisor.HorizontalAlignment = HorizontalAlignment.Stretch; divisor.VerticalAlignment = VerticalAlignment.Stretch;
                 divisor.Cursor = Cursors.SizeNS;
             }
+        }
+
+        /// <summary>Saca un control de su panel y lo pone en otro (índice -1 = al final; en un DockPanel el orden decide el acomodo).</summary>
+        static void Mover(UIElement el, Panel destino, int indice)
+        {
+            if (el == null || destino == null) return;
+            if (VisualTreeHelper.GetParent(el) is Panel actual) { if (actual == destino) return; actual.Children.Remove(el); }
+            if (indice < 0 || indice > destino.Children.Count) destino.Children.Add(el); else destino.Children.Insert(indice, el);
         }
 
         /// <summary>Completa: lista y detalle lado a lado, con todos los filtros y el resumen. Compacta: ventana angosta con la lista arriba y el detalle abajo.</summary>
@@ -533,7 +559,8 @@ namespace VinculosMetradoExcel
             var dp = new Grid();
             dp.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(conBarra ? 1.1 : 1, GridUnitType.Star) });
             if (conBarra) dp.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 60 });
-            dp.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(54) });
+            dp.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 48 });       // el avance nunca se recorta: el nombre cede
+            if (conBarra) dp.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
             var tNom = new TextBlock { Text = nombre, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             dp.Children.Add(tNom);
             var tn = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8, 0, 2, 0) };
@@ -543,8 +570,16 @@ namespace VinculosMetradoExcel
             if (!conBarra)
             {
                 // el tema no estira el contenido elegido del combo: se le da el ancho del combo para que el avance quede a la derecha
-                dp.Width = Math.Max(120, cbGrupo.ActualWidth - 36);
+                dp.Width = Math.Max(120, cbGrupo.ActualWidth - 48);
                 filasCombo.Add(dp);
+            }
+            TextBlock tPct = null;
+            if (conBarra)
+            {
+                tPct = new TextBlock { FontSize = 11, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+                tPct.SetResourceReference(TextBlock.ForegroundProperty, "Texto2");
+                Grid.SetColumn(tPct, 3);
+                dp.Children.Add(tPct);
             }
             BarraEstados b = null;
             if (conBarra) { b = new BarraEstados(6) { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(b, 1); dp.Children.Add(b); }
@@ -555,6 +590,9 @@ namespace VinculosMetradoExcel
                 tn.Text = r.Cerradas + "/" + r.Total;
                 tn.ToolTip = r.Cerradas + " de " + r.Total + " celdas cerradas (aprobadas o no aplica) · " + r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture);
                 if (b != null) b.Resumen = r;
+                if (tPct != null) tPct.Text = r.PctCerrado.ToString("P0", CultureInfo.CurrentCulture);
+                tNom.FontWeight = r.Completa ? FontWeights.SemiBold : FontWeights.Normal;
+                tNom.ToolTip = nombre + "\n" + r.Total + " celdas: " + string.Join(" · ", BarraEstados.Tramos(r).Where(x => x.n > 0).Select(x => x.n + " " + x.estado.ToLowerInvariant()));
             });
             return sp;
         }
@@ -946,9 +984,12 @@ namespace VinculosMetradoExcel
             sp.Children.Add(NotaUi.Separador(12, 10));
             sp.Children.Add(BotonesEstado(it));
             sp.Children.Add(NotaUi.Separador(14, 10));
+            // 0.8.9: el título «Notas», sus botones y la nota rápida quedan fijos; solo las tarjetas de notas se desplazan
+            var (cabNotas, cuerpoNotas) = SeccionNotas(it);
+            sp.Children.Add(cabNotas);
             raiz.Children.Add(new ScrollViewer
             {
-                Content = SeccionNotas(it), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = cuerpoNotas, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Padding = new Thickness(0, 0, 4, 0),
             });
             return raiz;
@@ -1032,8 +1073,9 @@ namespace VinculosMetradoExcel
 
         /// <summary>Notas de la celda: una fila con el título por nota; clic la despliega, doble clic en el texto la edita.
         /// Son opcionales: el estado de la celda no depende de ellas.</summary>
-        UIElement SeccionNotas(ItemRevision it)
+        (UIElement cab, UIElement cuerpo) SeccionNotas(ItemRevision it)
         {
+            var fijo = new StackPanel();
             var sp = new StackPanel();
             var kb = ClaveBase(it.Id);
             var notas = lv.NotasDeCelda(kb);
@@ -1042,17 +1084,25 @@ namespace VinculosMetradoExcel
             var cn = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             if (!hayNueva)
             {
-                var bN = NotaUi.Boton(compacta ? "＋ Con formato" : "＋ Con formato y propiedades", "Abre el editor completo (Markdown en vivo, categoría y propiedades) con lo que hayas escrito abajo", EditorCompleto, false, true);
-                bN.Margin = new Thickness(0);
-                DockPanel.SetDock(bN, Dock.Right);
-                cn.Children.Add(bN);
+                // dos formas de escribir: la nota rápida de abajo (propiedades por defecto) o la ventana con el editor completo
+                var bV = NotaUi.Boton("⧉ Nota en ventana", "Abre una ventana para escribir la nota completa: Markdown en vivo, categoría y propiedades (toma lo que hayas escrito abajo)", () => NotaEnVentana(it), false, true);
+                bV.Margin = new Thickness(6, 0, 0, 0);
+                DockPanel.SetDock(bV, Dock.Right);
+                cn.Children.Add(bV);
+                if (!compacta)
+                {
+                    var bN = NotaUi.Boton("＋ Aquí con formato", "Abre el editor completo dentro de esta ventana, con lo que hayas escrito abajo", EditorCompleto, false, true);
+                    bN.Margin = new Thickness(0);
+                    DockPanel.SetDock(bN, Dock.Right);
+                    cn.Children.Add(bN);
+                }
             }
             // al entrar por primera vez a una celda se abre su nota más reciente, para leerla sin clics
             if (notas.Count > 0 && celdasVistas.Add(kb)) notasAbiertas.Add(notas[0].clave + "|" + notas[0].e.Id);
             cn.Children.Add(NotaUi.Texto(notas.Count == 0 ? "Notas" : "Notas · " + notas.Count, 14, "Texto", FontWeights.SemiBold));
-            sp.Children.Add(cn);
+            fijo.Children.Add(cn);
 
-            if (!hayNueva) sp.Children.Add(NotaRapida(it));
+            if (!hayNueva) fijo.Children.Add(NotaRapida(it));
             else
             {
                 var (_, clave, b) = borradores[llaveNueva];
@@ -1069,7 +1119,41 @@ namespace VinculosMetradoExcel
             }
             var multi = notas.Select(x => x.clave).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
             foreach (var (clave, e) in notas) sp.Children.Add(TarjetaNota(it, clave, e, multi));
-            return sp;
+            return (fijo, sp);
+        }
+
+        /// <summary>Ventana emergente con el editor completo (Markdown en vivo, categoría y propiedades) para una nota nueva (id vacío) o una existente.</summary>
+        void NotaEnVentana(ItemRevision it, string id = "", string clave = null, BorradorNota b = null)
+        {
+            if (lv == null || it == null) return;
+            clave = clave ?? it.Id;
+            if (b == null)
+            {
+                var txt = (rapida?.Text ?? "").Trim();
+                var lineas = txt.Split('\n');
+                b = new BorradorNota { Tipo = TiposNota.Observacion, Titulo = lineas.Length > 1 ? lineas[0].Trim() : "", Texto = lineas.Length > 1 ? string.Join("\n", lineas.Skip(1)).Trim() : txt };
+            }
+            var w = new Window
+            {
+                Title = (id.Length == 0 ? "Nueva nota · " : "Editar nota · ") + it.Etiqueta + " — MLINK", Width = 680, Height = 600, MinWidth = 460, MinHeight = 360,
+                Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            };
+            Tema.Llenar(w.Resources);
+            Tema.Preparar(w);
+            w.FontSize = 12.5;
+            w.SetResourceReference(BackgroundProperty, "Fondo");
+            var esquema = DefPropiedad.Copiar(lv.EsquemaNotas);
+            var info = "Celda " + it.Etiqueta + " · " + EstadoCelda.Visible(it) + (it.ValorTexto.Length > 0 ? " · valor " + RevisionCeldas.ParaMostrar(it.ValorTexto) : "");
+            var ed = new EditorNota(b, esquema, NotaUi.EtiquetasDe(lv.TodasLasNotas()), info);
+            bool guardado = false;
+            ed.AlGuardar = x => { guardado = true; w.Close(); if (rapida != null && id.Length == 0) rapida.Text = ""; _ = GuardarNota(it, "", id, clave, x); };
+            ed.AlCancelar = () => w.Close();
+            ed.AlNuevaPropiedad = d => _ = GuardarEsquema(esquema);
+            ed.AlQuitarPropiedad = d => _ = GuardarEsquema(esquema);
+            w.Content = new ScrollViewer { Content = new Border { Padding = new Thickness(18, 14, 18, 14), Child = ed }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            w.Loaded += (s, e) => ed.Enfocar();
+            w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && !guardado) { e.Handled = true; w.Close(); } };
+            w.ShowDialog();
         }
 
         static Border Tarjeta()
@@ -1142,6 +1226,7 @@ namespace VinculosMetradoExcel
                 cuerpo.Children.Add(wrap);
                 var acc = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
                 acc.Children.Add(Btn("✎ Editar", "Edita la nota aquí mismo (también doble clic sobre el texto)", Editar));
+                acc.Children.Add(Btn("⧉ En ventana", "Edita la nota en una ventana aparte, con el editor completo y sus propiedades", () => NotaEnVentana(it, e.Id, clave, BorradorNota.De(e))));
                 if (!compacta) acc.Children.Add(Btn("Copiar", "Copia el texto Markdown al portapapeles", () => { try { Clipboard.SetText(e.Texto ?? ""); Pie("Nota copiada."); } catch { } }));
                 acc.Children.Add(Btn("Borrar", "Borra la nota", () => _ = BorrarNota(clave, e)));
                 cuerpo.Children.Add(acc);

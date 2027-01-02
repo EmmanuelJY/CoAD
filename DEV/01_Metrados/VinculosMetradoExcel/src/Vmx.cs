@@ -104,7 +104,7 @@ namespace VinculosMetradoExcel
 
     public static class Vmx
     {
-        public const string Version = "0.8.8";
+        public const string Version = "0.8.9";
         public static Excel.Application App => (Excel.Application)ExcelDnaUtil.Application;
         public static PreferenciasVmx Pref = PreferenciasVmx.Cargar();
         public static readonly ResourceDictionary Recursos = new ResourceDictionary();
@@ -192,7 +192,7 @@ namespace VinculosMetradoExcel
             if (!paneles.TryGetValue(h, out var p))
             {
                 if (!ver) return;
-                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "MLINK · Metrados");
+                var ctp = CustomTaskPaneFactory.CreateCustomTaskPane(new PanelHost(), "MLINK");
                 ctp.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
                 ctp.Width = 430;
                 var host = (PanelHost)ctp.ContentControl;
